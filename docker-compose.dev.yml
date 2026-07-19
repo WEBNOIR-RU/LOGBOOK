@@ -1,0 +1,78 @@
+# Development overlays: hot-reload + only public edge ports
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+#
+# Host-published ports: web + api-gateway only.
+# Redis / RabbitMQ / workers stay on the private `backend` network.
+
+services:
+  api-gateway:
+    build:
+      target: development
+    ports:
+      - "${GATEWAY_PORT:-8000}:8000"
+    volumes:
+      - ./services/api-gateway:/app/services/api-gateway
+      - ./libs/common:/app/libs/common
+      - api_gateway_venv:/app/services/api-gateway/.venv
+    environment:
+      ENVIRONMENT: development
+    restart: "no"
+
+  transcription:
+    build:
+      target: development
+    volumes:
+      - ./services/transcription:/app/services/transcription
+      - ./libs/common:/app/libs/common
+      - transcription_venv:/app/services/transcription/.venv
+    restart: "no"
+
+  llm:
+    build:
+      target: development
+    volumes:
+      - ./services/llm:/app/services/llm
+      - ./libs/common:/app/libs/common
+      - llm_venv:/app/services/llm/.venv
+    restart: "no"
+
+  telegram-bot:
+    build:
+      target: development
+    volumes:
+      - ./services/telegram-bot:/app/services/telegram-bot
+      - ./libs/common:/app/libs/common
+      - telegram_bot_venv:/app/services/telegram-bot/.venv
+    restart: "no"
+
+  notifications:
+    build:
+      target: development
+    volumes:
+      - ./services/notifications:/app/services/notifications
+      - ./libs/common:/app/libs/common
+      - notifications_venv:/app/services/notifications/.venv
+    restart: "no"
+
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+      target: development
+    ports:
+      - "${WEB_PORT:-5173}:5173"
+    volumes:
+      - ./apps/web:/app
+      - web_node_modules:/app/node_modules
+    environment:
+      CHOKIDAR_USEPOLLING: "true"
+    restart: "no"
+
+volumes:
+  web_node_modules:
+  api_gateway_venv:
+  transcription_venv:
+  llm_venv:
+  telegram_bot_venv:
+  notifications_venv:

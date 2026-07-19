@@ -1,0 +1,63 @@
+# syntax=docker/dockerfile:1
+# Multi-stage Python service image (uv + python:3.12-slim)
+# Build from repo root:
+#   docker build -f deploy/docker/Dockerfile.python --build-arg SERVICE_NAME=api-gateway .
+
+ARG SERVICE_NAME=api-gateway
+
+FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim AS builder
+ARG SERVICE_NAME
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_HTTP_TIMEOUT=120 \
+    UV_PYTHON_DOWNLOADS=never
+WORKDIR /app
+
+COPY libs/common /app/libs/common
+COPY services/${SERVICE_NAME} /app/services/${SERVICE_NAME}
+
+WORKDIR /app/services/${SERVICE_NAME}
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --no-dev --no-editable
+
+FROM python:3.12-slim-bookworm AS runtime
+ARG SERVICE_NAME
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH="/app/services/${SERVICE_NAME}/.venv/bin:$PATH" \
+    SERVICE_NAME=${SERVICE_NAME}
+
+RUN useradd --create-home --uid 10001 appuser
+WORKDIR /app
+
+COPY --from=builder --chown=appuser:appuser /app/libs/common /app/libs/common
+COPY --from=builder --chown=appuser:appuser /app/services/${SERVICE_NAME} /app/services/${SERVICE_NAME}
+
+USER appuser
+WORKDIR /app/services/${SERVICE_NAME}
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')" || exit 1
+
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--app-dir", "src"]
+
+FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim AS development
+ARG SERVICE_NAME
+ENV UV_LINK_MODE=copy \
+    UV_HTTP_TIMEOUT=120 \
+    PYTHONUNBUFFERED=1 \
+    SERVICE_NAME=${SERVICE_NAME}
+WORKDIR /app
+
+COPY libs/common /app/libs/common
+COPY services/${SERVICE_NAME} /app/services/${SERVICE_NAME}
+
+WORKDIR /app/services/${SERVICE_NAME}
+# Runtime deps only in the image (lint/test via `make lint` / `make test` on host)
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --no-dev
+
+EXPOSE 8000
+# Re-sync on start so bind-mounted sources keep a working local .venv
+CMD ["sh", "-c", "uv sync --no-dev && uv run uvicorn main:app --host 0.0.0.0 --port 8000 --reload --app-dir src"]

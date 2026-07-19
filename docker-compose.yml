@@ -1,0 +1,148 @@
+name: logbook
+
+# Network model:
+#   edge    — only public entrypoints (web, api-gateway)
+#   backend — private: Redis, RabbitMQ, workers (no host ports)
+
+x-python-service: &python-service
+  build:
+    context: .
+    dockerfile: deploy/docker/Dockerfile.python
+  environment: &python-env
+    REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+    RABBITMQ_URL: ${RABBITMQ_URL:-amqp://logbook:logbook@rabbitmq:5672/}
+    LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    ENVIRONMENT: ${ENVIRONMENT:-development}
+  depends_on:
+    redis:
+      condition: service_healthy
+    rabbitmq:
+      condition: service_healthy
+  networks:
+    - backend
+  restart: unless-stopped
+
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - backend
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-logbook}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-logbook}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-/}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+      start_period: 20s
+    networks:
+      - backend
+    restart: unless-stopped
+
+  api-gateway:
+    <<: *python-service
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.python
+      args:
+        SERVICE_NAME: api-gateway
+      target: runtime
+    environment:
+      <<: *python-env
+      SERVICE_NAME: api-gateway
+    # Sole HTTP entry for the platform API (also on edge network)
+    networks:
+      - edge
+      - backend
+    depends_on:
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  transcription:
+    <<: *python-service
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.python
+      args:
+        SERVICE_NAME: transcription
+      target: runtime
+    environment:
+      <<: *python-env
+      SERVICE_NAME: transcription
+
+  llm:
+    <<: *python-service
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.python
+      args:
+        SERVICE_NAME: llm
+      target: runtime
+    environment:
+      <<: *python-env
+      SERVICE_NAME: llm
+
+  telegram-bot:
+    <<: *python-service
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.python
+      args:
+        SERVICE_NAME: telegram-bot
+      target: runtime
+    environment:
+      <<: *python-env
+      SERVICE_NAME: telegram-bot
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+
+  notifications:
+    <<: *python-service
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.python
+      args:
+        SERVICE_NAME: notifications
+      target: runtime
+    environment:
+      <<: *python-env
+      SERVICE_NAME: notifications
+
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+      target: production
+    depends_on:
+      - api-gateway
+    networks:
+      - edge
+    restart: unless-stopped
+
+networks:
+  edge:
+    driver: bridge
+  backend:
+    driver: bridge
+    internal: false
+
+volumes:
+  redis_data:
+  rabbitmq_data:

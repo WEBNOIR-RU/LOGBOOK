@@ -1,0 +1,58 @@
+# Production overlays: no code mounts, edge ports only
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Public: web + api-gateway.
+# Private backend network: redis, rabbitmq, workers (no published ports).
+
+services:
+  redis:
+    restart: unless-stopped
+
+  rabbitmq:
+    restart: unless-stopped
+
+  api-gateway:
+    build:
+      target: runtime
+    ports:
+      - "${PROD_GATEWAY_PORT:-8000}:8000"
+    environment:
+      ENVIRONMENT: production
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    restart: unless-stopped
+
+  transcription:
+    build:
+      target: runtime
+    environment:
+      ENVIRONMENT: production
+    restart: unless-stopped
+
+  llm:
+    build:
+      target: runtime
+    environment:
+      ENVIRONMENT: production
+    restart: unless-stopped
+
+  telegram-bot:
+    build:
+      target: runtime
+    environment:
+      ENVIRONMENT: production
+    restart: unless-stopped
+
+  notifications:
+    build:
+      target: runtime
+    environment:
+      ENVIRONMENT: production
+    restart: unless-stopped
+
+  web:
+    build:
+      target: production
+    ports:
+      - "${PROD_WEB_PORT:-80}:80"
+    restart: unless-stopped

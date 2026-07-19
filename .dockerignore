@@ -1,0 +1,17 @@
+**/node_modules
+**/dist
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/.git
+**/.vite
+**/htmlcov
+**/.coverage
+*.log
+.env
+.env.*
+!.env.example
+apps/web/node_modules
+apps/web/dist

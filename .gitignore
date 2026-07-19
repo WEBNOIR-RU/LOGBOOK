@@ -1,15 +1,32 @@
 # Dependencies
 node_modules/
+.venv/
+venv/
 
 # Build
 dist/
 dist-ssr/
 *.local
+*.egg-info/
+build/
+.wheels/
 
 # Environment
 .env
 .env.*
 !.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.uv/
+uv.lock.bak
 
 # Logs
 logs/
@@ -34,8 +51,9 @@ pnpm-debug.log*
 Thumbs.db
 Desktop.ini
 
-# TypeScript
+# TypeScript / Vite
 *.tsbuildinfo
-
-# Vite
 .vite/
+
+# Docker
+*.pid

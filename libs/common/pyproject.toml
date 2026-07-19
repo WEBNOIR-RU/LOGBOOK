@@ -1,0 +1,44 @@
+[project]
+name = "logbook-common"
+version = "0.1.0"
+description = "Shared Python utilities for LOGBOOK microservices"
+requires-python = ">=3.12"
+dependencies = [
+    "aio-pika>=9.5.0",
+    "pydantic-settings>=2.7.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "mypy>=1.15.0",
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.25.0",
+    "ruff>=0.9.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/logbook_common"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"src/logbook_common/py.typed" = "logbook_common/py.typed"
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+packages = ["logbook_common"]
+mypy_path = "src"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
