@@ -14,7 +14,7 @@ interface SidebarProps {
   onWorkspaceDrop?: (event: DragEvent<HTMLButtonElement>) => void;
 }
 
-const navIconMap: Record<Exclude<NavItem, "profile">, string> = {
+const navIconMap: Record<Exclude<NavItem, "profile" | "support">, string> = {
   areas: "grid_view",
   folders: "domain",
   calendar: "calendar_today",
@@ -127,7 +127,7 @@ export function Sidebar({
             >
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
                 <Icon
-                  name={navIconMap[item.id as Exclude<NavItem, "profile">]}
+                  name={navIconMap[item.id as Exclude<NavItem, "profile" | "support">]}
                   className="text-[16px] shrink-0"
                 />
               </div>
@@ -147,19 +147,19 @@ export function Sidebar({
 
         <button
           type="button"
-          onClick={() => onNavChange("profile")}
+          onClick={() => onNavChange("support")}
           className={`relative flex w-full items-center overflow-hidden rounded-full p-1 text-gemini-text transition-colors hover:bg-gemini-hover ${
-            activeNav === "profile" ? "bg-gemini-hover" : ""
+            activeNav === "support" ? "bg-gemini-hover" : ""
           }`}
-          aria-label="Настройки"
-          title={isCollapsed ? "Настройки" : undefined}
-          aria-current={activeNav === "profile" ? "page" : undefined}
+          aria-label="Поддержка"
+          title={isCollapsed ? "Поддержка" : undefined}
+          aria-current={activeNav === "support" ? "page" : undefined}
         >
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
-            <Icon name="settings" className="text-[16px] shrink-0" />
+            <Icon name="support" className="text-[16px] shrink-0" />
           </div>
           <span className="overflow-hidden whitespace-nowrap text-[13px] font-normal transition-[width,opacity,transform] duration-300 ease-gemini group-data-[collapsed=true]/sidebar:w-0 group-data-[collapsed=true]/sidebar:-translate-x-2 group-data-[collapsed=true]/sidebar:opacity-0">
-            Настройки
+            Поддержка
           </span>
         </button>
 

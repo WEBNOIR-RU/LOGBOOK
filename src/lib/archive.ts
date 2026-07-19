@@ -62,6 +62,16 @@ export function createEmptyArea(
   };
 }
 
+/** Название папки при объединении двух файлов на главной. */
+export function suggestMergedFolderTitle(
+  firstTitle: string,
+  secondTitle: string,
+): string {
+  const base = firstTitle.trim() || secondTitle.trim() || "Новая папка";
+  if (base.length <= 28) return base;
+  return `${base.slice(0, 28).trimEnd()}…`;
+}
+
 /** Дополняет обложкой папки и мигрирует на актуальный набор файлов. */
 export function ensureAreaCovers(areas: Area[]): Area[] {
   return areas.map((area, index) => {

@@ -25,10 +25,13 @@ import {
 import { Header } from "./components/layout/Header";
 import { RightPanel } from "./components/layout/RightPanel";
 import { Sidebar } from "./components/layout/Sidebar";
+import { EditFolderModal } from "./components/areas/EditFolderModal";
 import { TopRootDropOverlay } from "./components/areas/TopRootDropOverlay";
 import { CompanyView } from "./components/views/CompanyView";
 import { AreasView, PlaceholderView, SearchView } from "./components/views/MainViews";
 import { ProfileView } from "./components/views/ProfileView";
+import { SupportView } from "./components/views/SupportView";
+import { CookieConsent } from "./components/ui/CookieConsent";
 import { Toast } from "./components/ui/Toast";
 import { useDragSession } from "./hooks/useDragSession";
 import {
@@ -36,6 +39,7 @@ import {
   createEmptyArea,
   moveDocument,
   shareArea,
+  suggestMergedFolderTitle,
   syncAreaFileCounts,
 } from "./lib/archive";
 import { isProfileTab, navFromPathname, pathForNav } from "./lib/routes";
@@ -64,6 +68,7 @@ function AppLayout() {
   });
   const [rootDropActive, setRootDropActive] = useState(false);
   const [folderDropId, setFolderDropId] = useState<string | null>(null);
+  const [isEditFolderOpen, setIsEditFolderOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const { draggedId, draggedIdRef, isDragging, startDrag, clearDrag } =
@@ -79,9 +84,13 @@ function AppLayout() {
   }, [areasList, documentsList]);
 
   useEffect(() => {
-    if (!selectedAreaId) return;
+    if (!selectedAreaId) {
+      setIsEditFolderOpen(false);
+      return;
+    }
     const exists = areasList.some((area) => area.id === selectedAreaId);
     if (!exists) {
+      setIsEditFolderOpen(false);
       navigate("/", { replace: true });
     }
   }, [areasList, navigate, selectedAreaId]);
@@ -138,6 +147,35 @@ function AppLayout() {
     [navigate],
   );
 
+  const handleMergeDocumentsIntoFolder = useCallback(
+    (sourceId: string, targetId: string) => {
+      if (sourceId === targetId) return;
+
+      const source = documentsList.find((doc) => doc.id === sourceId);
+      const target = documentsList.find((doc) => doc.id === targetId);
+      if (!source || !target) return;
+
+      // Только файлы на главной (без areaId)
+      if (source.areaId || target.areaId) return;
+
+      const area = createEmptyArea(
+        suggestMergedFolderTitle(target.title, source.title),
+        "Личная",
+      );
+
+      setAreasList((current) => [...current, area]);
+      setDocumentsList((current) =>
+        current.map((doc) =>
+          doc.id === sourceId || doc.id === targetId
+            ? { ...doc, areaId: area.id }
+            : doc,
+        ),
+      );
+      setToastMessage(`Создана папка «${area.title}» с 2 файлами`);
+    },
+    [documentsList],
+  );
+
   const handleDeleteFolder = useCallback(
     (deleteAreaId: string) => {
       setAreasList((current) => current.filter((area) => area.id !== deleteAreaId));
@@ -160,6 +198,32 @@ function AppLayout() {
       );
     },
     [],
+  );
+
+  const handleUpdateFolder = useCallback(
+    (payload: { title: string; subtitle: string; coverUrl: string }) => {
+      if (!selectedAreaId) return;
+      setAreasList((current) =>
+        current.map((area) =>
+          area.id === selectedAreaId
+            ? {
+                ...area,
+                title: payload.title,
+                subtitle: payload.subtitle,
+                coverUrl: payload.coverUrl,
+              }
+            : area,
+        ),
+      );
+      setIsEditFolderOpen(false);
+      setToastMessage("Папка обновлена");
+    },
+    [selectedAreaId],
+  );
+
+  const editingArea = useMemo(
+    () => areas.find((area) => area.id === selectedAreaId) ?? null,
+    [areas, selectedAreaId],
   );
 
   const handleFolderFilterChange = useCallback(
@@ -297,10 +361,16 @@ function AppLayout() {
       folders: "Компания",
       calendar: "Календарь",
       search: "История",
+      support: "Поддержка",
       profile: "Профиль",
     };
     return {
-      parent: activeNav === "profile" ? "АККАУНТ" : breadcrumb.parent,
+      parent:
+        activeNav === "profile"
+          ? "АККАУНТ"
+          : activeNav === "support"
+            ? "ПОМОЩЬ"
+            : breadcrumb.parent,
       current: labels[activeNav],
     };
   }, [activeNav, selectedAreaId, areas]);
@@ -324,6 +394,7 @@ function AppLayout() {
             onAddFile={handleAddFile}
             onDeleteFile={handleDeleteFile}
             onMoveFile={handleMoveFile}
+            onMergeDocumentsIntoFolder={handleMergeDocumentsIntoFolder}
             onDragStart={startDrag}
             onDragEnd={handleDragEnd}
             onFolderDragEnter={handleFolderDragEnter}
@@ -354,6 +425,8 @@ function AppLayout() {
             onQueryChange={handleSearchQueryChange}
           />
         );
+      case "support":
+        return <SupportView />;
       case "profile":
         return (
           <ProfileView
@@ -384,6 +457,11 @@ function AppLayout() {
           <Header
             breadcrumb={currentBreadcrumb}
             onNavigateRoot={activeNav === "areas" ? handleNavigateRoot : undefined}
+            onEditFolder={
+              activeNav === "areas" && selectedAreaId
+                ? () => setIsEditFolderOpen(true)
+                : undefined
+            }
           />
           <TopRootDropOverlay
             active={activeNav === "areas" && selectedAreaId !== null && isDragging}
@@ -405,9 +483,16 @@ function AppLayout() {
           </div>
         </main>
       </div>
+      <EditFolderModal
+        open={isEditFolderOpen}
+        area={editingArea}
+        onClose={() => setIsEditFolderOpen(false)}
+        onSave={handleUpdateFolder}
+      />
       {toastMessage && (
         <Toast message={toastMessage} onClose={() => setToastMessage(null)} />
       )}
+      <CookieConsent />
       <Outlet />
     </>
   );
@@ -426,6 +511,7 @@ export default function App() {
         <Route path="company" element={<RouteSlot />} />
         <Route path="calendar" element={<RouteSlot />} />
         <Route path="history" element={<RouteSlot />} />
+        <Route path="support" element={<RouteSlot />} />
         <Route path="profile" element={<Navigate to="/profile/info" replace />} />
         <Route path="profile/:tab" element={<RouteSlot />} />
         <Route path="*" element={<Navigate to="/" replace />} />

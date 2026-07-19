@@ -1,4 +1,10 @@
-export type NavItem = "areas" | "folders" | "calendar" | "search" | "profile";
+export type NavItem =
+  | "areas"
+  | "folders"
+  | "calendar"
+  | "search"
+  | "support"
+  | "profile";
 
 export type DocumentTag =
   | "Протокол"

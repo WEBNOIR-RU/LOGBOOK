@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useMemo,
   useState,
   type DragEvent,
@@ -55,6 +56,8 @@ interface AreasViewProps {
     targetAreaId: string | null,
     options?: { silent?: boolean },
   ) => void;
+  /** Перетащить файл на другой файл на главной → создать папку с обоими */
+  onMergeDocumentsIntoFolder: (sourceId: string, targetId: string) => void;
   onDragStart: (documentId: string) => void;
   onDragEnd: () => void;
   onFolderDragEnter: (areaId: string) => void;
@@ -77,6 +80,7 @@ export function AreasView({
   onAddFile,
   onDeleteFile,
   onMoveFile,
+  onMergeDocumentsIntoFolder,
   onDragStart,
   onDragEnd,
   onFolderDragEnter,
@@ -87,11 +91,17 @@ export function AreasView({
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>(null);
   const [isAddFromHomeOpen, setIsAddFromHomeOpen] = useState(false);
   const [shareAreaId, setShareAreaId] = useState<string | null>(null);
+  const [documentDropId, setDocumentDropId] = useState<string | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const isDragging = Boolean(draggedDocumentId);
   const isInsideFolder = selectedAreaId !== null;
+  const canMergeOnHome = isDragging && !isInsideFolder;
+
+  useEffect(() => {
+    if (!draggedDocumentId) setDocumentDropId(null);
+  }, [draggedDocumentId]);
 
   const selectedArea = useMemo(
     () => areas.find((area) => area.id === selectedAreaId) ?? null,
@@ -217,6 +227,21 @@ export function AreasView({
     event.preventDefault();
     event.dataTransfer.dropEffect = "move";
   };
+
+  const handleDocumentDrop = useCallback(
+    (event: DragEvent, targetId: string) => {
+      const sourceId =
+        event.dataTransfer.getData("text/plain") || draggedDocumentId;
+      setDocumentDropId(null);
+      if (!sourceId || sourceId === targetId) {
+        onDragEnd();
+        return;
+      }
+      onMergeDocumentsIntoFolder(sourceId, targetId);
+      onDragEnd();
+    },
+    [draggedDocumentId, onDragEnd, onMergeDocumentsIntoFolder],
+  );
 
   const handleAddFromHome = (documentIds: string[]) => {
     if (!selectedAreaId) return;
@@ -368,8 +393,31 @@ export function AreasView({
               key={doc.id}
               document={doc}
               isDragging={draggedDocumentId === doc.id}
+              isDropTarget={
+                canMergeOnHome &&
+                documentDropId === doc.id &&
+                draggedDocumentId !== doc.id
+              }
               onDragStart={onDragStart}
               onDragEnd={onDragEnd}
+              onDragEnter={
+                canMergeOnHome && draggedDocumentId !== doc.id
+                  ? () => setDocumentDropId(doc.id)
+                  : undefined
+              }
+              onDragLeave={
+                canMergeOnHome
+                  ? () =>
+                      setDocumentDropId((current) =>
+                        current === doc.id ? null : current,
+                      )
+                  : undefined
+              }
+              onDrop={
+                canMergeOnHome && draggedDocumentId !== doc.id
+                  ? (event) => handleDocumentDrop(event, doc.id)
+                  : undefined
+              }
               onDelete={() => promptDeleteFile(doc)}
               onContextMenu={(event) =>
                 openContextMenu(event, { type: "file", document: doc })

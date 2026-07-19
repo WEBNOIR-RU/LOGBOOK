@@ -1,46 +1,109 @@
+import { useMemo, useState } from "react";
 import type { Breadcrumb } from "../../types";
 import { Icon } from "../ui/Icon";
+import {
+  MOCK_NOTIFICATIONS,
+  NotificationsPanel,
+  type AppNotification,
+} from "./NotificationsPanel";
 
 interface HeaderProps {
   breadcrumb: Breadcrumb;
   onNavigateRoot?: () => void;
+  /** Показать ручку редактирования рядом с названием папки */
+  onEditFolder?: () => void;
 }
 
 export function Header({
   breadcrumb,
   onNavigateRoot,
+  onEditFolder,
 }: HeaderProps) {
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notifications, setNotifications] =
+    useState<AppNotification[]>(MOCK_NOTIFICATIONS);
+
+  const unreadCount = useMemo(
+    () => notifications.filter((item) => item.unread).length,
+    [notifications],
+  );
+
+  const markAllRead = () => {
+    setNotifications((current) =>
+      current.map((item) => ({ ...item, unread: false })),
+    );
+  };
+
+  const handleAction = (notification: AppNotification) => {
+    setNotifications((current) =>
+      current.map((item) =>
+        item.id === notification.id ? { ...item, unread: false } : item,
+      ),
+    );
+  };
+
   return (
-    <header className="sticky top-0 z-40 flex h-[35px] w-full shrink-0 items-center justify-between border-b border-border-muted bg-white/40 px-4 backdrop-blur-lg min-[1920px]:h-10">
-      <div className="flex items-center gap-1.5">
-        <button
-          type="button"
-          onClick={onNavigateRoot}
-          className={`rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest transition-all min-[1920px]:text-[11px] ${
-            onNavigateRoot
-              ? "cursor-pointer text-on-surface-variant opacity-40 hover:text-primary hover:opacity-100"
-              : "text-on-surface-variant opacity-40"
-          }`}
-          title={onNavigateRoot ? "На главную" : undefined}
-        >
-          {breadcrumb.parent}
-        </button>
-        <span className="text-[9px] font-bold uppercase tracking-widest text-on-surface-variant opacity-30 min-[1920px]:text-[11px]">
-          /
-        </span>
-        <span className="text-[9px] font-bold uppercase tracking-widest text-primary min-[1920px]:text-[11px]">
-          {breadcrumb.current}
-        </span>
-      </div>
-      <div className="flex items-center">
-        <button
-          type="button"
-          className="rounded-full p-1 transition-colors hover:bg-black/5"
-          aria-label="Уведомления"
-        >
-          <Icon name="notifications" className="text-[16px]" />
-        </button>
-      </div>
-    </header>
+    <>
+      <header className="sticky top-0 z-40 flex h-[35px] w-full shrink-0 items-center justify-between border-b border-border-muted bg-white/40 px-4 backdrop-blur-lg min-[1920px]:h-10">
+        <div className="flex min-w-0 translate-y-[1px] items-center gap-1.5 leading-none min-[1920px]:translate-y-[1.5px]">
+          <button
+            type="button"
+            onClick={onNavigateRoot}
+            className={`shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-[0.14em] transition-all min-[1920px]:text-[12px] ${
+              onNavigateRoot
+                ? "cursor-pointer text-on-surface-variant opacity-40 hover:text-primary hover:opacity-100"
+                : "text-on-surface-variant opacity-40"
+            }`}
+            title={onNavigateRoot ? "На главную" : undefined}
+          >
+            {breadcrumb.parent}
+          </button>
+          <span className="shrink-0 text-[11px] font-bold uppercase tracking-[0.14em] text-on-surface-variant opacity-30 min-[1920px]:text-[12px]">
+            /
+          </span>
+          <span className="truncate text-[11px] font-bold uppercase tracking-[0.14em] text-primary min-[1920px]:text-[12px]">
+            {breadcrumb.current}
+          </span>
+          {onEditFolder && (
+            <button
+              type="button"
+              onClick={onEditFolder}
+              className="ml-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-on-surface-variant opacity-45 transition-all hover:bg-black/5 hover:text-primary hover:opacity-100"
+              aria-label="Редактировать папку"
+              title="Редактировать папку"
+            >
+              <Icon name="pencil" className="text-[12px] min-[1920px]:text-[13px]" />
+            </button>
+          )}
+        </div>
+        <div className="flex translate-y-[1px] items-center min-[1920px]:translate-y-[1.5px]">
+          <button
+            type="button"
+            onClick={() => setNotificationsOpen(true)}
+            className="relative rounded-full p-1 transition-colors hover:bg-black/5"
+            aria-label={
+              unreadCount > 0
+                ? `Уведомления, ${unreadCount} непрочитанных`
+                : "Уведомления"
+            }
+            aria-haspopup="dialog"
+            aria-expanded={notificationsOpen}
+          >
+            <Icon name="notifications" className="text-[16px]" />
+            {unreadCount > 0 && (
+              <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-[#2563eb]" />
+            )}
+          </button>
+        </div>
+      </header>
+
+      <NotificationsPanel
+        open={notificationsOpen}
+        notifications={notifications}
+        onClose={() => setNotificationsOpen(false)}
+        onAction={handleAction}
+        onMarkAllRead={markAllRead}
+      />
+    </>
   );
 }

@@ -5,23 +5,34 @@ import { Icon } from "../ui/Icon";
 interface DocumentCardProps {
   document: Document;
   isDragging?: boolean;
+  isDropTarget?: boolean;
   onClick?: () => void;
   onDelete?: () => void;
   onContextMenu?: (event: MouseEvent<HTMLDivElement>) => void;
   onDragStart?: (documentId: string) => void;
   onDragEnd?: () => void;
+  onDragOver?: (event: DragEvent<HTMLDivElement>) => void;
+  onDragEnter?: (event: DragEvent<HTMLDivElement>) => void;
+  onDragLeave?: (event: DragEvent<HTMLDivElement>) => void;
+  onDrop?: (event: DragEvent<HTMLDivElement>) => void;
 }
 
 export function DocumentCard({
   document,
   isDragging,
+  isDropTarget,
   onClick,
   onDelete,
   onContextMenu,
   onDragStart,
   onDragEnd,
+  onDragOver,
+  onDragEnter,
+  onDragLeave,
+  onDrop,
 }: DocumentCardProps) {
   const canDrag = Boolean(onDragStart);
+  const canReceiveDrop = Boolean(onDrop);
 
   const handleDragStart = (event: DragEvent<HTMLDivElement>) => {
     if (!canDrag) return;
@@ -32,14 +43,50 @@ export function DocumentCard({
     onDragStart?.(document.id);
   };
 
+  const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
+    if (!canReceiveDrop) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = "move";
+    onDragOver?.(event);
+  };
+
   return (
     <div
-      className={`group relative aspect-square w-full select-none ${
+      className={`group relative aspect-square w-full select-none rounded-lg transition-shadow duration-200 ${
         isDragging ? "dragging" : ""
-      }`}
+      } ${isDropTarget ? "drag-over" : ""}`}
       draggable={canDrag}
       onDragStart={canDrag ? handleDragStart : undefined}
       onDragEnd={onDragEnd}
+      onDragOver={handleDragOver}
+      onDragEnter={
+        canReceiveDrop
+          ? (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              onDragEnter?.(event);
+            }
+          : undefined
+      }
+      onDragLeave={
+        canReceiveDrop
+          ? (event) => {
+              const next = event.relatedTarget as Node | null;
+              if (next && event.currentTarget.contains(next)) return;
+              onDragLeave?.(event);
+            }
+          : undefined
+      }
+      onDrop={
+        canReceiveDrop
+          ? (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              onDrop?.(event);
+            }
+          : undefined
+      }
       onContextMenu={(event) => {
         if (!onContextMenu) return;
         event.preventDefault();
@@ -61,7 +108,11 @@ export function DocumentCard({
               }
             : undefined
         }
-        className="flex h-full w-full cursor-grab flex-col justify-between rounded-lg border border-black/10 bg-white p-2.5 text-left shadow-sm transition-shadow hover:shadow-md active:cursor-grabbing min-[1920px]:p-3"
+        className={`flex h-full w-full cursor-grab flex-col justify-between rounded-lg border bg-white p-2.5 text-left shadow-sm transition-shadow hover:shadow-md active:cursor-grabbing min-[1920px]:p-3 ${
+          isDropTarget
+            ? "border-[#0b57d0]/50 ring-2 ring-[#0b57d0]/25"
+            : "border-black/10"
+        }`}
       >
         <div className="pointer-events-none flex items-start justify-between gap-1">
           <h4 className="min-w-0 truncate text-[15px] font-bold leading-none min-[1920px]:text-[17px]">
@@ -74,7 +125,7 @@ export function DocumentCard({
             {document.title}
           </p>
           <p className="truncate text-[9px] font-medium uppercase opacity-50 min-[1920px]:text-[10px]">
-            {document.tag}
+            {isDropTarget ? "Создать папку" : document.tag}
           </p>
         </div>
       </div>

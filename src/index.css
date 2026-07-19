@@ -142,6 +142,200 @@
   background: linear-gradient(165deg, #1f1f1f 0%, #0f0f0f 55%, #171717 100%);
 }
 
+.support-quiz-panel {
+  background: linear-gradient(
+    135deg,
+    #3b82f6 0%,
+    #60a5fa 45%,
+    #34d399 100%
+  );
+  box-shadow: none;
+}
+
+.support-quiz-inner {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: linear-gradient(
+    165deg,
+    rgba(248, 250, 252, 0.96) 0%,
+    rgba(255, 255, 255, 0.94) 48%,
+    rgba(240, 253, 244, 0.95) 100%
+  );
+  backdrop-filter: blur(14px) saturate(1.05);
+  -webkit-backdrop-filter: blur(14px) saturate(1.05);
+}
+
+.support-quiz-liquid {
+  pointer-events: none;
+  position: absolute;
+  inset: -20%;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.support-quiz-blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(36px);
+  mix-blend-mode: soft-light;
+  opacity: 0.55;
+  will-change: transform;
+}
+
+.support-quiz-blob-a {
+  top: -8%;
+  left: -6%;
+  width: 58%;
+  height: 70%;
+  background:
+    radial-gradient(circle at 35% 35%, rgba(147, 197, 253, 0.55), transparent 68%),
+    radial-gradient(circle at 70% 60%, rgba(96, 165, 250, 0.28), transparent 70%);
+  animation: support-liquid-a 11s ease-in-out infinite;
+}
+
+.support-quiz-blob-b {
+  right: -10%;
+  bottom: -18%;
+  width: 62%;
+  height: 72%;
+  background:
+    radial-gradient(circle at 40% 40%, rgba(110, 231, 183, 0.5), transparent 65%),
+    radial-gradient(circle at 70% 70%, rgba(52, 211, 153, 0.28), transparent 72%);
+  animation: support-liquid-b 13s ease-in-out infinite;
+}
+
+.support-quiz-blob-c {
+  top: 28%;
+  left: 34%;
+  width: 42%;
+  height: 48%;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(191, 219, 254, 0.4),
+    rgba(255, 255, 255, 0.04) 70%
+  );
+  animation: support-liquid-c 9s ease-in-out infinite;
+}
+
+.support-quiz-ripples {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 18% 22%, rgba(255, 255, 255, 0.55) 0 1px, transparent 2px),
+    radial-gradient(circle at 72% 38%, rgba(255, 255, 255, 0.4) 0 1px, transparent 2px),
+    radial-gradient(circle at 42% 78%, rgba(255, 255, 255, 0.35) 0 1px, transparent 2px),
+    repeating-radial-gradient(
+      circle at 30% 40%,
+      transparent 0 10px,
+      rgba(255, 255, 255, 0.045) 11px 12px
+    ),
+    repeating-radial-gradient(
+      circle at 78% 70%,
+      transparent 0 14px,
+      rgba(37, 99, 235, 0.04) 15px 16px
+    );
+  opacity: 0.7;
+  animation: support-ripple-drift 16s linear infinite;
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.55), transparent 85%);
+}
+
+.support-quiz-glass {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(
+      120deg,
+      rgba(255, 255, 255, 0.62) 0%,
+      rgba(255, 255, 255, 0.28) 40%,
+      rgba(255, 255, 255, 0.38) 55%,
+      rgba(240, 253, 244, 0.25) 100%
+    );
+  box-shadow: none;
+}
+
+.support-quiz-glow {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background:
+    linear-gradient(
+      110deg,
+      transparent 36%,
+      rgba(255, 255, 255, 0.5) 48%,
+      transparent 60%
+    );
+  opacity: 0.4;
+  animation: support-sheen 7s ease-in-out infinite;
+}
+
+@keyframes support-liquid-a {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(8%, 10%, 0) scale(1.12) rotate(8deg);
+  }
+}
+
+@keyframes support-liquid-b {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1.05) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(-10%, -8%, 0) scale(1.18) rotate(-10deg);
+  }
+}
+
+@keyframes support-liquid-c {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(0.95);
+  }
+  50% {
+    transform: translate3d(6%, -12%, 0) scale(1.2);
+  }
+}
+
+@keyframes support-ripple-drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-2%, 3%, 0) scale(1.04);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes support-sheen {
+  0%,
+  100% {
+    transform: translateX(-8%);
+    opacity: 0.28;
+  }
+  50% {
+    transform: translateX(8%);
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .support-quiz-blob-a,
+  .support-quiz-blob-b,
+  .support-quiz-blob-c,
+  .support-quiz-ripples,
+  .support-quiz-glow {
+    animation: none;
+  }
+}
+
 .bi {
   display: inline-flex;
   align-items: center;

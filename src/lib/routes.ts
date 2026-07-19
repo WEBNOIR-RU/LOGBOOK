@@ -24,6 +24,8 @@ export function pathForNav(nav: NavItem, areaId?: string | null): string {
       return "/calendar";
     case "search":
       return "/history";
+    case "support":
+      return "/support";
     case "profile":
       return "/profile/info";
     default:
@@ -33,6 +35,7 @@ export function pathForNav(nav: NavItem, areaId?: string | null): string {
 
 export function navFromPathname(pathname: string): NavItem {
   if (pathname.startsWith("/profile")) return "profile";
+  if (pathname.startsWith("/support")) return "support";
   if (pathname.startsWith("/company")) return "folders";
   if (pathname.startsWith("/calendar")) return "calendar";
   if (pathname.startsWith("/history")) return "search";
