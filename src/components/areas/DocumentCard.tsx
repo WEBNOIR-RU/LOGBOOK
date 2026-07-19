@@ -61,19 +61,19 @@ export function DocumentCard({
               }
             : undefined
         }
-        className="flex h-full w-full cursor-grab flex-col justify-between rounded-lg border border-black/10 bg-white p-2.5 text-left shadow-sm transition-shadow hover:shadow-md active:cursor-grabbing"
+        className="flex h-full w-full cursor-grab flex-col justify-between rounded-lg border border-black/10 bg-white p-2.5 text-left shadow-sm transition-shadow hover:shadow-md active:cursor-grabbing min-[1920px]:p-3"
       >
         <div className="pointer-events-none flex items-start justify-between gap-1">
-          <h4 className="min-w-0 truncate text-[15px] font-bold leading-none">
+          <h4 className="min-w-0 truncate text-[15px] font-bold leading-none min-[1920px]:text-[17px]">
             {document.dateLabel}
           </h4>
-          <Icon name="north_east" className="shrink-0 text-[15px] text-black" />
+          <Icon name="north_east" className="shrink-0 text-[15px] text-black min-[1920px]:text-[17px]" />
         </div>
         <div className="pointer-events-none min-w-0 space-y-1">
-          <p className="line-clamp-2 break-words text-[12px] font-medium leading-snug">
+          <p className="line-clamp-2 break-words text-[12px] font-medium leading-snug min-[1920px]:text-[13px]">
             {document.title}
           </p>
-          <p className="truncate text-[9px] font-medium uppercase opacity-50">
+          <p className="truncate text-[9px] font-medium uppercase opacity-50 min-[1920px]:text-[10px]">
             {document.tag}
           </p>
         </div>

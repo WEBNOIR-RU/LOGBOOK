@@ -1,4 +1,5 @@
 import type { DragEvent, KeyboardEvent, MouseEvent } from "react";
+import { getAreaDisplaySubtitle } from "../../lib/archive";
 import type { Area } from "../../types";
 import { Icon } from "../ui/Icon";
 
@@ -46,6 +47,9 @@ export function FolderCard({
   onDrop,
 }: FolderCardProps) {
   const [leftDoc, centerDoc, rightDoc] = area.previewDocs;
+  const isShared = area.visibility === "shared";
+  const accessLabel = area.origin === "invited" ? "Участник" : "Общая";
+  const displaySubtitle = getAreaDisplaySubtitle(area);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!onClick) return;
@@ -88,10 +92,18 @@ export function FolderCard({
         onClick={onClick}
         onKeyDown={onClick ? handleKeyDown : undefined}
         className="relative h-full w-full cursor-pointer text-left"
-        aria-label={`Открыть папку ${area.title}`}
+        aria-label={`Открыть папку ${area.title}${isShared ? `, ${accessLabel.toLowerCase()}` : ""}`}
         aria-pressed={onClick ? isSelected : undefined}
       >
-        <div className="folder-shell absolute inset-0 overflow-hidden rounded-xl border-2 border-white/25">
+        <div
+          className={`folder-shell absolute inset-0 overflow-hidden rounded-xl border-2 ${
+            isShared ? "folder-shell-shared border-primary/45" : "border-white/25"
+          }`}
+        >
+          {isShared && (
+            <span className="folder-shared-tab" aria-hidden="true" />
+          )}
+
           <div
             className="absolute inset-0 bg-cover bg-center"
             style={{ backgroundImage: `url('${area.coverUrl}')` }}
@@ -100,6 +112,15 @@ export function FolderCard({
           <div className="absolute inset-0 bg-black/20" aria-hidden="true" />
 
           <div className="folder-dots relative z-10 mx-3 mt-2.5 h-5 shrink-0" aria-hidden="true" />
+
+          {isShared && (
+            <div className="absolute left-2 top-2 z-30 flex items-center gap-1 rounded-md bg-black/55 px-1.5 py-0.5 text-white backdrop-blur-[2px]">
+              <Icon name="people" className="text-[10px]" />
+              <span className="text-[8px] font-bold leading-none tracking-wide">
+                {accessLabel}
+              </span>
+            </div>
+          )}
 
           <div className="absolute inset-x-0 top-[25px] z-10 flex h-[50px] items-end justify-center space-x-[-12px] px-3">
             {leftDoc && (
@@ -113,18 +134,20 @@ export function FolderCard({
             )}
           </div>
 
-          <div className="folder-bg folder-shape absolute inset-x-0 bottom-0 top-[30%] z-20 flex flex-col justify-end p-3">
+          <div className="folder-bg folder-shape absolute inset-x-0 bottom-0 top-[30%] z-20 flex flex-col justify-end p-3 min-[1920px]:p-3.5">
             <div className="mb-auto space-y-0.5 pt-1">
-              <p className="text-[11px] font-bold leading-tight text-white drop-shadow-sm">
+              <p className="text-[11px] font-bold leading-tight text-white drop-shadow-sm min-[1920px]:text-[13px]">
                 {area.title}
               </p>
-              <p className="text-[8px] text-white/55">{area.subtitle}</p>
+              <p className="text-[8px] text-white/55 min-[1920px]:text-[10px]">
+                {displaySubtitle}
+              </p>
             </div>
             <div className="flex items-baseline space-x-1">
-              <span className="text-xl font-bold leading-none text-white drop-shadow-sm">
+              <span className="text-xl font-bold leading-none text-white drop-shadow-sm min-[1920px]:text-2xl">
                 {area.fileCount}
               </span>
-              <span className="text-[7px] text-white/55">файлов</span>
+              <span className="text-[7px] text-white/55 min-[1920px]:text-[9px]">файлов</span>
             </div>
           </div>
         </div>

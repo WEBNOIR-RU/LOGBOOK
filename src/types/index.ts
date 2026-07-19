@@ -37,6 +37,21 @@ export interface AreaPreviewDoc {
   hasLines?: boolean;
 }
 
+export type FolderVisibility = "private" | "shared";
+
+/** Для shared: владелец папки или приглашённый участник */
+export type FolderOrigin = "owned" | "invited";
+
+export type FolderMemberRole = "owner" | "member";
+
+export interface FolderMember {
+  id: string;
+  name: string;
+  role: FolderMemberRole;
+  /** URL аватара; если нет — показываем инициалы */
+  avatarUrl?: string;
+}
+
 export interface Area {
   id: string;
   title: string;
@@ -45,6 +60,29 @@ export interface Area {
   previewDocs: AreaPreviewDoc[];
   /** URL обложки папки (public/folder-covers/…) */
   coverUrl: string;
+  visibility: FolderVisibility;
+  origin?: FolderOrigin;
+  ownerName?: string;
+  memberCount?: number;
+  members?: FolderMember[];
+}
+
+export type CompanyRole = "admin" | "member" | "viewer";
+
+export interface CompanyFolder {
+  id: string;
+  title: string;
+  teamLabel?: string;
+  role: CompanyRole;
+  fileCount: number;
+  coverUrl?: string;
+}
+
+export interface CompanyMember {
+  id: string;
+  name: string;
+  role: CompanyRole;
+  department?: string;
 }
 
 export interface Document {

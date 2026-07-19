@@ -14,6 +14,9 @@ import {
   areas as seedAreas,
   breadcrumb,
   calendarEvents,
+  companyFolders,
+  companyMembers,
+  companyName,
   currentUser,
   documents as seedDocuments,
   promoCard,
@@ -23,6 +26,7 @@ import { Header } from "./components/layout/Header";
 import { RightPanel } from "./components/layout/RightPanel";
 import { Sidebar } from "./components/layout/Sidebar";
 import { TopRootDropOverlay } from "./components/areas/TopRootDropOverlay";
+import { CompanyView } from "./components/views/CompanyView";
 import { AreasView, PlaceholderView, SearchView } from "./components/views/MainViews";
 import { ProfileView } from "./components/views/ProfileView";
 import { Toast } from "./components/ui/Toast";
@@ -31,6 +35,7 @@ import {
   createDocument,
   createEmptyArea,
   moveDocument,
+  shareArea,
   syncAreaFileCounts,
 } from "./lib/archive";
 import { isProfileTab, navFromPathname, pathForNav } from "./lib/routes";
@@ -45,6 +50,10 @@ function AppLayout() {
   const activeNav = navFromPathname(location.pathname);
   const selectedAreaId = activeNav === "areas" && areaId ? areaId : null;
   const searchQuery = searchParams.get("q") ?? "";
+  const folderFilter =
+    activeNav === "areas" && searchParams.get("filter") === "shared"
+      ? "shared"
+      : "all";
 
   const [areasList, setAreasList] = useState(
     () => loadArchive(seedAreas, seedDocuments).areas,
@@ -101,11 +110,23 @@ function AppLayout() {
     [navigate],
   );
 
+  const areasHomePath = useCallback(() => {
+    return folderFilter === "shared" ? "/?filter=shared" : "/";
+  }, [folderFilter]);
+
   const handleAreaSelect = useCallback(
     (nextAreaId: string | null) => {
-      navigate(nextAreaId ? `/folder/${nextAreaId}` : "/");
+      if (!nextAreaId) {
+        navigate(areasHomePath());
+        return;
+      }
+      navigate(
+        folderFilter === "shared"
+          ? `/folder/${nextAreaId}?filter=shared`
+          : `/folder/${nextAreaId}`,
+      );
     },
-    [navigate],
+    [areasHomePath, folderFilter, navigate],
   );
 
   const handleCreateFolder = useCallback(
@@ -124,10 +145,32 @@ function AppLayout() {
         current.filter((doc) => doc.areaId !== deleteAreaId),
       );
       if (selectedAreaId === deleteAreaId) {
-        navigate("/");
+        navigate(areasHomePath());
       }
     },
-    [navigate, selectedAreaId],
+    [areasHomePath, navigate, selectedAreaId],
+  );
+
+  const handleShareFolder = useCallback(
+    (shareAreaId: string, inviteHandle: string) => {
+      setAreasList((current) =>
+        current.map((area) =>
+          area.id === shareAreaId ? shareArea(area, inviteHandle) : area,
+        ),
+      );
+    },
+    [],
+  );
+
+  const handleFolderFilterChange = useCallback(
+    (filter: "all" | "shared") => {
+      if (filter === "shared") {
+        setSearchParams({ filter: "shared" }, { replace: true });
+        return;
+      }
+      setSearchParams({}, { replace: true });
+    },
+    [setSearchParams],
   );
 
   const handleAddFile = useCallback(
@@ -227,8 +270,8 @@ function AppLayout() {
   );
 
   const handleNavigateRoot = useCallback(() => {
-    navigate("/");
-  }, [navigate]);
+    navigate(areasHomePath());
+  }, [areasHomePath, navigate]);
 
   const handleSearchQueryChange = useCallback(
     (query: string) => {
@@ -270,11 +313,14 @@ function AppLayout() {
             areas={areas}
             documents={documentsList}
             selectedAreaId={selectedAreaId}
+            folderFilter={folderFilter}
             draggedDocumentId={draggedId}
             folderDropId={folderDropId}
             onAreaSelect={handleAreaSelect}
+            onFolderFilterChange={handleFolderFilterChange}
             onCreateFolder={handleCreateFolder}
             onDeleteFolder={handleDeleteFolder}
+            onShareFolder={handleShareFolder}
             onAddFile={handleAddFile}
             onDeleteFile={handleDeleteFile}
             onMoveFile={handleMoveFile}
@@ -287,9 +333,10 @@ function AppLayout() {
         );
       case "folders":
         return (
-          <PlaceholderView
-            title="Компания"
-            description="Раздел в разработке. Здесь будет структура компании и команд."
+          <CompanyView
+            companyName={companyName}
+            memberCount={companyMembers.length}
+            folders={companyFolders}
           />
         );
       case "calendar":
@@ -312,6 +359,15 @@ function AppLayout() {
           <ProfileView
             user={currentUser}
             activeTab={isProfileTab(tab) ? tab : "info"}
+            sharedFolderCount={
+              areas.filter((area) => area.visibility === "shared").length
+            }
+            onOpenSharedFolders={() => {
+              navigate("/?filter=shared");
+            }}
+            onOpenCompany={() => {
+              navigate("/company");
+            }}
           />
         );
       default:
@@ -343,6 +399,8 @@ function AppLayout() {
               events={calendarEvents}
               storageStats={storageStats}
               promo={promoCard}
+              variant={activeNav === "folders" ? "company" : "default"}
+              companyMembers={companyMembers}
             />
           </div>
         </main>

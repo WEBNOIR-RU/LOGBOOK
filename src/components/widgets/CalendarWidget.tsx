@@ -193,7 +193,7 @@ export function CalendarWidget({ events }: CalendarWidgetProps) {
 
   return (
     <>
-      <div className="flex min-h-[420px] flex-col space-y-5 rounded-xl border border-border-muted bg-white p-5 shadow-sm">
+      <div className="flex shrink-0 flex-col space-y-5 rounded-xl border border-border-muted bg-white p-5 shadow-sm">
         <div className="flex items-start justify-between gap-3">
           <div className="leading-none">
             <p className="translate-y-[1px] text-[56px] font-bold tracking-tight text-on-surface">
@@ -208,7 +208,7 @@ export function CalendarWidget({ events }: CalendarWidgetProps) {
           </p>
         </div>
 
-        <div className="relative flex-grow">
+        <div className="relative">
           <button
             type="button"
             onClick={goToPrevMonth}
@@ -343,7 +343,7 @@ export function CalendarWidget({ events }: CalendarWidgetProps) {
           </button>
         </div>
 
-        <div className="grid max-h-[60vh] grid-cols-[repeat(auto-fill,minmax(116px,140px))] content-start gap-3 overflow-y-auto pr-1">
+        <div className="grid max-h-[60vh] grid-cols-[repeat(auto-fill,minmax(116px,140px))] content-start gap-3 overflow-y-auto pr-1 min-[1920px]:grid-cols-[repeat(auto-fill,minmax(140px,168px))] min-[1920px]:gap-4">
           {modalDocuments.map((document) => (
             <DocumentCard key={document.id} document={document} />
           ))}

@@ -1,5 +1,11 @@
 import { pickFolderCover, pickRandomFolderCover } from "../data/folderCovers";
-import type { Area, Document, DocumentTag } from "../types";
+import type {
+  Area,
+  Document,
+  DocumentTag,
+  FolderMember,
+  FolderOrigin,
+} from "../types";
 
 const MONTHS = [
   "Янв",
@@ -47,10 +53,12 @@ export function createEmptyArea(
   return {
     id: generateId("area"),
     title: title.trim(),
-    subtitle: subtitle.trim() || "Новая",
+    subtitle: subtitle.trim() || "Личная",
     fileCount: 0,
     previewDocs: [],
     coverUrl: coverUrl ?? pickRandomFolderCover(),
+    visibility: "private",
+    origin: "owned",
   };
 }
 
@@ -60,6 +68,110 @@ export function ensureAreaCovers(areas: Area[]): Area[] {
     if (area.coverUrl?.includes("?v2")) return area;
     return { ...area, coverUrl: pickFolderCover(index) };
   });
+}
+
+function memberInitials(name: string): string {
+  return name
+    .split(/[\s.]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+export function getMemberInitials(name: string): string {
+  return memberInitials(name);
+}
+
+/** Миграция старых снимков без полей sharing. */
+export function ensureAreaSharing(areas: Area[]): Area[] {
+  return areas.map((area) => {
+    const visibility = area.visibility === "shared" ? "shared" : "private";
+    const origin: FolderOrigin =
+      area.origin === "invited" || area.origin === "owned"
+        ? area.origin
+        : "owned";
+    const members = Array.isArray(area.members) ? area.members : undefined;
+    const memberCount = members?.length ?? area.memberCount ?? 1;
+
+    return {
+      ...area,
+      visibility,
+      origin,
+      ...(visibility === "shared"
+        ? {
+            memberCount,
+            ...(members ? { members } : {}),
+            ...(area.ownerName ? { ownerName: area.ownerName } : {}),
+          }
+        : {}),
+    };
+  });
+}
+
+export function shareArea(area: Area, inviteHandle: string): Area {
+  const handle = inviteHandle.trim();
+  let existingMembers = area.members ?? [];
+
+  if (existingMembers.length === 0 && area.visibility !== "shared") {
+    existingMembers = [
+      {
+        id: generateId("fm"),
+        name: "Вы",
+        role: "owner",
+      },
+    ];
+  }
+
+  const nextMembers: FolderMember[] = handle
+    ? [
+        ...existingMembers,
+        {
+          id: generateId("fm"),
+          name: handle,
+          role: "member",
+        },
+      ]
+    : existingMembers;
+  const nextCount = Math.max(nextMembers.length, 1);
+
+  return {
+    ...area,
+    visibility: "shared",
+    origin: area.origin === "invited" ? "invited" : "owned",
+    memberCount: nextCount,
+    members: nextMembers,
+    subtitle:
+      area.origin === "invited" && area.ownerName
+        ? area.subtitle
+        : formatMemberSubtitle(nextCount),
+  };
+}
+
+export function formatMemberCount(count: number): string {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return `${count} участник`;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+    return `${count} участника`;
+  }
+  return `${count} участников`;
+}
+
+export function formatMemberSubtitle(count: number): string {
+  return formatMemberCount(count);
+}
+
+export function getAreaDisplaySubtitle(area: Area): string {
+  if (area.visibility !== "shared") {
+    return area.subtitle || "Личная";
+  }
+
+  const members = formatMemberCount(area.memberCount ?? 1);
+  if (area.origin === "invited" && area.ownerName) {
+    return `${area.ownerName} · ${members}`;
+  }
+  return members;
 }
 
 export function createDocument(

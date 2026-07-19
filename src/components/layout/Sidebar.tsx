@@ -49,7 +49,7 @@ export function Sidebar({
     <aside
       id="app-sidebar"
       data-collapsed={isCollapsed ? "true" : "false"}
-      className="group/sidebar relative flex h-full w-[180px] shrink-0 flex-col border-r border-transparent bg-gemini-bg px-2 py-4 font-sans text-gemini-text transition-[width] duration-300 ease-gemini data-[collapsed=true]:w-[56px]"
+      className="group/sidebar relative flex h-full w-[180px] shrink-0 flex-col border-r border-transparent bg-gemini-bg px-2 py-4 font-sans text-gemini-text transition-[width] duration-300 ease-gemini data-[collapsed=true]:w-[56px] min-[1920px]:w-[200px] min-[1920px]:data-[collapsed=true]:w-[64px]"
     >
       <div className="group/logo relative mb-6 flex h-10 items-center">
         <button
@@ -72,7 +72,7 @@ export function Sidebar({
               className="expand-arrow absolute text-[14px] text-gemini-muted opacity-0 transition-all duration-300 ease-gemini"
             />
           </div>
-          <span className="overflow-hidden whitespace-nowrap text-sm font-medium tracking-wide transition-[width,opacity,transform] duration-300 ease-gemini group-data-[collapsed=true]/sidebar:w-0 group-data-[collapsed=true]/sidebar:-translate-x-2 group-data-[collapsed=true]/sidebar:opacity-0">
+          <span className="ml-1.5 overflow-hidden whitespace-nowrap text-sm font-medium tracking-wide transition-[width,opacity,transform] duration-300 ease-gemini group-data-[collapsed=true]/sidebar:ml-0 group-data-[collapsed=true]/sidebar:w-0 group-data-[collapsed=true]/sidebar:-translate-x-2 group-data-[collapsed=true]/sidebar:opacity-0">
             ЛОГБУК
           </span>
         </button>

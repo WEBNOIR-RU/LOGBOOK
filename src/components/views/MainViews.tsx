@@ -12,6 +12,7 @@ import { CreateItemModal } from "../areas/CreateItemModal";
 import { DeleteConfirmModal } from "../areas/DeleteConfirmModal";
 import { DocumentCard } from "../areas/DocumentCard";
 import { FolderCard } from "../areas/FolderCard";
+import { ShareFolderModal } from "../areas/ShareFolderModal";
 import {
   ContextMenu,
   type ContextMenuAction,
@@ -39,11 +40,14 @@ interface AreasViewProps {
   areas: Area[];
   documents: Document[];
   selectedAreaId: string | null;
+  folderFilter?: "all" | "shared";
   draggedDocumentId: string | null;
   folderDropId: string | null;
   onAreaSelect: (areaId: string | null) => void;
+  onFolderFilterChange?: (filter: "all" | "shared") => void;
   onCreateFolder: (title: string, subtitle: string, coverUrl?: string) => void;
   onDeleteFolder: (areaId: string) => void;
+  onShareFolder: (areaId: string, inviteHandle: string) => void;
   onAddFile: (title: string, areaId: string | null, tag: DocumentTag) => void;
   onDeleteFile: (documentId: string) => void;
   onMoveFile: (
@@ -62,11 +66,14 @@ export function AreasView({
   areas,
   documents,
   selectedAreaId,
+  folderFilter = "all",
   draggedDocumentId,
   folderDropId,
   onAreaSelect,
+  onFolderFilterChange,
   onCreateFolder,
   onDeleteFolder,
+  onShareFolder,
   onAddFile,
   onDeleteFile,
   onMoveFile,
@@ -79,6 +86,7 @@ export function AreasView({
   const [formMode, setFormMode] = useState<FormMode>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>(null);
   const [isAddFromHomeOpen, setIsAddFromHomeOpen] = useState(false);
+  const [shareAreaId, setShareAreaId] = useState<string | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -88,6 +96,18 @@ export function AreasView({
   const selectedArea = useMemo(
     () => areas.find((area) => area.id === selectedAreaId) ?? null,
     [areas, selectedAreaId],
+  );
+
+  const visibleAreas = useMemo(() => {
+    if (folderFilter === "shared") {
+      return areas.filter((area) => area.visibility === "shared");
+    }
+    return areas;
+  }, [areas, folderFilter]);
+
+  const shareTarget = useMemo(
+    () => areas.find((area) => area.id === shareAreaId) ?? null,
+    [areas, shareAreaId],
   );
 
   const rootDocuments = useMemo(
@@ -105,7 +125,7 @@ export function AreasView({
   const isEmpty =
     visibleDocuments.length === 0 &&
     !isInsideFolder &&
-    areas.length === 0;
+    visibleAreas.length === 0;
 
   const showToast = useCallback((message: string) => {
     setToastMessage(message);
@@ -239,6 +259,12 @@ export function AreasView({
           onSelect: () => onAreaSelect(area.id),
         },
         {
+          id: "share-folder",
+          label: "Поделиться",
+          icon: "share",
+          onSelect: () => setShareAreaId(area.id),
+        },
+        {
           id: "delete-folder",
           label: "Удалить",
           icon: "delete",
@@ -291,12 +317,17 @@ export function AreasView({
   }, [areas, contextMenu, onAreaSelect, onMoveFile]);
 
   return (
-    <div className="relative flex h-full min-h-0 w-[72%] flex-col overflow-hidden pt-[5px] pr-[5px] pb-4 pl-4">
+    <div className="relative flex h-full min-h-0 w-[72%] flex-col overflow-hidden pt-[5px] pr-[5px] pb-4 pl-4 min-[1920px]:w-[80%]">
       <AreasToolbar
         selectedArea={selectedArea}
+        folderFilter={folderFilter}
+        onFolderFilterChange={onFolderFilterChange}
         onCreateFolder={() => setFormMode("folder")}
         onAddFile={() => setFormMode("file")}
         onAddFromHome={() => setIsAddFromHomeOpen(true)}
+        onShareFolder={() => {
+          if (selectedArea) setShareAreaId(selectedArea.id);
+        }}
         onDeleteFolder={() => {
           if (selectedArea) {
             promptDeleteFolder(selectedArea.id, selectedArea.title);
@@ -309,9 +340,9 @@ export function AreasView({
         data-workspace-scroll
         className="relative min-h-0 flex-1 overflow-y-auto"
       >
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(116px,140px))] content-start gap-3 pt-[5px]">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(116px,140px))] content-start gap-3 pt-[5px] min-[1920px]:grid-cols-[repeat(auto-fill,minmax(140px,168px))] min-[1920px]:gap-4">
           {!isInsideFolder &&
-            areas.map((area) => (
+            visibleAreas.map((area) => (
               <FolderCard
                 key={area.id}
                 area={area}
@@ -350,10 +381,12 @@ export function AreasView({
         {isEmpty && (
           <div className="mt-8 flex flex-col items-center justify-center py-12 text-center opacity-60">
             <p className="text-[13px] font-bold text-on-surface-variant">
-              Здесь пока пусто
+              {folderFilter === "shared" ? "Общих папок пока нет" : "Здесь пока пусто"}
             </p>
             <p className="mt-2 max-w-sm text-[11px] text-on-surface-variant">
-              Создайте папку, файл или перетащите элементы сюда.
+              {folderFilter === "shared"
+                ? "Поделитесь папкой или примите приглашение — она появится здесь."
+                : "Создайте папку, файл или перетащите элементы сюда."}
             </p>
           </div>
         )}
@@ -394,6 +427,18 @@ export function AreasView({
         onConfirm={handleConfirmDelete}
       />
 
+      <ShareFolderModal
+        open={shareAreaId !== null}
+        area={shareTarget}
+        onClose={() => setShareAreaId(null)}
+        onShare={(inviteHandle) => {
+          if (!shareAreaId) return;
+          onShareFolder(shareAreaId, inviteHandle);
+          setShareAreaId(null);
+          showToast(`Приглашение отправлено: ${inviteHandle}`);
+        }}
+      />
+
       <ContextMenu
         open={contextMenu !== null}
         x={contextMenu?.x ?? 0}
@@ -416,7 +461,7 @@ interface PlaceholderViewProps {
 
 export function PlaceholderView({ title, description }: PlaceholderViewProps) {
   return (
-    <div className="flex h-full w-[72%] items-center justify-center overflow-y-auto border-r border-border-muted p-6">
+    <div className="flex h-full w-[72%] items-center justify-center overflow-y-auto border-r border-border-muted p-6 min-[1920px]:w-[80%]">
       <div className="max-w-sm space-y-2 text-center">
         <h2 className="text-lg font-bold">{title}</h2>
         <p className="text-[13px] text-on-surface-variant opacity-60">{description}</p>
@@ -444,7 +489,7 @@ export function SearchView({ documents, query, onQueryChange }: SearchViewProps)
   }, [documents, query]);
 
   return (
-    <div className="h-full w-[72%] space-y-6 overflow-y-auto border-r border-border-muted p-6">
+    <div className="h-full w-[72%] space-y-6 overflow-y-auto border-r border-border-muted p-6 min-[1920px]:w-[80%]">
       <div className="relative max-w-md">
         <input
           type="search"

@@ -90,6 +90,26 @@
   background-color: #141414;
 }
 
+.folder-shell-shared {
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+.folder-shared-tab {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 25;
+  width: 38%;
+  height: 10%;
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.55) 0%,
+    rgba(0, 0, 0, 0.2) 100%
+  );
+  border-bottom: 2px solid rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
 .folder-bg {
   background: linear-gradient(
     180deg,
@@ -116,6 +136,10 @@
   background-size: 7px 7px;
   background-position: center;
   opacity: 0.8;
+}
+
+.company-folder-shell {
+  background: linear-gradient(165deg, #1f1f1f 0%, #0f0f0f 55%, #171717 100%);
 }
 
 .bi {

@@ -101,6 +101,9 @@ const PLANS: {
 interface ProfileViewProps {
   user: User;
   activeTab: ProfileTab;
+  sharedFolderCount?: number;
+  onOpenSharedFolders?: () => void;
+  onOpenCompany?: () => void;
 }
 
 function userInitials(name: string) {
@@ -403,7 +406,24 @@ function SecurityTab({ user }: { user: User }) {
   );
 }
 
-function CompanyTab() {
+function CompanyTab({
+  sharedFolderCount = 0,
+  onOpenSharedFolders,
+  onOpenCompany,
+}: {
+  sharedFolderCount?: number;
+  onOpenSharedFolders?: () => void;
+  onOpenCompany?: () => void;
+}) {
+  const sharedLabel =
+    sharedFolderCount === 0
+      ? "Нет общих папок в рабочей области"
+      : sharedFolderCount === 1
+        ? "1 общая папка в рабочей области"
+        : sharedFolderCount < 5
+          ? `${sharedFolderCount} общие папки в рабочей области`
+          : `${sharedFolderCount} общих папок в рабочей области`;
+
   return (
     <div className="space-y-6">
       <Section title="Моя компания">
@@ -411,25 +431,30 @@ function CompanyTab() {
           icon="domain"
           title="Название компании"
           subtitle="Neural Archive Ltd."
-          actionLabel="Изменить"
+          actionLabel="Открыть"
+          onAction={onOpenCompany}
         />
         <ProfileRow
           icon="people"
           title="Сотрудники"
-          subtitle="12 участников в пространстве"
+          subtitle="Участники корпоративного пространства"
           actionLabel="Управлять"
+          onAction={onOpenCompany}
         />
         <ProfileRow
           icon="person"
           title="Приглашения"
           subtitle="1 приглашение ожидает ответа"
           actionLabel="Открыть"
+          onAction={onOpenCompany}
         />
         <ProfileRow
           icon="folder"
           title="Общие папки"
-          subtitle="4 общих пространства"
+          subtitle={sharedLabel}
           actionLabel="Открыть"
+          onAction={onOpenSharedFolders}
+          actionTone="primary"
         />
       </Section>
     </div>
@@ -463,7 +488,13 @@ function HistoryTab() {
   );
 }
 
-export function ProfileView({ user, activeTab }: ProfileViewProps) {
+export function ProfileView({
+  user,
+  activeTab,
+  sharedFolderCount = 0,
+  onOpenSharedFolders,
+  onOpenCompany,
+}: ProfileViewProps) {
   const navigate = useNavigate();
   const [linkedAccounts, setLinkedAccounts] = useState(user.linkedAccounts);
   const [plan, setPlan] = useState<PlanId>(() => normalizePlan(user.plan));
@@ -507,7 +538,7 @@ export function ProfileView({ user, activeTab }: ProfileViewProps) {
   }, [toast]);
 
   return (
-    <div className="custom-scrollbar relative h-full w-[72%] overflow-y-auto p-6">
+    <div className="custom-scrollbar relative h-full w-[72%] overflow-y-auto p-6 min-[1920px]:w-[80%]">
       <div className="mx-auto max-w-2xl space-y-6">
         <div className="flex items-center gap-4">
           <button
@@ -561,7 +592,13 @@ export function ProfileView({ user, activeTab }: ProfileViewProps) {
           />
         )}
         {activeTab === "security" && <SecurityTab user={user} />}
-        {activeTab === "company" && <CompanyTab />}
+        {activeTab === "company" && (
+          <CompanyTab
+            sharedFolderCount={sharedFolderCount}
+            onOpenSharedFolders={onOpenSharedFolders}
+            onOpenCompany={onOpenCompany}
+          />
+        )}
         {activeTab === "plans" && (
           <PlansTab plan={plan} onChangePlan={setPlan} onToast={setToast} />
         )}

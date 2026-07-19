@@ -2,6 +2,8 @@ import type {
   Area,
   Breadcrumb,
   CalendarEvent,
+  CompanyFolder,
+  CompanyMember,
   Document,
   NavItem,
   StorageStats,
@@ -47,9 +49,30 @@ export const areas: Area[] = [
   {
     id: "sprint-records",
     title: "Sprint Records",
-    subtitle: "2025-Q1",
+    subtitle: "3 участника",
     fileCount: 25,
     coverUrl: pickFolderCover(0),
+    visibility: "shared",
+    origin: "owned",
+    memberCount: 3,
+    members: [
+      {
+        id: "fm-sprint-owner",
+        name: "Тимофей Макаренко",
+        role: "owner",
+        avatarUrl: currentUser.avatarUrl,
+      },
+      {
+        id: "fm-sprint-1",
+        name: "Игорь Соколов",
+        role: "member",
+      },
+      {
+        id: "fm-sprint-2",
+        name: "Мария Орлова",
+        role: "member",
+      },
+    ],
     previewDocs: [
       { title: "Черновик макета", hasLines: true },
       { title: "Интеграции ИИ", hasLines: false },
@@ -62,6 +85,8 @@ export const areas: Area[] = [
     subtitle: "2024-All",
     fileCount: 45,
     coverUrl: pickFolderCover(1),
+    visibility: "private",
+    origin: "owned",
     previewDocs: [
       { title: "Roadmap 2025", hasLines: true },
       { title: "Архитектура v1.2", hasLines: false },
@@ -71,14 +96,99 @@ export const areas: Area[] = [
   {
     id: "personal",
     title: "Personal",
-    subtitle: "Private",
+    subtitle: "Личная",
     fileCount: 12,
     coverUrl: pickFolderCover(2),
+    visibility: "private",
+    origin: "owned",
     previewDocs: [
       { title: "Заметки", hasLines: true },
       { title: "Идеи", hasLines: false },
       { title: "Черновики", hasLines: true },
     ],
+  },
+  {
+    id: "design-sync",
+    title: "Design Sync",
+    subtitle: "Анна К. · 4 участника",
+    fileCount: 8,
+    coverUrl: pickFolderCover(3),
+    visibility: "shared",
+    origin: "invited",
+    ownerName: "Анна К.",
+    memberCount: 4,
+    members: [
+      {
+        id: "fm-design-owner",
+        name: "Анна Кузнецова",
+        role: "owner",
+      },
+      {
+        id: "fm-design-you",
+        name: "Тимофей Макаренко",
+        role: "member",
+        avatarUrl: currentUser.avatarUrl,
+      },
+      {
+        id: "fm-design-2",
+        name: "Игорь Соколов",
+        role: "member",
+      },
+      {
+        id: "fm-design-3",
+        name: "Ольга Петрова",
+        role: "member",
+      },
+    ],
+    previewDocs: [
+      { title: "Moodboard", hasLines: true },
+      { title: "UI kit notes", hasLines: false },
+      { title: "Review Q2", hasLines: true },
+    ],
+  },
+];
+
+export const companyName = "Neural Archive Ltd.";
+
+export const companyMembers: CompanyMember[] = [
+  { id: "cm-1", name: "Тимофей Макаренко", role: "admin", department: "Продукт" },
+  { id: "cm-2", name: "Анна Кузнецова", role: "member", department: "Дизайн" },
+  { id: "cm-3", name: "Игорь Соколов", role: "member", department: "Инженерия" },
+  { id: "cm-4", name: "Мария Орлова", role: "viewer", department: "Аналитика" },
+];
+
+export const companyFolders: CompanyFolder[] = [
+  {
+    id: "cf-product",
+    title: "Продукт",
+    teamLabel: "Product",
+    role: "admin",
+    fileCount: 18,
+    coverUrl: pickFolderCover(4),
+  },
+  {
+    id: "cf-design",
+    title: "Дизайн",
+    teamLabel: "Design",
+    role: "member",
+    fileCount: 24,
+    coverUrl: pickFolderCover(5),
+  },
+  {
+    id: "cf-engineering",
+    title: "Инженерия",
+    teamLabel: "Engineering",
+    role: "member",
+    fileCount: 31,
+    coverUrl: pickFolderCover(6),
+  },
+  {
+    id: "cf-hr",
+    title: "HR и онбординг",
+    teamLabel: "People",
+    role: "viewer",
+    fileCount: 9,
+    coverUrl: pickFolderCover(7),
   },
 ];
 
@@ -136,6 +246,20 @@ export const documents: Document[] = [
     title: "Заметки по интеграции",
     tag: "Заметка",
     areaId: "personal",
+  },
+  {
+    id: "doc-7",
+    dateLabel: "10 Окт",
+    title: "Синк по дизайну",
+    tag: "Протокол",
+    areaId: "design-sync",
+  },
+  {
+    id: "doc-8",
+    dateLabel: "08 Окт",
+    title: "Референсы интерфейса",
+    tag: "Заметка",
+    areaId: "design-sync",
   },
 ];
 
