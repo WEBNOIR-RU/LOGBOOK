@@ -1,0 +1,167 @@
+import type {
+  Area,
+  Breadcrumb,
+  CalendarEvent,
+  Document,
+  NavItem,
+  StorageStats,
+  User,
+} from "../types";
+
+export const currentUser: User = {
+  name: "А. Волков",
+  fullName: "Тимофей Игоревич Макаренко",
+  email: "timofej.makarenko@mail.ru",
+  login: "cs99592",
+  plan: "PRO",
+  avatarUrl:
+    "https://lh3.googleusercontent.com/aida-public/AB6AXuAM5fUtxM8HQWz2k1w8Oy3yBcPO7m9K4_rCGnHsy1T1wjmZsc3Oc8QelNanOI5ZqHV-zq41s3aAMjRXoyA89iXyCLjvI8_llSOtoy8DAWq9g29Qxm5-g1yVQmDJCEZX36Q76XamgCno4L6wIyj0iGVASmUZwSssEMGO3oECC50DUTML8fIH2VejgVErAIn7hj1Oh934ptA1HZmOdLyBoNWItYyo_cK_Rq8bXD3eME1QAnTeCA9ZFfdCKQ",
+  linkedAccounts: [
+    {
+      id: "linked-telegram",
+      provider: "telegram",
+      handle: "@timofey_m",
+    },
+    {
+      id: "linked-vk",
+      provider: "vk",
+      handle: "id99592001",
+    },
+  ],
+};
+
+export const navItems: { id: NavItem; label: string; icon: string }[] = [
+  { id: "areas", label: "Рабочая область", icon: "grid_view" },
+  { id: "calendar", label: "Календарь", icon: "calendar_today" },
+  { id: "search", label: "История", icon: "history" },
+  { id: "folders", label: "Компания", icon: "domain" },
+];
+
+export const breadcrumb: Breadcrumb = {
+  parent: "РАБОЧАЯ ОБЛАСТЬ",
+  current: "Все документы",
+};
+
+export const areas: Area[] = [
+  {
+    id: "sprint-records",
+    title: "Sprint Records",
+    subtitle: "2025-Q1",
+    fileCount: 25,
+    previewDocs: [
+      { title: "Черновик макета", hasLines: true },
+      { title: "Интеграции ИИ", hasLines: false },
+      { title: "Повседневные дела", hasLines: true },
+    ],
+  },
+  {
+    id: "neural-archive",
+    title: "Neural Archive",
+    subtitle: "2024-All",
+    fileCount: 45,
+    previewDocs: [
+      { title: "Roadmap 2025", hasLines: true },
+      { title: "Архитектура v1.2", hasLines: false },
+      { title: "ТЗ v2", hasLines: true },
+    ],
+  },
+  {
+    id: "personal",
+    title: "Personal",
+    subtitle: "Private",
+    fileCount: 12,
+    previewDocs: [
+      { title: "Заметки", hasLines: true },
+      { title: "Идеи", hasLines: false },
+      { title: "Черновики", hasLines: true },
+    ],
+  },
+];
+
+export const documents: Document[] = [
+  {
+    id: "doc-root-1",
+    dateLabel: "18 Июл",
+    title: "Бриф на дизайн",
+    tag: "Заметка",
+  },
+  {
+    id: "doc-root-2",
+    dateLabel: "17 Июл",
+    title: "Идеи для спринта",
+    tag: "Заметка",
+  },
+  {
+    id: "doc-1",
+    dateLabel: "24 Окт",
+    title: "Roadmap проекта 2025",
+    tag: "Протокол",
+    areaId: "sprint-records",
+  },
+  {
+    id: "doc-2",
+    dateLabel: "23 Окт",
+    title: "Встреча по состоянию проекта",
+    tag: "Протокол",
+    areaId: "sprint-records",
+  },
+  {
+    id: "doc-3",
+    dateLabel: "20 Окт",
+    title: "Техническое задание v2",
+    tag: "Документация",
+    areaId: "neural-archive",
+  },
+  {
+    id: "doc-4",
+    dateLabel: "18 Окт",
+    title: "Архитектура v1.2",
+    tag: "Схема",
+    areaId: "neural-archive",
+  },
+  {
+    id: "doc-5",
+    dateLabel: "15 Окт",
+    title: "Еженедельный отчёт",
+    tag: "Отчёт",
+    areaId: "personal",
+  },
+  {
+    id: "doc-6",
+    dateLabel: "12 Окт",
+    title: "Заметки по интеграции",
+    tag: "Заметка",
+    areaId: "personal",
+  },
+];
+
+export const calendarEvents: CalendarEvent[] = [
+  {
+    id: "evt-1",
+    title: "Sprint Review",
+    time: "14:00",
+    status: "Активно",
+    date: 6,
+  },
+  {
+    id: "evt-2",
+    title: "Sync с командой",
+    time: "10:30",
+    status: "Запланировано",
+    date: 4,
+  },
+];
+
+export const storageStats: StorageStats = {
+  usedGb: 128.4,
+  totalGb: 200,
+  hours: 1284,
+  objects: 425,
+};
+
+export const promoCard = {
+  badge: "V3 BETA",
+  title: "Neural Summarizer",
+  imageUrl:
+    "https://lh3.googleusercontent.com/aida-public/AB6AXuDZDvTuz3jAXja_Oy-fTLlDk4XltAb1vqTfvRhLKsaJn22N6ArlbZzjM7dOUrn_dVgPWYdaUiFf_9q4OlWSG4A-eaQ-JHSVTS8CfZ7enGJzcznTlXL2N-CgmHgYLPQJ72T2rYohapiQ_p22DJ_RZrqD7zSQbGb1Jd6iibIdsLqXpxi306TExPAs3BzKNAa3OaYRE71hBZ4RpGQGZjtA-2xVOezCwFgl9ZFEV-ZU4rLQqxuOmicJjon9Ug",
+};

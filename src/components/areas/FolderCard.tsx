@@ -1,0 +1,140 @@
+import type { DragEvent, KeyboardEvent, MouseEvent } from "react";
+import type { Area } from "../../types";
+import { Icon } from "../ui/Icon";
+
+interface PreviewDocCardProps {
+  className?: string;
+}
+
+function PreviewDocCard({ className = "" }: PreviewDocCardProps) {
+  return (
+    <div
+      className={`flex flex-col justify-start rounded-md border border-black/[0.06] bg-white px-2 pb-2 pt-1 shadow-sm ${className}`}
+    >
+      <div className="space-y-[3px]">
+        <div className="h-[2px] w-full rounded-full bg-black/12" />
+        <div className="h-[2px] w-[85%] rounded-full bg-black/8" />
+        <div className="h-[2px] w-[65%] rounded-full bg-black/6" />
+      </div>
+    </div>
+  );
+}
+
+interface FolderCardProps {
+  area: Area;
+  isSelected?: boolean;
+  isDropTarget?: boolean;
+  onClick?: () => void;
+  onDelete?: () => void;
+  onContextMenu?: (event: MouseEvent<HTMLDivElement>) => void;
+  onDragOver?: (event: DragEvent<HTMLDivElement>) => void;
+  onDragEnter?: (event: DragEvent<HTMLDivElement>) => void;
+  onDragLeave?: (event: DragEvent<HTMLDivElement>) => void;
+  onDrop?: (event: DragEvent<HTMLDivElement>) => void;
+}
+
+export function FolderCard({
+  area,
+  isSelected,
+  isDropTarget,
+  onClick,
+  onDelete,
+  onContextMenu,
+  onDragOver,
+  onDragEnter,
+  onDragLeave,
+  onDrop,
+}: FolderCardProps) {
+  const [leftDoc, centerDoc, rightDoc] = area.previewDocs;
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!onClick) return;
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      onClick();
+    }
+  };
+
+  const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
+    if (!onDragOver && !onDrop) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    onDragOver?.(event);
+  };
+
+  return (
+    <div
+      className={`group relative aspect-square w-full rounded-xl transition-shadow duration-200 ${
+        isSelected ? "ring-2 ring-primary ring-offset-2" : ""
+      } ${isDropTarget ? "drag-over" : ""}`}
+      onDragOver={handleDragOver}
+      onDragEnter={onDragEnter}
+      onDragLeave={(event) => {
+        const next = event.relatedTarget as Node | null;
+        if (next && event.currentTarget.contains(next)) return;
+        onDragLeave?.(event);
+      }}
+      onDrop={onDrop}
+      onContextMenu={(event) => {
+        if (!onContextMenu) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onContextMenu(event);
+      }}
+    >
+      <div
+        role={onClick ? "button" : undefined}
+        tabIndex={onClick ? 0 : undefined}
+        onClick={onClick}
+        onKeyDown={onClick ? handleKeyDown : undefined}
+        className="relative h-full w-full cursor-pointer text-left"
+        aria-label={`Открыть папку ${area.title}`}
+        aria-pressed={onClick ? isSelected : undefined}
+      >
+        <div className="folder-shell absolute inset-0 overflow-hidden rounded-xl border border-white/[0.08]">
+          <div className="folder-dots mx-3 mt-2.5 h-5 shrink-0" aria-hidden="true" />
+
+          <div className="absolute inset-x-0 top-[25px] flex h-[50px] items-end justify-center space-x-[-12px] px-3">
+            {leftDoc && (
+              <PreviewDocCard className="h-full w-[42%] origin-bottom -rotate-[4deg] transition-transform group-hover:-translate-y-0.5" />
+            )}
+            {centerDoc && (
+              <PreviewDocCard className="z-10 h-[60px] w-[45%] origin-bottom transition-transform group-hover:-translate-y-1.5" />
+            )}
+            {rightDoc && (
+              <PreviewDocCard className="h-full w-[42%] origin-bottom rotate-[4deg] transition-transform group-hover:-translate-y-0.5" />
+            )}
+          </div>
+
+          <div className="folder-bg folder-shape absolute inset-x-0 bottom-0 top-[30%] z-20 flex flex-col justify-end p-3">
+            <div className="mb-auto space-y-0.5 pt-1">
+              <p className="text-[11px] font-bold leading-tight text-white">{area.title}</p>
+              <p className="text-[8px] text-white/40">{area.subtitle}</p>
+            </div>
+            <div className="flex items-baseline space-x-1">
+              <span className="text-xl font-bold leading-none text-white">{area.fileCount}</span>
+              <span className="text-[7px] text-white/40">файлов</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {onDelete && (
+        <button
+          type="button"
+          draggable={false}
+          onDragStart={(event) => event.preventDefault()}
+          onClick={(event) => {
+            event.stopPropagation();
+            onDelete();
+          }}
+          className="absolute right-1 top-1 z-30 flex h-6 w-6 items-center justify-center rounded-full bg-black/50 text-white opacity-0 transition-opacity hover:bg-error group-hover:opacity-100"
+          aria-label={`Удалить папку ${area.title}`}
+          title="Удалить папку"
+        >
+          <Icon name="delete" className="text-[14px]" />
+        </button>
+      )}
+    </div>
+  );
+}

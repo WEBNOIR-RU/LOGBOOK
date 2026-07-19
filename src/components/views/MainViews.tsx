@@ -1,0 +1,464 @@
+import {
+  useCallback,
+  useMemo,
+  useState,
+  type DragEvent,
+  type MouseEvent,
+} from "react";
+import type { Area, Document, DocumentTag } from "../../types";
+import { AddFromHomeModal } from "../areas/AddFromHomeModal";
+import { AreasToolbar } from "../areas/AreasToolbar";
+import { CreateItemModal } from "../areas/CreateItemModal";
+import { DeleteConfirmModal } from "../areas/DeleteConfirmModal";
+import { DocumentCard } from "../areas/DocumentCard";
+import { FolderCard } from "../areas/FolderCard";
+import {
+  ContextMenu,
+  type ContextMenuAction,
+} from "../ui/ContextMenu";
+import { Toast } from "../ui/Toast";
+
+type FormMode = "folder" | "file" | null;
+
+type DeleteTarget =
+  | { type: "folder"; id: string; title: string; fileCount: number }
+  | { type: "file"; id: string; title: string }
+  | null;
+
+type ContextTarget =
+  | { type: "folder"; area: Area }
+  | { type: "file"; document: Document };
+
+interface ContextMenuState {
+  x: number;
+  y: number;
+  target: ContextTarget;
+}
+
+interface AreasViewProps {
+  areas: Area[];
+  documents: Document[];
+  selectedAreaId: string | null;
+  draggedDocumentId: string | null;
+  folderDropId: string | null;
+  onAreaSelect: (areaId: string | null) => void;
+  onCreateFolder: (title: string, subtitle: string) => void;
+  onDeleteFolder: (areaId: string) => void;
+  onAddFile: (title: string, areaId: string | null, tag: DocumentTag) => void;
+  onDeleteFile: (documentId: string) => void;
+  onMoveFile: (
+    documentId: string,
+    targetAreaId: string | null,
+    options?: { silent?: boolean },
+  ) => void;
+  onDragStart: (documentId: string) => void;
+  onDragEnd: () => void;
+  onFolderDragEnter: (areaId: string) => void;
+  onFolderDragLeave: () => void;
+  onFolderDrop: (event: DragEvent, areaId: string) => void;
+}
+
+export function AreasView({
+  areas,
+  documents,
+  selectedAreaId,
+  draggedDocumentId,
+  folderDropId,
+  onAreaSelect,
+  onCreateFolder,
+  onDeleteFolder,
+  onAddFile,
+  onDeleteFile,
+  onMoveFile,
+  onDragStart,
+  onDragEnd,
+  onFolderDragEnter,
+  onFolderDragLeave,
+  onFolderDrop,
+}: AreasViewProps) {
+  const [formMode, setFormMode] = useState<FormMode>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>(null);
+  const [isAddFromHomeOpen, setIsAddFromHomeOpen] = useState(false);
+  const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const isDragging = Boolean(draggedDocumentId);
+  const isInsideFolder = selectedAreaId !== null;
+
+  const selectedArea = useMemo(
+    () => areas.find((area) => area.id === selectedAreaId) ?? null,
+    [areas, selectedAreaId],
+  );
+
+  const rootDocuments = useMemo(
+    () => documents.filter((doc) => !doc.areaId),
+    [documents],
+  );
+
+  const visibleDocuments = useMemo(() => {
+    if (selectedAreaId) {
+      return documents.filter((doc) => doc.areaId === selectedAreaId);
+    }
+    return rootDocuments;
+  }, [documents, rootDocuments, selectedAreaId]);
+
+  const isEmpty =
+    visibleDocuments.length === 0 &&
+    !isInsideFolder &&
+    areas.length === 0;
+
+  const showToast = useCallback((message: string) => {
+    setToastMessage(message);
+  }, []);
+
+  const closeCreateModal = () => setFormMode(null);
+  const closeDeleteModal = () => setDeleteTarget(null);
+
+  const promptDeleteFolder = (areaId: string, areaTitle: string) => {
+    const fileCount = documents.filter((doc) => doc.areaId === areaId).length;
+    setDeleteTarget({
+      type: "folder",
+      id: areaId,
+      title: areaTitle,
+      fileCount,
+    });
+  };
+
+  const promptDeleteFile = (doc: Document) => {
+    setDeleteTarget({
+      type: "file",
+      id: doc.id,
+      title: doc.title,
+    });
+  };
+
+  const deleteDescription = useMemo(() => {
+    if (!deleteTarget) return "";
+
+    if (deleteTarget.type === "file") {
+      return `Удалить «${deleteTarget.title}»? Это действие нельзя отменить.`;
+    }
+
+    if (deleteTarget.fileCount > 0) {
+      const filesLabel =
+        deleteTarget.fileCount === 1
+          ? "файл"
+          : deleteTarget.fileCount < 5
+            ? "файла"
+            : "файлов";
+      return `Удалить «${deleteTarget.title}» и ${deleteTarget.fileCount} ${filesLabel} внутри? Это действие нельзя отменить.`;
+    }
+
+    return `Удалить «${deleteTarget.title}»? Это действие нельзя отменить.`;
+  }, [deleteTarget]);
+
+  const handleConfirmDelete = () => {
+    if (!deleteTarget) return;
+
+    if (deleteTarget.type === "folder") {
+      onDeleteFolder(deleteTarget.id);
+      if (selectedAreaId === deleteTarget.id) {
+        onAreaSelect(null);
+      }
+    } else {
+      onDeleteFile(deleteTarget.id);
+    }
+
+    closeDeleteModal();
+    showToast("Успешно удалено");
+  };
+
+  const handleCreateSubmit = ({
+    title,
+    subtitle,
+    tag,
+  }: {
+    title: string;
+    subtitle: string;
+    tag: DocumentTag;
+  }) => {
+    if (formMode === "folder") {
+      onCreateFolder(title, subtitle);
+      closeCreateModal();
+      showToast("Папка создана");
+      return;
+    }
+
+    if (formMode === "file") {
+      onAddFile(title, selectedAreaId, tag);
+      closeCreateModal();
+      showToast("Файл создан");
+    }
+  };
+
+  const handleFolderDragOver = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+  };
+
+  const handleAddFromHome = (documentIds: string[]) => {
+    if (!selectedAreaId) return;
+    for (const documentId of documentIds) {
+      onMoveFile(documentId, selectedAreaId, { silent: true });
+    }
+    setIsAddFromHomeOpen(false);
+    showToast(
+      documentIds.length === 1
+        ? "Файл добавлен с главной"
+        : `Добавлено файлов: ${documentIds.length}`,
+    );
+  };
+
+  const openContextMenu = (
+    event: MouseEvent,
+    target: ContextTarget,
+  ) => {
+    setContextMenu({
+      x: event.clientX,
+      y: event.clientY,
+      target,
+    });
+  };
+
+  const closeContextMenu = useCallback(() => {
+    setContextMenu(null);
+  }, []);
+
+  const contextMenuItems = useMemo<ContextMenuAction[]>(() => {
+    if (!contextMenu) return [];
+
+    if (contextMenu.target.type === "folder") {
+      const area = contextMenu.target.area;
+      return [
+        {
+          id: "open-folder",
+          label: "Открыть",
+          icon: "folder_open",
+          onSelect: () => onAreaSelect(area.id),
+        },
+        {
+          id: "delete-folder",
+          label: "Удалить",
+          icon: "delete",
+          danger: true,
+          separatorBefore: true,
+          onSelect: () => promptDeleteFolder(area.id, area.title),
+        },
+      ];
+    }
+
+    const doc = contextMenu.target.document;
+    const moveTargets: ContextMenuAction[] = [];
+
+    if (doc.areaId) {
+      moveTargets.push({
+        id: "move-home",
+        label: "На главную",
+        icon: "home",
+        onSelect: () => onMoveFile(doc.id, null),
+      });
+    }
+
+    for (const area of areas) {
+      if (area.id === doc.areaId) continue;
+      moveTargets.push({
+        id: `move-${area.id}`,
+        label: area.title,
+        icon: "folder",
+        onSelect: () => onMoveFile(doc.id, area.id),
+      });
+    }
+
+    return [
+      {
+        id: "move-file",
+        label: "Переместить",
+        icon: "box_arrow_right",
+        disabled: moveTargets.length === 0,
+        children: moveTargets.length > 0 ? moveTargets : undefined,
+      },
+      {
+        id: "delete-file",
+        label: "Удалить",
+        icon: "delete",
+        danger: true,
+        separatorBefore: true,
+        onSelect: () => promptDeleteFile(doc),
+      },
+    ];
+  }, [areas, contextMenu, onAreaSelect, onMoveFile]);
+
+  return (
+    <div className="relative flex h-full min-h-0 w-[72%] flex-col overflow-hidden p-4 pr-[5px]">
+      <AreasToolbar
+        selectedArea={selectedArea}
+        onCreateFolder={() => setFormMode("folder")}
+        onAddFile={() => setFormMode("file")}
+        onAddFromHome={() => setIsAddFromHomeOpen(true)}
+        onDeleteFolder={() => {
+          if (selectedArea) {
+            promptDeleteFolder(selectedArea.id, selectedArea.title);
+          }
+        }}
+        onClearSelection={() => onAreaSelect(null)}
+      />
+
+      <div
+        data-workspace-scroll
+        className="relative min-h-0 flex-1 overflow-y-auto"
+      >
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(116px,140px))] content-start gap-3">
+          {!isInsideFolder &&
+            areas.map((area) => (
+              <FolderCard
+                key={area.id}
+                area={area}
+                isSelected={selectedAreaId === area.id}
+                isDropTarget={folderDropId === area.id}
+                onClick={() => onAreaSelect(area.id)}
+                onDelete={() => promptDeleteFolder(area.id, area.title)}
+                onContextMenu={(event) =>
+                  openContextMenu(event, { type: "folder", area })
+                }
+                onDragOver={handleFolderDragOver}
+                onDragEnter={(event) => {
+                  event.preventDefault();
+                  onFolderDragEnter(area.id);
+                }}
+                onDragLeave={onFolderDragLeave}
+                onDrop={(event) => onFolderDrop(event, area.id)}
+              />
+            ))}
+
+          {visibleDocuments.map((doc) => (
+            <DocumentCard
+              key={doc.id}
+              document={doc}
+              isDragging={draggedDocumentId === doc.id}
+              onDragStart={onDragStart}
+              onDragEnd={onDragEnd}
+              onDelete={() => promptDeleteFile(doc)}
+              onContextMenu={(event) =>
+                openContextMenu(event, { type: "file", document: doc })
+              }
+            />
+          ))}
+        </div>
+
+        {isEmpty && (
+          <div className="mt-8 flex flex-col items-center justify-center py-12 text-center opacity-60">
+            <p className="text-[13px] font-bold text-on-surface-variant">
+              Здесь пока пусто
+            </p>
+            <p className="mt-2 max-w-sm text-[11px] text-on-surface-variant">
+              Создайте папку, файл или перетащите элементы сюда.
+            </p>
+          </div>
+        )}
+
+        {isInsideFolder && visibleDocuments.length === 0 && !isDragging && (
+          <div className="mt-8 flex flex-col items-center justify-center py-12 text-center opacity-60">
+            <p className="text-[13px] font-bold text-on-surface-variant">
+              Папка пуста
+            </p>
+            <p className="mt-2 max-w-sm text-[11px] text-on-surface-variant">
+              Добавьте файл или перетащите документ из другой папки.
+            </p>
+          </div>
+        )}
+      </div>
+
+      <CreateItemModal
+        open={formMode !== null}
+        mode={formMode ?? "folder"}
+        folderTitle={selectedArea?.title}
+        onClose={closeCreateModal}
+        onSubmit={handleCreateSubmit}
+      />
+
+      <AddFromHomeModal
+        open={isAddFromHomeOpen}
+        folderTitle={selectedArea?.title ?? ""}
+        rootDocuments={rootDocuments}
+        onClose={() => setIsAddFromHomeOpen(false)}
+        onConfirm={handleAddFromHome}
+      />
+
+      <DeleteConfirmModal
+        open={deleteTarget !== null}
+        title="Удалить элемент?"
+        description={deleteDescription}
+        onClose={closeDeleteModal}
+        onConfirm={handleConfirmDelete}
+      />
+
+      <ContextMenu
+        open={contextMenu !== null}
+        x={contextMenu?.x ?? 0}
+        y={contextMenu?.y ?? 0}
+        items={contextMenuItems}
+        onClose={closeContextMenu}
+      />
+
+      {toastMessage && (
+        <Toast message={toastMessage} onClose={() => setToastMessage(null)} />
+      )}
+    </div>
+  );
+}
+
+interface PlaceholderViewProps {
+  title: string;
+  description: string;
+}
+
+export function PlaceholderView({ title, description }: PlaceholderViewProps) {
+  return (
+    <div className="flex h-full w-[72%] items-center justify-center overflow-y-auto border-r border-border-muted p-6">
+      <div className="max-w-sm space-y-2 text-center">
+        <h2 className="text-lg font-bold">{title}</h2>
+        <p className="text-[13px] text-on-surface-variant opacity-60">{description}</p>
+      </div>
+    </div>
+  );
+}
+
+interface SearchViewProps {
+  documents: Document[];
+  query: string;
+  onQueryChange: (query: string) => void;
+}
+
+export function SearchView({ documents, query, onQueryChange }: SearchViewProps) {
+  const results = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return documents;
+    return documents.filter(
+      (doc) =>
+        doc.title.toLowerCase().includes(q) ||
+        doc.tag.toLowerCase().includes(q) ||
+        doc.dateLabel.toLowerCase().includes(q),
+    );
+  }, [documents, query]);
+
+  return (
+    <div className="h-full w-[72%] space-y-6 overflow-y-auto border-r border-border-muted p-6">
+      <div className="relative max-w-md">
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => onQueryChange(e.target.value)}
+          placeholder="Поиск документов..."
+          className="w-full rounded-full border border-black/10 bg-white px-4 py-2 text-[12px] focus:outline-none focus:ring-2 focus:ring-primary/20"
+        />
+      </div>
+      <div className="grid grid-cols-4 gap-4">
+        {results.length > 0 ? (
+          results.map((doc) => <DocumentCard key={doc.id} document={doc} />)
+        ) : (
+          <p className="col-span-4 text-[12px] opacity-50">Ничего не найдено</p>
+        )}
+      </div>
+    </div>
+  );
+}
