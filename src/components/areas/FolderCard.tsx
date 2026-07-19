@@ -91,10 +91,17 @@ export function FolderCard({
         aria-label={`Открыть папку ${area.title}`}
         aria-pressed={onClick ? isSelected : undefined}
       >
-        <div className="folder-shell absolute inset-0 overflow-hidden rounded-xl border border-white/[0.08]">
-          <div className="folder-dots mx-3 mt-2.5 h-5 shrink-0" aria-hidden="true" />
+        <div className="folder-shell absolute inset-0 overflow-hidden rounded-xl border-2 border-white/25">
+          <div
+            className="absolute inset-0 bg-cover bg-center"
+            style={{ backgroundImage: `url('${area.coverUrl}')` }}
+            aria-hidden="true"
+          />
+          <div className="absolute inset-0 bg-black/20" aria-hidden="true" />
 
-          <div className="absolute inset-x-0 top-[25px] flex h-[50px] items-end justify-center space-x-[-12px] px-3">
+          <div className="folder-dots relative z-10 mx-3 mt-2.5 h-5 shrink-0" aria-hidden="true" />
+
+          <div className="absolute inset-x-0 top-[25px] z-10 flex h-[50px] items-end justify-center space-x-[-12px] px-3">
             {leftDoc && (
               <PreviewDocCard className="h-full w-[42%] origin-bottom -rotate-[4deg] transition-transform group-hover:-translate-y-0.5" />
             )}
@@ -108,12 +115,16 @@ export function FolderCard({
 
           <div className="folder-bg folder-shape absolute inset-x-0 bottom-0 top-[30%] z-20 flex flex-col justify-end p-3">
             <div className="mb-auto space-y-0.5 pt-1">
-              <p className="text-[11px] font-bold leading-tight text-white">{area.title}</p>
-              <p className="text-[8px] text-white/40">{area.subtitle}</p>
+              <p className="text-[11px] font-bold leading-tight text-white drop-shadow-sm">
+                {area.title}
+              </p>
+              <p className="text-[8px] text-white/55">{area.subtitle}</p>
             </div>
             <div className="flex items-baseline space-x-1">
-              <span className="text-xl font-bold leading-none text-white">{area.fileCount}</span>
-              <span className="text-[7px] text-white/40">файлов</span>
+              <span className="text-xl font-bold leading-none text-white drop-shadow-sm">
+                {area.fileCount}
+              </span>
+              <span className="text-[7px] text-white/55">файлов</span>
             </div>
           </div>
         </div>

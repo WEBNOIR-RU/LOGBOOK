@@ -87,11 +87,16 @@
 }
 
 .folder-shell {
-  background: linear-gradient(160deg, #242424 0%, #1a1a1a 55%, #141414 100%);
+  background-color: #141414;
 }
 
 .folder-bg {
-  background: linear-gradient(165deg, #2a2a2a 0%, #1a1a1a 40%, #0d0d0d 100%);
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.72) 0%,
+    rgba(0, 0, 0, 0.88) 40%,
+    rgba(0, 0, 0, 0.96) 100%
+  );
 }
 
 .folder-shape {
@@ -155,9 +160,8 @@
   background-color: #a8adb6;
 }
 
-.sidebar-sparkle,
+.sidebar-logo,
 .sidebar-expand-arrow,
-.sparkle-icon,
 .expand-arrow {
   transition: all 0.3s cubic-bezier(0.2, 1, 0.2, 1);
 }
@@ -167,13 +171,11 @@
   transform: scale(0.5) rotate(-90deg);
 }
 
-.sidebar-sparkle,
-.sparkle-icon {
+.sidebar-logo {
   transform: scale(1) rotate(0deg);
 }
 
-aside[data-collapsed="true"] .group\/logo:hover .sidebar-sparkle,
-aside[data-collapsed="true"] .group\/logo:hover .sparkle-icon {
+aside[data-collapsed="true"] .group\/logo:hover .sidebar-logo {
   opacity: 0;
   transform: scale(0.5) rotate(90deg);
 }

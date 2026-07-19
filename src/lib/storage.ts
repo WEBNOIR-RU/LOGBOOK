@@ -1,4 +1,5 @@
 import type { Area, Document } from "../types";
+import { ensureAreaCovers } from "./archive";
 
 const ARCHIVE_KEY = "logbook.archive.v1";
 
@@ -23,7 +24,7 @@ export function loadArchive(
     }
 
     return {
-      areas: parsed.areas as Area[],
+      areas: ensureAreaCovers(parsed.areas as Area[]),
       documents: parsed.documents as Document[],
     };
   } catch {

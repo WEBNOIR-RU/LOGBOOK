@@ -43,6 +43,8 @@ export interface Area {
   subtitle: string;
   fileCount: number;
   previewDocs: AreaPreviewDoc[];
+  /** URL обложки папки (public/folder-covers/…) */
+  coverUrl: string;
 }
 
 export interface Document {

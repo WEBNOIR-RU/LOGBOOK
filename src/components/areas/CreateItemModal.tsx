@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
+import {
+  FOLDER_COVERS,
+  pickRandomFolderCover,
+} from "../../data/folderCovers";
 import type { DocumentTag } from "../../types";
 import { Icon } from "../ui/Icon";
 import { Modal } from "../ui/Modal";
+
+/** `null` — случайная обложка при создании */
+type CoverSelection = null | number;
 
 const PROTOCOL_TYPES = [
   "Полный протокол встречи",
@@ -55,6 +62,7 @@ interface CreateItemModalProps {
     title: string;
     subtitle: string;
     tag: DocumentTag;
+    coverUrl?: string;
   }) => void;
 }
 
@@ -80,6 +88,7 @@ export function CreateItemModal({
   const [isDropActive, setIsDropActive] = useState(false);
   const [isTemplateOpen, setIsTemplateOpen] = useState(false);
   const [hasError, setHasError] = useState(false);
+  const [coverSelection, setCoverSelection] = useState<CoverSelection>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isFolder = mode === "folder";
@@ -98,6 +107,7 @@ export function CreateItemModal({
     setIsDropActive(false);
     setIsTemplateOpen(false);
     setHasError(false);
+    setCoverSelection(null);
   }, [open, mode]);
 
   const handleSubmit = () => {
@@ -108,10 +118,17 @@ export function CreateItemModal({
       return;
     }
 
+    const coverUrl = isFolder
+      ? coverSelection === null
+        ? pickRandomFolderCover()
+        : FOLDER_COVERS[coverSelection]
+      : undefined;
+
     onSubmit({
       title: nextTitle,
       subtitle,
       tag: isFolder ? "Заметка" : PROTOCOL_TO_TAG[protocolType],
+      coverUrl,
     });
   };
 
@@ -135,7 +152,7 @@ export function CreateItemModal({
 
   if (isFolder) {
     return (
-      <Modal open={open} onClose={onClose}>
+      <Modal open={open} onClose={onClose} panelClassName="max-w-md">
         <div className="mb-4 flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-50 text-blue-600">
             <Icon name="create_new_folder" className="text-xl" />
@@ -172,6 +189,120 @@ export function CreateItemModal({
             autoComplete="off"
             className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
           />
+
+          <fieldset className="space-y-2.5 pt-1">
+            <legend className="flex w-full items-center justify-between text-[12px] font-medium text-gray-700">
+              <span>Обложка</span>
+              <span className="font-normal text-gray-400">
+                {coverSelection === null
+                  ? "Случайно"
+                  : `Вариант ${coverSelection + 1}`}
+              </span>
+            </legend>
+
+            <div
+              className="grid grid-cols-4 gap-2 sm:grid-cols-5"
+              role="radiogroup"
+              aria-label="Выбор обложки папки"
+            >
+              <button
+                type="button"
+                role="radio"
+                aria-checked={coverSelection === null}
+                onClick={() => setCoverSelection(null)}
+                className={`group relative aspect-square overflow-hidden rounded-xl border-2 transition-all duration-200 ease-gemini focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${
+                  coverSelection === null
+                    ? "border-blue-600 shadow-md shadow-blue-600/20"
+                    : "border-transparent hover:border-gray-200"
+                }`}
+              >
+                <span className="absolute inset-0 grid grid-cols-2 grid-rows-2" aria-hidden="true">
+                  {FOLDER_COVERS.slice(0, 4).map((url) => (
+                    <span
+                      key={url}
+                      className="bg-cover bg-center"
+                      style={{ backgroundImage: `url('${url}')` }}
+                    />
+                  ))}
+                </span>
+                <span
+                  className="absolute inset-0 bg-black/45 transition-colors group-hover:bg-black/35"
+                  aria-hidden="true"
+                />
+                <span className="relative z-10 flex h-full flex-col items-center justify-center gap-1 text-white">
+                  <Icon name="shuffle" className="text-[18px]" />
+                  <span className="text-[9px] font-bold tracking-wide">
+                    Случайно
+                  </span>
+                </span>
+                {coverSelection === null ? (
+                  <span className="absolute right-1 top-1 z-10 flex h-4 w-4 items-center justify-center rounded-full bg-blue-600 text-white shadow-sm">
+                    <svg
+                      viewBox="0 0 12 12"
+                      className="h-2.5 w-2.5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M2 6.5L4.5 9L10 3"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </span>
+                ) : null}
+              </button>
+
+              {FOLDER_COVERS.map((coverUrl, index) => {
+                const isSelected = coverSelection === index;
+                return (
+                  <button
+                    key={coverUrl}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    aria-label={`Обложка ${index + 1}`}
+                    onClick={() => setCoverSelection(index)}
+                    className={`group relative aspect-square overflow-hidden rounded-xl border-2 bg-cover bg-center transition-all duration-200 ease-gemini focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${
+                      isSelected
+                        ? "border-blue-600 shadow-md shadow-blue-600/20"
+                        : "border-transparent hover:border-gray-200"
+                    }`}
+                    style={{ backgroundImage: `url('${coverUrl}')` }}
+                  >
+                    <span
+                      className={`absolute inset-0 transition-colors ${
+                        isSelected
+                          ? "bg-black/10"
+                          : "bg-black/0 group-hover:bg-black/10"
+                      }`}
+                      aria-hidden="true"
+                    />
+                    {isSelected ? (
+                      <span className="absolute right-1 top-1 z-10 flex h-4 w-4 items-center justify-center rounded-full bg-blue-600 text-white shadow-sm">
+                        <svg
+                          viewBox="0 0 12 12"
+                          className="h-2.5 w-2.5"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          aria-hidden="true"
+                        >
+                          <path
+                            d="M2 6.5L4.5 9L10 3"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
 
           <div className="flex items-center justify-end gap-3 pt-3">
             <button

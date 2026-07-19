@@ -42,6 +42,7 @@ const ICON_MAP: Record<string, string> = {
   google: "google",
   apple: "apple",
   chat: "chat-dots",
+  shuffle: "shuffle",
 };
 
 const FILLED_MAP: Record<string, string> = {

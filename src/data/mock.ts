@@ -7,6 +7,7 @@ import type {
   StorageStats,
   User,
 } from "../types";
+import { pickFolderCover } from "./folderCovers";
 
 export const currentUser: User = {
   name: "А. Волков",
@@ -48,6 +49,7 @@ export const areas: Area[] = [
     title: "Sprint Records",
     subtitle: "2025-Q1",
     fileCount: 25,
+    coverUrl: pickFolderCover(0),
     previewDocs: [
       { title: "Черновик макета", hasLines: true },
       { title: "Интеграции ИИ", hasLines: false },
@@ -59,6 +61,7 @@ export const areas: Area[] = [
     title: "Neural Archive",
     subtitle: "2024-All",
     fileCount: 45,
+    coverUrl: pickFolderCover(1),
     previewDocs: [
       { title: "Roadmap 2025", hasLines: true },
       { title: "Архитектура v1.2", hasLines: false },
@@ -70,6 +73,7 @@ export const areas: Area[] = [
     title: "Personal",
     subtitle: "Private",
     fileCount: 12,
+    coverUrl: pickFolderCover(2),
     previewDocs: [
       { title: "Заметки", hasLines: true },
       { title: "Идеи", hasLines: false },
@@ -149,6 +153,41 @@ export const calendarEvents: CalendarEvent[] = [
     time: "10:30",
     status: "Запланировано",
     date: 4,
+  },
+  {
+    id: "evt-3",
+    title: "Design critique",
+    time: "16:00",
+    status: "Запланировано",
+    date: 9,
+  },
+  {
+    id: "evt-4",
+    title: "1:1 с менеджером",
+    time: "11:00",
+    status: "Запланировано",
+    date: 17,
+  },
+  {
+    id: "evt-5",
+    title: "Demo день",
+    time: "15:30",
+    status: "Запланировано",
+    date: 19,
+  },
+  {
+    id: "evt-6",
+    title: "Ретроспектива",
+    time: "11:00",
+    status: "Запланировано",
+    date: 19,
+  },
+  {
+    id: "evt-7",
+    title: "Планирование спринта",
+    time: "17:00",
+    status: "Активно",
+    date: 19,
   },
 ];
 

@@ -59,14 +59,14 @@ export function Sidebar({
           className="flex w-full cursor-pointer items-center rounded-full p-1 transition-colors duration-200 group-hover/logo:bg-gemini-hover"
           title="Свернуть / Развернуть меню"
         >
-          <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#0b57d0]">
-            <div className="sparkle-icon absolute inset-0 flex items-center justify-center">
-              <Icon
-                name="auto_awesome"
-                filled
-                className="animate-pulse text-[16px] [animation-duration:3s]"
-              />
-            </div>
+          <div className="relative flex h-8 w-8 shrink-0 items-center justify-center">
+            <img
+              src="/logo.png"
+              alt="ЛОГБУК"
+              width={32}
+              height={32}
+              className="sidebar-logo absolute inset-0 h-8 w-8 rounded-[9px] object-cover"
+            />
             <Icon
               name="chevron_right"
               className="expand-arrow absolute text-[14px] text-gemini-muted opacity-0 transition-all duration-300 ease-gemini"

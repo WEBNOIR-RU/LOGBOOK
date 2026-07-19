@@ -109,8 +109,8 @@ function AppLayout() {
   );
 
   const handleCreateFolder = useCallback(
-    (title: string, subtitle: string) => {
-      const area = createEmptyArea(title, subtitle);
+    (title: string, subtitle: string, coverUrl?: string) => {
+      const area = createEmptyArea(title, subtitle, coverUrl);
       setAreasList((current) => [...current, area]);
       navigate(`/folder/${area.id}`);
     },

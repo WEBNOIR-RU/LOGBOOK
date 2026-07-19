@@ -63,13 +63,19 @@ export function DocumentCard({
         }
         className="flex h-full w-full cursor-grab flex-col justify-between rounded-lg border border-black/10 bg-white p-2.5 text-left shadow-sm transition-shadow hover:shadow-md active:cursor-grabbing"
       >
-        <div className="pointer-events-none flex items-start justify-between">
-          <h4 className="text-[11px] font-bold">{document.dateLabel}</h4>
-          <Icon name="north_east" className="text-[14px] text-black" />
+        <div className="pointer-events-none flex items-start justify-between gap-1">
+          <h4 className="min-w-0 truncate text-[15px] font-bold leading-none">
+            {document.dateLabel}
+          </h4>
+          <Icon name="north_east" className="shrink-0 text-[15px] text-black" />
         </div>
-        <div className="pointer-events-none space-y-0.5">
-          <p className="line-clamp-2 text-[10px] font-bold leading-tight">{document.title}</p>
-          <p className="text-[7px] font-bold uppercase opacity-50">{document.tag}</p>
+        <div className="pointer-events-none min-w-0 space-y-1">
+          <p className="line-clamp-2 break-words text-[12px] font-medium leading-snug">
+            {document.title}
+          </p>
+          <p className="truncate text-[9px] font-medium uppercase opacity-50">
+            {document.tag}
+          </p>
         </div>
       </div>
 

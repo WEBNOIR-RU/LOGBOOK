@@ -42,7 +42,7 @@ interface AreasViewProps {
   draggedDocumentId: string | null;
   folderDropId: string | null;
   onAreaSelect: (areaId: string | null) => void;
-  onCreateFolder: (title: string, subtitle: string) => void;
+  onCreateFolder: (title: string, subtitle: string, coverUrl?: string) => void;
   onDeleteFolder: (areaId: string) => void;
   onAddFile: (title: string, areaId: string | null, tag: DocumentTag) => void;
   onDeleteFile: (documentId: string) => void;
@@ -172,13 +172,15 @@ export function AreasView({
     title,
     subtitle,
     tag,
+    coverUrl,
   }: {
     title: string;
     subtitle: string;
     tag: DocumentTag;
+    coverUrl?: string;
   }) => {
     if (formMode === "folder") {
-      onCreateFolder(title, subtitle);
+      onCreateFolder(title, subtitle, coverUrl);
       closeCreateModal();
       showToast("Папка создана");
       return;
@@ -289,7 +291,7 @@ export function AreasView({
   }, [areas, contextMenu, onAreaSelect, onMoveFile]);
 
   return (
-    <div className="relative flex h-full min-h-0 w-[72%] flex-col overflow-hidden p-4 pr-[5px]">
+    <div className="relative flex h-full min-h-0 w-[72%] flex-col overflow-hidden pt-[5px] pr-[5px] pb-4 pl-4">
       <AreasToolbar
         selectedArea={selectedArea}
         onCreateFolder={() => setFormMode("folder")}
@@ -307,7 +309,7 @@ export function AreasView({
         data-workspace-scroll
         className="relative min-h-0 flex-1 overflow-y-auto"
       >
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(116px,140px))] content-start gap-3">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(116px,140px))] content-start gap-3 pt-[5px]">
           {!isInsideFolder &&
             areas.map((area) => (
               <FolderCard

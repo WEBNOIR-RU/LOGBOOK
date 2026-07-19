@@ -1,3 +1,4 @@
+import { pickFolderCover, pickRandomFolderCover } from "../data/folderCovers";
 import type { Area, Document, DocumentTag } from "../types";
 
 const MONTHS = [
@@ -38,14 +39,27 @@ export function syncAreaFileCounts(areas: Area[], documents: Document[]): Area[]
   });
 }
 
-export function createEmptyArea(title: string, subtitle: string): Area {
+export function createEmptyArea(
+  title: string,
+  subtitle: string,
+  coverUrl?: string,
+): Area {
   return {
     id: generateId("area"),
     title: title.trim(),
     subtitle: subtitle.trim() || "Новая",
     fileCount: 0,
     previewDocs: [],
+    coverUrl: coverUrl ?? pickRandomFolderCover(),
   };
+}
+
+/** Дополняет обложкой папки и мигрирует на актуальный набор файлов. */
+export function ensureAreaCovers(areas: Area[]): Area[] {
+  return areas.map((area, index) => {
+    if (area.coverUrl?.includes("?v2")) return area;
+    return { ...area, coverUrl: pickFolderCover(index) };
+  });
 }
 
 export function createDocument(

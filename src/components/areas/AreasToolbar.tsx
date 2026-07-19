@@ -18,7 +18,7 @@ export function AreasToolbar({
   onClearSelection,
 }: AreasToolbarProps) {
   return (
-    <div className="mb-3 flex flex-wrap items-center justify-end gap-1.5">
+    <div className="flex flex-wrap items-center justify-end gap-1.5">
       {selectedArea && (
         <button
           type="button"
