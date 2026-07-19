@@ -6,6 +6,8 @@ import {
   type DragEvent,
   type MouseEvent,
 } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { sortByPinned } from "../../lib/archive";
 import type { Area, Document, DocumentTag } from "../../types";
 import { AddFromHomeModal } from "../areas/AddFromHomeModal";
 import { AreasToolbar } from "../areas/AreasToolbar";
@@ -19,6 +21,13 @@ import {
   type ContextMenuAction,
 } from "../ui/ContextMenu";
 import { Toast } from "../ui/Toast";
+
+const CARD_LAYOUT_TRANSITION = {
+  type: "spring" as const,
+  stiffness: 420,
+  damping: 34,
+  mass: 0.75,
+};
 
 type FormMode = "folder" | "file" | null;
 
@@ -58,6 +67,8 @@ interface AreasViewProps {
   ) => void;
   /** Перетащить файл на другой файл на главной → создать папку с обоими */
   onMergeDocumentsIntoFolder: (sourceId: string, targetId: string) => void;
+  onTogglePinFolder: (areaId: string) => void;
+  onTogglePinDocument: (documentId: string) => void;
   onDragStart: (documentId: string) => void;
   onDragEnd: () => void;
   onFolderDragEnter: (areaId: string) => void;
@@ -81,6 +92,8 @@ export function AreasView({
   onDeleteFile,
   onMoveFile,
   onMergeDocumentsIntoFolder,
+  onTogglePinFolder,
+  onTogglePinDocument,
   onDragStart,
   onDragEnd,
   onFolderDragEnter,
@@ -109,10 +122,11 @@ export function AreasView({
   );
 
   const visibleAreas = useMemo(() => {
-    if (folderFilter === "shared") {
-      return areas.filter((area) => area.visibility === "shared");
-    }
-    return areas;
+    const filtered =
+      folderFilter === "shared"
+        ? areas.filter((area) => area.visibility === "shared")
+        : areas;
+    return sortByPinned(filtered);
   }, [areas, folderFilter]);
 
   const shareTarget = useMemo(
@@ -126,10 +140,10 @@ export function AreasView({
   );
 
   const visibleDocuments = useMemo(() => {
-    if (selectedAreaId) {
-      return documents.filter((doc) => doc.areaId === selectedAreaId);
-    }
-    return rootDocuments;
+    const list = selectedAreaId
+      ? documents.filter((doc) => doc.areaId === selectedAreaId)
+      : rootDocuments;
+    return sortByPinned(list);
   }, [documents, rootDocuments, selectedAreaId]);
 
   const isEmpty =
@@ -284,6 +298,12 @@ export function AreasView({
           onSelect: () => onAreaSelect(area.id),
         },
         {
+          id: "pin-folder",
+          label: area.pinned ? "Открепить" : "Закрепить",
+          icon: area.pinned ? "pin_fill" : "pin",
+          onSelect: () => onTogglePinFolder(area.id),
+        },
+        {
           id: "share-folder",
           label: "Поделиться",
           icon: "share",
@@ -324,6 +344,12 @@ export function AreasView({
 
     return [
       {
+        id: "pin-file",
+        label: doc.pinned ? "Открепить" : "Закрепить",
+        icon: doc.pinned ? "pin_fill" : "pin",
+        onSelect: () => onTogglePinDocument(doc.id),
+      },
+      {
         id: "move-file",
         label: "Переместить",
         icon: "box_arrow_right",
@@ -339,7 +365,14 @@ export function AreasView({
         onSelect: () => promptDeleteFile(doc),
       },
     ];
-  }, [areas, contextMenu, onAreaSelect, onMoveFile]);
+  }, [
+    areas,
+    contextMenu,
+    onAreaSelect,
+    onMoveFile,
+    onTogglePinDocument,
+    onTogglePinFolder,
+  ]);
 
   return (
     <div className="relative flex h-full min-h-0 w-[72%] flex-col overflow-hidden pt-[5px] pr-[5px] pb-4 pl-4 min-[1920px]:w-[80%]">
@@ -366,64 +399,86 @@ export function AreasView({
         className="relative min-h-0 flex-1 overflow-y-auto"
       >
         <div className="grid grid-cols-[repeat(auto-fill,minmax(116px,140px))] content-start gap-3 pt-[5px] min-[1920px]:grid-cols-[repeat(auto-fill,minmax(140px,168px))] min-[1920px]:gap-4">
-          {!isInsideFolder &&
-            visibleAreas.map((area) => (
-              <FolderCard
-                key={area.id}
-                area={area}
-                isSelected={selectedAreaId === area.id}
-                isDropTarget={folderDropId === area.id}
-                onClick={() => onAreaSelect(area.id)}
-                onDelete={() => promptDeleteFolder(area.id, area.title)}
-                onContextMenu={(event) =>
-                  openContextMenu(event, { type: "folder", area })
-                }
-                onDragOver={handleFolderDragOver}
-                onDragEnter={(event) => {
-                  event.preventDefault();
-                  onFolderDragEnter(area.id);
-                }}
-                onDragLeave={onFolderDragLeave}
-                onDrop={(event) => onFolderDrop(event, area.id)}
-              />
-            ))}
+          <AnimatePresence mode="popLayout" initial={false}>
+            {!isInsideFolder &&
+              visibleAreas.map((area) => (
+                <motion.div
+                  key={area.id}
+                  layout
+                  initial={{ opacity: 0, scale: 0.92 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.9 }}
+                  transition={CARD_LAYOUT_TRANSITION}
+                  className="w-full"
+                >
+                  <FolderCard
+                    area={area}
+                    isSelected={selectedAreaId === area.id}
+                    isDropTarget={folderDropId === area.id}
+                    onClick={() => onAreaSelect(area.id)}
+                    onTogglePin={() => onTogglePinFolder(area.id)}
+                    onDelete={() => promptDeleteFolder(area.id, area.title)}
+                    onContextMenu={(event) =>
+                      openContextMenu(event, { type: "folder", area })
+                    }
+                    onDragOver={handleFolderDragOver}
+                    onDragEnter={(event) => {
+                      event.preventDefault();
+                      onFolderDragEnter(area.id);
+                    }}
+                    onDragLeave={onFolderDragLeave}
+                    onDrop={(event) => onFolderDrop(event, area.id)}
+                  />
+                </motion.div>
+              ))}
 
-          {visibleDocuments.map((doc) => (
-            <DocumentCard
-              key={doc.id}
-              document={doc}
-              isDragging={draggedDocumentId === doc.id}
-              isDropTarget={
-                canMergeOnHome &&
-                documentDropId === doc.id &&
-                draggedDocumentId !== doc.id
-              }
-              onDragStart={onDragStart}
-              onDragEnd={onDragEnd}
-              onDragEnter={
-                canMergeOnHome && draggedDocumentId !== doc.id
-                  ? () => setDocumentDropId(doc.id)
-                  : undefined
-              }
-              onDragLeave={
-                canMergeOnHome
-                  ? () =>
-                      setDocumentDropId((current) =>
-                        current === doc.id ? null : current,
-                      )
-                  : undefined
-              }
-              onDrop={
-                canMergeOnHome && draggedDocumentId !== doc.id
-                  ? (event) => handleDocumentDrop(event, doc.id)
-                  : undefined
-              }
-              onDelete={() => promptDeleteFile(doc)}
-              onContextMenu={(event) =>
-                openContextMenu(event, { type: "file", document: doc })
-              }
-            />
-          ))}
+            {visibleDocuments.map((doc) => (
+              <motion.div
+                key={doc.id}
+                layout={draggedDocumentId !== doc.id}
+                initial={{ opacity: 0, scale: 0.92 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.9 }}
+                transition={CARD_LAYOUT_TRANSITION}
+                className="w-full"
+              >
+                <DocumentCard
+                  document={doc}
+                  isDragging={draggedDocumentId === doc.id}
+                  isDropTarget={
+                    canMergeOnHome &&
+                    documentDropId === doc.id &&
+                    draggedDocumentId !== doc.id
+                  }
+                  onDragStart={onDragStart}
+                  onDragEnd={onDragEnd}
+                  onDragEnter={
+                    canMergeOnHome && draggedDocumentId !== doc.id
+                      ? () => setDocumentDropId(doc.id)
+                      : undefined
+                  }
+                  onDragLeave={
+                    canMergeOnHome
+                      ? () =>
+                          setDocumentDropId((current) =>
+                            current === doc.id ? null : current,
+                          )
+                      : undefined
+                  }
+                  onDrop={
+                    canMergeOnHome && draggedDocumentId !== doc.id
+                      ? (event) => handleDocumentDrop(event, doc.id)
+                      : undefined
+                  }
+                  onTogglePin={() => onTogglePinDocument(doc.id)}
+                  onDelete={() => promptDeleteFile(doc)}
+                  onContextMenu={(event) =>
+                    openContextMenu(event, { type: "file", document: doc })
+                  }
+                />
+              </motion.div>
+            ))}
+          </AnimatePresence>
         </div>
 
         {isEmpty && (

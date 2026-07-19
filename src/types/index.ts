@@ -71,6 +71,8 @@ export interface Area {
   ownerName?: string;
   memberCount?: number;
   members?: FolderMember[];
+  /** Закреплена в начале рабочей области */
+  pinned?: boolean;
 }
 
 export type CompanyRole = "admin" | "member" | "viewer";
@@ -97,6 +99,8 @@ export interface Document {
   title: string;
   tag: DocumentTag;
   areaId?: string;
+  /** Закреплён в начале списка */
+  pinned?: boolean;
 }
 
 export interface CalendarEvent {

@@ -26,6 +26,7 @@ interface FolderCardProps {
   isSelected?: boolean;
   isDropTarget?: boolean;
   onClick?: () => void;
+  onTogglePin?: () => void;
   onDelete?: () => void;
   onContextMenu?: (event: MouseEvent<HTMLDivElement>) => void;
   onDragOver?: (event: DragEvent<HTMLDivElement>) => void;
@@ -39,6 +40,7 @@ export function FolderCard({
   isSelected,
   isDropTarget,
   onClick,
+  onTogglePin,
   onDelete,
   onContextMenu,
   onDragOver,
@@ -48,6 +50,7 @@ export function FolderCard({
 }: FolderCardProps) {
   const [leftDoc, centerDoc, rightDoc] = area.previewDocs;
   const isShared = area.visibility === "shared";
+  const isPinned = Boolean(area.pinned);
   const accessLabel = area.origin === "invited" ? "Участник" : "Общая";
   const displaySubtitle = getAreaDisplaySubtitle(area);
 
@@ -114,10 +117,16 @@ export function FolderCard({
           <div className="folder-dots relative z-10 mx-3 mt-2.5 h-5 shrink-0" aria-hidden="true" />
 
           {isShared && (
-            <div className="absolute left-2 top-2 z-30 flex items-center gap-1 rounded-md bg-black/55 px-1.5 py-0.5 text-white backdrop-blur-[2px]">
-              <Icon name="people" className="text-[10px]" />
-              <span className="text-[8px] font-bold leading-none tracking-wide">
-                {accessLabel}
+            <div
+              className={`absolute top-2 z-20 flex items-center gap-1 ${
+                onTogglePin ? "left-9" : "left-2"
+              }`}
+            >
+              <span className="flex items-center gap-1 rounded-md bg-black/55 px-1.5 py-0.5 text-white backdrop-blur-[2px]">
+                <Icon name="people" className="text-[10px]" />
+                <span className="text-[8px] font-bold leading-none tracking-wide">
+                  {accessLabel}
+                </span>
               </span>
             </div>
           )}
@@ -152,6 +161,31 @@ export function FolderCard({
           </div>
         </div>
       </div>
+
+      {onTogglePin && (
+        <button
+          type="button"
+          draggable={false}
+          onDragStart={(event) => event.preventDefault()}
+          onClick={(event) => {
+            event.stopPropagation();
+            onTogglePin();
+          }}
+          className={`absolute left-1 top-1 z-30 flex h-6 w-6 items-center justify-center rounded-full text-white transition-all ${
+            isPinned
+              ? "opacity-100 group-hover:bg-black/50"
+              : "opacity-0 group-hover:bg-black/50 group-hover:opacity-100"
+          }`}
+          aria-label={
+            isPinned
+              ? `Открепить папку ${area.title}`
+              : `Закрепить папку ${area.title}`
+          }
+          title={isPinned ? "Открепить" : "Закрепить"}
+        >
+          <Icon name={isPinned ? "pin_fill" : "pin"} className="text-[14px]" />
+        </button>
+      )}
 
       {onDelete && (
         <button

@@ -1,5 +1,9 @@
 import type { Area, Document } from "../types";
-import { ensureAreaCovers, ensureAreaSharing } from "./archive";
+import {
+  ensureAreaCovers,
+  ensureAreaSharing,
+  ensureDocumentPins,
+} from "./archive";
 
 const ARCHIVE_KEY = "logbook.archive.v1";
 
@@ -10,6 +14,10 @@ interface ArchiveSnapshot {
 
 function normalizeAreas(areas: Area[]): Area[] {
   return ensureAreaSharing(ensureAreaCovers(areas));
+}
+
+function normalizeDocuments(documents: Document[]): Document[] {
+  return ensureDocumentPins(documents);
 }
 
 /**
@@ -50,6 +58,28 @@ function hydrateSharingFromSeed(stored: Area[], seed: Area[]): Area[] {
   });
 }
 
+/** Для legacy-снимков без `pinned` переносит закрепление из seed. */
+function hydratePinsFromSeed(stored: Area[], seed: Area[]): Area[] {
+  const seedById = new Map(seed.map((area) => [area.id, area]));
+  return stored.map((area) => {
+    if ("pinned" in area) return area;
+    const fromSeed = seedById.get(area.id);
+    return fromSeed?.pinned ? { ...area, pinned: true } : area;
+  });
+}
+
+function hydrateDocumentPinsFromSeed(
+  stored: Document[],
+  seed: Document[],
+): Document[] {
+  const seedById = new Map(seed.map((doc) => [doc.id, doc]));
+  return stored.map((doc) => {
+    if ("pinned" in doc) return doc;
+    const fromSeed = seedById.get(doc.id);
+    return fromSeed?.pinned ? { ...doc, pinned: true } : doc;
+  });
+}
+
 /** Добавляет seed-папки, которых ещё нет в сохранённом снимке (по id). */
 function mergeMissingSeedAreas(stored: Area[], seed: Area[]): Area[] {
   const knownIds = new Set(stored.map((area) => area.id));
@@ -75,12 +105,18 @@ export function loadArchive(
   try {
     const raw = localStorage.getItem(ARCHIVE_KEY);
     if (!raw) {
-      return { areas: normalizeAreas(fallbackAreas), documents: fallbackDocuments };
+      return {
+        areas: normalizeAreas(fallbackAreas),
+        documents: normalizeDocuments(fallbackDocuments),
+      };
     }
 
     const parsed = JSON.parse(raw) as Partial<ArchiveSnapshot>;
     if (!Array.isArray(parsed.areas) || !Array.isArray(parsed.documents)) {
-      return { areas: normalizeAreas(fallbackAreas), documents: fallbackDocuments };
+      return {
+        areas: normalizeAreas(fallbackAreas),
+        documents: normalizeDocuments(fallbackDocuments),
+      };
     }
 
     const mergedAreas = mergeMissingSeedAreas(
@@ -89,14 +125,27 @@ export function loadArchive(
     );
 
     return {
-      areas: normalizeAreas(hydrateSharingFromSeed(mergedAreas, fallbackAreas)),
-      documents: mergeMissingSeedDocuments(
-        parsed.documents as Document[],
-        fallbackDocuments,
+      areas: normalizeAreas(
+        hydratePinsFromSeed(
+          hydrateSharingFromSeed(mergedAreas, fallbackAreas),
+          fallbackAreas,
+        ),
+      ),
+      documents: normalizeDocuments(
+        hydrateDocumentPinsFromSeed(
+          mergeMissingSeedDocuments(
+            parsed.documents as Document[],
+            fallbackDocuments,
+          ),
+          fallbackDocuments,
+        ),
       ),
     };
   } catch {
-    return { areas: normalizeAreas(fallbackAreas), documents: fallbackDocuments };
+    return {
+      areas: normalizeAreas(fallbackAreas),
+      documents: normalizeDocuments(fallbackDocuments),
+    };
   }
 }
 

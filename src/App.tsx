@@ -176,6 +176,22 @@ function AppLayout() {
     [documentsList],
   );
 
+  const handleTogglePinFolder = useCallback((areaId: string) => {
+    setAreasList((current) =>
+      current.map((area) =>
+        area.id === areaId ? { ...area, pinned: !area.pinned } : area,
+      ),
+    );
+  }, []);
+
+  const handleTogglePinDocument = useCallback((documentId: string) => {
+    setDocumentsList((current) =>
+      current.map((doc) =>
+        doc.id === documentId ? { ...doc, pinned: !doc.pinned } : doc,
+      ),
+    );
+  }, []);
+
   const handleDeleteFolder = useCallback(
     (deleteAreaId: string) => {
       setAreasList((current) => current.filter((area) => area.id !== deleteAreaId));
@@ -395,6 +411,8 @@ function AppLayout() {
             onDeleteFile={handleDeleteFile}
             onMoveFile={handleMoveFile}
             onMergeDocumentsIntoFolder={handleMergeDocumentsIntoFolder}
+            onTogglePinFolder={handleTogglePinFolder}
+            onTogglePinDocument={handleTogglePinDocument}
             onDragStart={startDrag}
             onDragEnd={handleDragEnd}
             onFolderDragEnter={handleFolderDragEnter}

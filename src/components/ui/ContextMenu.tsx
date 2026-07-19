@@ -6,6 +6,7 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from "react";
 import { createPortal } from "react-dom";
+import { AnimatePresence, motion } from "motion/react";
 import { Icon } from "./Icon";
 
 export interface ContextMenuAction {
@@ -28,6 +29,19 @@ interface ContextMenuProps {
 }
 
 const MENU_MIN_WIDTH = 200;
+
+const MENU_TRANSITION = {
+  type: "spring" as const,
+  stiffness: 520,
+  damping: 36,
+  mass: 0.7,
+};
+
+const ITEM_TRANSITION = {
+  type: "spring" as const,
+  stiffness: 480,
+  damping: 32,
+};
 
 export function ContextMenu({ open, x, y, items, onClose }: ContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
@@ -78,7 +92,7 @@ export function ContextMenu({ open, x, y, items, onClose }: ContextMenuProps) {
     };
   }, [open, onClose]);
 
-  if (!open || typeof document === "undefined") return null;
+  if (typeof document === "undefined") return null;
 
   const handleItemClick = (
     event: ReactMouseEvent,
@@ -97,87 +111,125 @@ export function ContextMenu({ open, x, y, items, onClose }: ContextMenuProps) {
     onClose();
   };
 
+  const itemShellClass =
+    "rounded-lg bg-white shadow-[0_2px_3px_-1px_rgba(0,0,0,0.08)]";
+
   return createPortal(
-    <div
-      ref={menuRef}
-      role="menu"
-      className="fixed z-[160] min-w-[200px] rounded-xl border border-black/8 bg-white py-1.5 shadow-xl shadow-black/10"
-      style={{ left: position.left, top: position.top, minWidth: MENU_MIN_WIDTH }}
-      onContextMenu={(event) => event.preventDefault()}
-    >
-      {items.map((item) => (
-        <div key={item.id} className="relative">
-          {item.separatorBefore ? (
-            <div className="my-1.5 h-px bg-gray-100" role="separator" />
-          ) : null}
-
-          <button
-            type="button"
-            role="menuitem"
-            disabled={item.disabled}
-            onClick={(event) => handleItemClick(event, item)}
-            onMouseEnter={() => {
-              if (item.children?.length) setOpenSubmenuId(item.id);
-              else setOpenSubmenuId(null);
-            }}
-            className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-              item.danger
-                ? "text-red-600 hover:bg-red-50"
-                : "text-gray-800 hover:bg-gray-50"
-            }`}
-          >
-            {item.icon ? (
-              <Icon
-                name={item.icon}
-                className={`text-[14px] ${item.danger ? "text-red-500" : "text-gray-500"}`}
-              />
-            ) : (
-              <span className="w-[14px]" />
-            )}
-            <span className="flex-1 truncate">{item.label}</span>
-            {item.children?.length ? (
-              <Icon name="chevron_right" className="text-[12px] text-gray-400" />
-            ) : null}
-          </button>
-
-          {item.children?.length && openSubmenuId === item.id ? (
-            <div
-              role="menu"
-              className="absolute left-full top-0 z-[161] ml-1 min-w-[180px] rounded-xl border border-black/8 bg-white py-1.5 shadow-xl shadow-black/10"
+    <AnimatePresence>
+      {open ? (
+        <motion.div
+          key="context-menu"
+          ref={menuRef}
+          role="menu"
+          className="fixed z-[160] min-w-[200px] space-y-1 rounded-xl border border-black/8 bg-white p-1.5 shadow-xl shadow-black/10 origin-top-left"
+          style={{
+            left: position.left,
+            top: position.top,
+            minWidth: MENU_MIN_WIDTH,
+          }}
+          onContextMenu={(event) => event.preventDefault()}
+          initial={{ opacity: 0, scale: 0.94, y: -6 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={{ opacity: 0, scale: 0.96, y: -4 }}
+          transition={MENU_TRANSITION}
+        >
+          {items.map((item, index) => (
+            <motion.div
+              key={item.id}
+              className="relative"
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ ...ITEM_TRANSITION, delay: index * 0.028 }}
             >
-              {item.children.map((child) => (
-                <button
-                  key={child.id}
-                  type="button"
-                  role="menuitem"
-                  disabled={child.disabled}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    if (child.disabled) return;
-                    child.onSelect?.();
-                    onClose();
-                  }}
-                  className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-                    child.danger
-                      ? "text-red-600 hover:bg-red-50"
-                      : "text-gray-800 hover:bg-gray-50"
-                  }`}
-                >
-                  {child.icon ? (
-                    <Icon
-                      name={child.icon}
-                      className={`text-[14px] ${child.danger ? "text-red-500" : "text-gray-500"}`}
-                    />
-                  ) : null}
-                  <span className="truncate">{child.label}</span>
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
-      ))}
-    </div>,
+              {item.separatorBefore ? (
+                <div className="my-1 h-px bg-black/[0.06]" role="separator" />
+              ) : null}
+
+              <button
+                type="button"
+                role="menuitem"
+                disabled={item.disabled}
+                onClick={(event) => handleItemClick(event, item)}
+                onMouseEnter={() => {
+                  if (item.children?.length) setOpenSubmenuId(item.id);
+                  else setOpenSubmenuId(null);
+                }}
+                className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${itemShellClass} ${
+                  item.danger
+                    ? "text-red-600 hover:bg-red-50"
+                    : "text-gray-800 hover:bg-gray-50"
+                }`}
+              >
+                {item.icon ? (
+                  <Icon
+                    name={item.icon}
+                    className={`text-[14px] ${item.danger ? "text-red-500" : "text-gray-500"}`}
+                  />
+                ) : (
+                  <span className="w-[14px]" />
+                )}
+                <span className="flex-1 truncate">{item.label}</span>
+                {item.children?.length ? (
+                  <Icon
+                    name="chevron_right"
+                    className="text-[12px] text-gray-400"
+                  />
+                ) : null}
+              </button>
+
+              <AnimatePresence>
+                {item.children?.length && openSubmenuId === item.id ? (
+                  <motion.div
+                    key={`${item.id}-submenu`}
+                    role="menu"
+                    className="absolute left-full top-0 z-[161] ml-1 min-w-[180px] space-y-1 rounded-xl border border-black/8 bg-white p-1.5 shadow-xl shadow-black/10 origin-top-left"
+                    initial={{ opacity: 0, x: -8, scale: 0.96 }}
+                    animate={{ opacity: 1, x: 0, scale: 1 }}
+                    exit={{ opacity: 0, x: -6, scale: 0.97 }}
+                    transition={MENU_TRANSITION}
+                  >
+                    {item.children.map((child, childIndex) => (
+                      <motion.button
+                        key={child.id}
+                        type="button"
+                        role="menuitem"
+                        disabled={child.disabled}
+                        initial={{ opacity: 0, x: -4 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{
+                          ...ITEM_TRANSITION,
+                          delay: childIndex * 0.024,
+                        }}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          if (child.disabled) return;
+                          child.onSelect?.();
+                          onClose();
+                        }}
+                        className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${itemShellClass} ${
+                          child.danger
+                            ? "text-red-600 hover:bg-red-50"
+                            : "text-gray-800 hover:bg-gray-50"
+                        }`}
+                      >
+                        {child.icon ? (
+                          <Icon
+                            name={child.icon}
+                            className={`text-[14px] ${child.danger ? "text-red-500" : "text-gray-500"}`}
+                          />
+                        ) : null}
+                        <span className="truncate">{child.label}</span>
+                      </motion.button>
+                    ))}
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
+            </motion.div>
+          ))}
+        </motion.div>
+      ) : null}
+    </AnimatePresence>,
     document.body,
   );
 }

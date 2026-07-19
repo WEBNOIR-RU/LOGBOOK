@@ -59,7 +59,13 @@ export function createEmptyArea(
     coverUrl: coverUrl ?? pickRandomFolderCover(),
     visibility: "private",
     origin: "owned",
+    pinned: false,
   };
+}
+
+/** Закреплённые элементы выше остальных, порядок внутри групп сохраняется. */
+export function sortByPinned<T extends { pinned?: boolean }>(items: T[]): T[] {
+  return [...items].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
 }
 
 /** Название папки при объединении двух файлов на главной. */
@@ -108,6 +114,7 @@ export function ensureAreaSharing(areas: Area[]): Area[] {
       ...area,
       visibility,
       origin,
+      pinned: Boolean(area.pinned),
       ...(visibility === "shared"
         ? {
             memberCount,
@@ -117,6 +124,14 @@ export function ensureAreaSharing(areas: Area[]): Area[] {
         : {}),
     };
   });
+}
+
+/** Миграция документов без поля pinned. */
+export function ensureDocumentPins(documents: Document[]): Document[] {
+  return documents.map((doc) => ({
+    ...doc,
+    pinned: Boolean(doc.pinned),
+  }));
 }
 
 export function shareArea(area: Area, inviteHandle: string): Area {

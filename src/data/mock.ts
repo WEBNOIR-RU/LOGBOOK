@@ -87,6 +87,7 @@ export const areas: Area[] = [
     coverUrl: pickFolderCover(1),
     visibility: "private",
     origin: "owned",
+    pinned: true,
     previewDocs: [
       { title: "Roadmap 2025", hasLines: true },
       { title: "Архитектура v1.2", hasLines: false },
@@ -198,6 +199,7 @@ export const documents: Document[] = [
     dateLabel: "18 Июл",
     title: "Бриф на дизайн",
     tag: "Заметка",
+    pinned: true,
   },
   {
     id: "doc-root-2",
