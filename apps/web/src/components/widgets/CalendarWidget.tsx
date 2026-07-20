@@ -3,15 +3,23 @@ import {
   formatDateKey,
   eventsForDateKey,
 } from "../../lib/calendar";
-import type { CalendarEvent, Document, DocumentTag } from "../../types";
+import { dayRecordsForDateKey } from "../../lib/mapCalendar";
+import type {
+  CalendarDayRecord,
+  CalendarEvent,
+  Document,
+  DocumentTag,
+} from "../../types";
 import { DocumentCard } from "../areas/DocumentCard";
 import { Icon } from "../ui/Icon";
 import { Modal } from "../ui/Modal";
 
 interface CalendarWidgetProps {
   events: CalendarEvent[];
+  dayRecords?: CalendarDayRecord[];
   /** company — корпоративный календарь (другой акцент и подписи) */
   variant?: "personal" | "company";
+  onOpenDayRecord?: (record: CalendarDayRecord) => void;
 }
 
 const WEEKDAYS = [
@@ -147,7 +155,9 @@ function buildMonthCells(year: number, month: number): CalendarCell[] {
 
 export function CalendarWidget({
   events,
+  dayRecords = [],
   variant = "personal",
+  onOpenDayRecord,
 }: CalendarWidgetProps) {
   const isCompany = variant === "company";
   const today = useMemo(() => {
@@ -165,18 +175,27 @@ export function CalendarWidget({
   const month = viewDate.getMonth();
   const cells = useMemo(() => buildMonthCells(year, month), [year, month]);
 
-  const eventDates = useMemo(
-    () => new Set(events.map((event) => event.dateKey)),
-    [events],
-  );
+  const markedDates = useMemo(() => {
+    const keys = new Set(events.map((event) => event.dateKey));
+    for (const record of dayRecords) keys.add(record.dateKey);
+    return keys;
+  }, [events, dayRecords]);
 
+  const selectedKey = formatDateKey(selectedDate);
   const selectedDayEvents = useMemo(
-    () => eventsForDateKey(events, formatDateKey(selectedDate)),
-    [events, selectedDate],
+    () => eventsForDateKey(events, selectedKey),
+    [events, selectedKey],
+  );
+  const selectedDayRecords = useMemo(
+    () => dayRecordsForDateKey(dayRecords, selectedKey),
+    [dayRecords, selectedKey],
   );
 
   const previewEvent = selectedDayEvents[0] ?? null;
-  const hasMultipleEvents = selectedDayEvents.length > 1;
+  const previewRecord =
+    previewEvent == null ? (selectedDayRecords[0] ?? null) : null;
+  const dayItemCount = selectedDayEvents.length + selectedDayRecords.length;
+  const hasMultipleItems = dayItemCount > 1;
   const modalDocuments = useMemo(
     () => selectedDayEvents.map((event) => eventToDocument(event, selectedDate)),
     [selectedDate, selectedDayEvents],
@@ -269,7 +288,7 @@ export function CalendarWidget({
               const isSelected = isSameDay(cell.date, selectedDate);
               const isToday = isSameDay(cell.date, today);
               const hasEvent =
-                cell.isCurrentMonth && eventDates.has(formatDateKey(cell.date));
+                cell.isCurrentMonth && markedDates.has(formatDateKey(cell.date));
               const showRing = hasEvent || (isToday && !isSelected);
               const selectedBg = "bg-accent-blue";
               const ringColor = "inset 0 0 0 1.5px var(--color-accent-blue)";
@@ -322,27 +341,38 @@ export function CalendarWidget({
             isCompany ? "border-blue-50" : "border-border-muted",
           ].join(" ")}
         >
-          {previewEvent ? (
+          {previewEvent || previewRecord ? (
             <>
               <div className="flex min-h-0 items-start gap-2">
-                <div className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-accent-blue" />
+                <div
+                  className={[
+                    "mt-1 h-1.5 w-1.5 shrink-0 rounded-full",
+                    previewEvent
+                      ? "bg-accent-blue"
+                      : previewRecord?.kind === "protocol"
+                        ? "bg-accent-blue"
+                        : "bg-accent-emerald",
+                  ].join(" ")}
+                />
                 <div className="min-w-0">
                   <p className="truncate text-[11px] font-bold leading-snug min-[1800px]:text-[12px]">
-                    {previewEvent.title}
+                    {previewEvent?.title ?? previewRecord?.title}
                   </p>
                   <p className="truncate text-[10px] text-on-surface/50">
-                    {previewEvent.time} • {previewEvent.status}
+                    {previewEvent
+                      ? `${previewEvent.time} • ${previewEvent.status}`
+                      : previewRecord?.tag ?? "Запись"}
                   </p>
                 </div>
               </div>
               <div className="flex h-5 items-center">
-                {hasMultipleEvents ? (
+                {hasMultipleItems ? (
                   <button
                     type="button"
                     onClick={() => setIsEventsModalOpen(true)}
                     className="text-[11px] font-medium text-accent-blue transition-colors hover:text-accent-blue/80"
                   >
-                    Смотреть все ({selectedDayEvents.length})
+                    Смотреть все ({dayItemCount})
                   </button>
                 ) : null}
               </div>
@@ -369,12 +399,12 @@ export function CalendarWidget({
               События за {formatDateLabel(selectedDate)}
             </h3>
             <p className="mt-0.5 text-sm text-gray-500">
-              {selectedDayEvents.length}{" "}
-              {selectedDayEvents.length === 1
-                ? "запись"
-                : selectedDayEvents.length < 5
-                  ? "записи"
-                  : "записей"}
+              {dayItemCount}{" "}
+              {dayItemCount === 1
+                ? "пункт"
+                : dayItemCount < 5
+                  ? "пункта"
+                  : "пунктов"}
             </p>
           </div>
           <button
@@ -387,10 +417,42 @@ export function CalendarWidget({
           </button>
         </div>
 
-        <div className="grid max-h-[60vh] grid-cols-[repeat(auto-fill,minmax(116px,140px))] content-start gap-3 overflow-y-auto pr-1 min-[1920px]:grid-cols-[repeat(auto-fill,minmax(140px,168px))] min-[1920px]:gap-4">
-          {modalDocuments.map((document) => (
-            <DocumentCard key={document.id} document={document} />
-          ))}
+        <div className="space-y-3">
+          {modalDocuments.length > 0 ? (
+            <div className="grid max-h-[40vh] grid-cols-[repeat(auto-fill,minmax(116px,140px))] content-start gap-3 overflow-y-auto pr-1 min-[1920px]:grid-cols-[repeat(auto-fill,minmax(140px,168px))] min-[1920px]:gap-4">
+              {modalDocuments.map((document) => (
+                <DocumentCard key={document.id} document={document} />
+              ))}
+            </div>
+          ) : null}
+          {selectedDayRecords.length > 0 ? (
+            <div className="space-y-1.5 border-t border-border-muted pt-3">
+              <p className="text-[11px] font-bold text-on-surface/50">
+                Записи
+              </p>
+              {selectedDayRecords.map((record) => (
+                <button
+                  key={record.id}
+                  type="button"
+                  onClick={() => {
+                    onOpenDayRecord?.(record);
+                    setIsEventsModalOpen(false);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg border border-border-muted px-2.5 py-2 text-left text-[12px] font-bold transition-colors hover:border-accent-blue/30 hover:bg-accent-blue/[0.04]"
+                >
+                  <span
+                    className={[
+                      "h-1.5 w-1.5 shrink-0 rounded-full",
+                      record.kind === "protocol"
+                        ? "bg-accent-blue"
+                        : "bg-accent-emerald",
+                    ].join(" ")}
+                  />
+                  <span className="truncate">{record.title}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
       </Modal>
     </>

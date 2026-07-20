@@ -59,6 +59,23 @@ make lint
 make test
 ```
 
+## Календарь
+
+События хранятся в Postgres (`calendar_events`, scopes `personal` / `company`) и отдаются через:
+
+- `GET/POST /api/v1/workspaces/{id}/calendar-events`
+- `PATCH/DELETE /api/v1/calendar-events/{id}`
+
+Протоколы и файлы в UI календаря — это `documents` workspace, размеченные по `created_at` (не FK к событию).
+
+После обновления кода примените миграцию:
+
+```bash
+docker compose exec core-api alembic upgrade head
+# или локально из services/core-api:
+uv run alembic upgrade head
+```
+
 ## VK ID OAuth
 
 Настройка приложения и переменных: [vk-id.md](./vk-id.md).

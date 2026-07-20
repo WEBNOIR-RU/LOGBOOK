@@ -65,6 +65,15 @@ export interface ApiWorkspace {
   updated_at: string;
 }
 
+export interface ApiFolderMember {
+  id: number;
+  login: string;
+  email: string;
+  name: string;
+  role: "owner" | "member";
+  avatar_url: string;
+}
+
 export interface ApiFolder {
   id: number;
   workspace_id: number;
@@ -72,6 +81,21 @@ export interface ApiFolder {
   color_key: string;
   sort_order: number;
   created_at: string;
+  owner_id: number;
+  owner_name: string;
+  visibility: "private" | "shared";
+  origin: "owned" | "invited";
+  member_count: number;
+  members: ApiFolderMember[];
+}
+
+export interface ApiUserSearchHit {
+  id: number;
+  login: string;
+  email: string;
+  name: string | null;
+  surname: string | null;
+  avatar_url: string;
 }
 
 export interface ApiDocumentListItem {
@@ -83,6 +107,8 @@ export interface ApiDocumentListItem {
   created_at: string;
   updated_at: string;
   report_type_id: number | null;
+  has_report?: boolean;
+  asset_count?: number;
 }
 
 export interface ApiDocumentDetail extends ApiDocumentListItem {
@@ -102,6 +128,40 @@ export interface ApiDocumentDetail extends ApiDocumentListItem {
     content_markdown: string | null;
     error_message: string | null;
   } | null;
+}
+
+export type ApiCalendarScope = "personal" | "company";
+
+export interface ApiCalendarEvent {
+  id: number;
+  workspace_id: number;
+  creator_id: number | null;
+  scope: ApiCalendarScope;
+  title: string;
+  description: string | null;
+  starts_at: string;
+  ends_at: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ApiCalendarEventCreate {
+  scope: ApiCalendarScope;
+  title: string;
+  description?: string | null;
+  starts_at: string;
+  ends_at: string;
+  status?: string;
+}
+
+export interface ApiCalendarEventUpdate {
+  scope?: ApiCalendarScope;
+  title?: string;
+  description?: string | null;
+  starts_at?: string;
+  ends_at?: string;
+  status?: string;
 }
 
 export function fetchMe(): Promise<ApiMe> {
@@ -170,6 +230,48 @@ export function fetchFolders(workspaceId: number): Promise<ApiFolder[]> {
   return apiFetch<ApiFolder[]>(`/api/v1/workspaces/${workspaceId}/folders`);
 }
 
+export function createFolderApi(
+  workspaceId: number,
+  payload: { title: string; color_key?: string; sort_order?: number },
+): Promise<ApiFolder> {
+  return apiFetch<ApiFolder>(`/api/v1/workspaces/${workspaceId}/folders`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function searchUsers(query: string): Promise<ApiUserSearchHit[]> {
+  const qs = new URLSearchParams({ q: query });
+  return apiFetch<ApiUserSearchHit[]>(`/api/v1/users/search?${qs}`);
+}
+
+export function addFolderMember(
+  folderId: number,
+  userId: number,
+): Promise<ApiFolderMember> {
+  return apiFetch<ApiFolderMember>(`/api/v1/folders/${folderId}/members`, {
+    method: "POST",
+    body: JSON.stringify({ user_id: userId }),
+  });
+}
+
+export function removeFolderMember(
+  folderId: number,
+  userId: number,
+): Promise<void> {
+  return apiFetch<void>(`/api/v1/folders/${folderId}/members/${userId}`, {
+    method: "DELETE",
+  });
+}
+
+export function fetchFolderDocuments(
+  folderId: number,
+): Promise<ApiDocumentListItem[]> {
+  return apiFetch<ApiDocumentListItem[]>(
+    `/api/v1/folders/${folderId}/documents`,
+  );
+}
+
 export function fetchDocuments(
   workspaceId: number,
 ): Promise<ApiDocumentListItem[]> {
@@ -182,4 +284,51 @@ export function fetchDocumentDetail(
   documentId: number,
 ): Promise<ApiDocumentDetail> {
   return apiFetch<ApiDocumentDetail>(`/api/v1/documents/${documentId}`);
+}
+
+export function fetchCalendarEvents(
+  workspaceId: number,
+  params?: {
+    scope?: ApiCalendarScope;
+    from?: string;
+    to?: string;
+  },
+): Promise<ApiCalendarEvent[]> {
+  const search = new URLSearchParams();
+  if (params?.scope) search.set("scope", params.scope);
+  if (params?.from) search.set("from", params.from);
+  if (params?.to) search.set("to", params.to);
+  const qs = search.toString();
+  return apiFetch<ApiCalendarEvent[]>(
+    `/api/v1/workspaces/${workspaceId}/calendar-events${qs ? `?${qs}` : ""}`,
+  );
+}
+
+export function createCalendarEventApi(
+  workspaceId: number,
+  payload: ApiCalendarEventCreate,
+): Promise<ApiCalendarEvent> {
+  return apiFetch<ApiCalendarEvent>(
+    `/api/v1/workspaces/${workspaceId}/calendar-events`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function updateCalendarEventApi(
+  eventId: number,
+  payload: ApiCalendarEventUpdate,
+): Promise<ApiCalendarEvent> {
+  return apiFetch<ApiCalendarEvent>(`/api/v1/calendar-events/${eventId}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteCalendarEventApi(eventId: number): Promise<void> {
+  return apiFetch<void>(`/api/v1/calendar-events/${eventId}`, {
+    method: "DELETE",
+  });
 }

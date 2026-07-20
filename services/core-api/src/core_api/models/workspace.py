@@ -1,4 +1,4 @@
-"""Workspace tables: workspaces, members, folders."""
+"""Workspace tables: workspaces, members, folders, folder_members."""
 
 from __future__ import annotations
 
@@ -11,6 +11,8 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from core_api.db import Base
 
 if TYPE_CHECKING:
+    from core_api.models.auth import User
+    from core_api.models.calendar import CalendarEvent
     from core_api.models.content import Document
     from core_api.models.org import Company
 
@@ -43,6 +45,9 @@ class Workspace(Base):
     members: Mapped[list[WorkspaceMember]] = relationship(back_populates="workspace")
     folders: Mapped[list[Folder]] = relationship(back_populates="workspace")
     documents: Mapped[list[Document]] = relationship(back_populates="workspace")
+    calendar_events: Mapped[list[CalendarEvent]] = relationship(
+        back_populates="workspace",
+    )
 
 
 class WorkspaceMember(Base):
@@ -78,10 +83,48 @@ class Folder(Base):
         nullable=False,
         index=True,
     )
+    owner_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     color_key: Mapped[str] = mapped_column(String(32), nullable=False, default="blue")
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
     workspace: Mapped[Workspace] = relationship(back_populates="folders")
+    owner: Mapped[User] = relationship(foreign_keys=[owner_id])
     documents: Mapped[list[Document]] = relationship(back_populates="folder")
+    members: Mapped[list[FolderMember]] = relationship(
+        back_populates="folder",
+        cascade="all, delete-orphan",
+    )
+
+
+class FolderMember(Base):
+    """User membership in a folder (composite PK)."""
+
+    __tablename__ = "folder_members"
+
+    folder_id: Mapped[int] = mapped_column(
+        ForeignKey("folders.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        primary_key=True,
+        index=True,
+    )
+    role_id: Mapped[int] = mapped_column(
+        ForeignKey("roles.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    joined_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+    )
+
+    folder: Mapped[Folder] = relationship(back_populates="members")
+    user: Mapped[User] = relationship()

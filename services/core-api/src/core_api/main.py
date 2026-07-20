@@ -13,6 +13,8 @@ from logbook_common.logging import configure_logging
 from sqlalchemy import text
 
 from core_api.api import auth as auth_routes
+from core_api.api import calendar as calendar_routes
+from core_api.api import folders as folder_routes
 from core_api.api import profile as profile_routes
 from core_api.api import vk_auth as vk_auth_routes
 from core_api.api import workspaces as workspace_routes
@@ -49,6 +51,8 @@ api.include_router(auth_routes.router)
 api.include_router(vk_auth_routes.router)
 api.include_router(profile_routes.router)
 api.include_router(workspace_routes.router)
+api.include_router(calendar_routes.router)
+api.include_router(folder_routes.router)
 
 
 @api.get("/health", response_model=HealthResponse)

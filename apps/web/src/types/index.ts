@@ -104,10 +104,16 @@ export interface Document {
   companyFolderId?: string;
   /** Закреплён в начале списка */
   pinned?: boolean;
+  /** ISO created_at from API (for calendar day placement) */
+  createdAt?: string;
   /** Отчёт в Markdown, сформированный ЛЛМ по транскрибации */
   reportMarkdown?: string;
   /** Сырая транскрибация записи / встречи */
   transcription?: string;
+  /** Есть готовый отчёт (протокол) */
+  hasReport?: boolean;
+  /** Число файлов-ассетов */
+  assetCount?: number;
 }
 
 export interface CalendarEvent {
@@ -121,6 +127,19 @@ export interface CalendarEvent {
   /** Дата события YYYY-MM-DD */
   dateKey: string;
   description?: string;
+  /** Личный или корпоративный календарь */
+  scope?: "personal" | "company";
+}
+
+/** Протокол/файл на день календаря (по documents.created_at). */
+export interface CalendarDayRecord {
+  id: string;
+  documentId: string;
+  title: string;
+  dateKey: string;
+  kind: "protocol" | "file" | "note";
+  tag?: DocumentTag;
+  areaId?: string;
 }
 
 export interface StorageStats {

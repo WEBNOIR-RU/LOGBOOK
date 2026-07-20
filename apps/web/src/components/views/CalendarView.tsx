@@ -19,7 +19,8 @@ import {
   startOfWeek,
   weekdayShort,
 } from "../../lib/calendar";
-import type { CalendarEvent } from "../../types";
+import { dayRecordsForDateKey } from "../../lib/mapCalendar";
+import type { CalendarDayRecord, CalendarEvent } from "../../types";
 import { Icon } from "../ui/Icon";
 import {
   EventModal,
@@ -31,9 +32,11 @@ type CalendarMode = "week" | "month";
 
 interface CalendarViewProps {
   events: CalendarEvent[];
+  dayRecords?: CalendarDayRecord[];
   onCreateEvent: (event: CalendarEvent) => void;
   onUpdateEvent: (event: CalendarEvent) => void;
   onDeleteEvent: (eventId: string) => void;
+  onOpenDayRecord?: (record: CalendarDayRecord) => void;
 }
 
 interface DraftSlot {
@@ -46,11 +49,25 @@ const HOURS = Array.from(
   (_, index) => CALENDAR_HOUR_START + index,
 );
 
+function dayRecordDotClass(kind: CalendarDayRecord["kind"]): string {
+  if (kind === "protocol") return "bg-accent-blue";
+  if (kind === "file") return "bg-accent-emerald";
+  return "bg-on-surface/35";
+}
+
+function dayRecordIcon(kind: CalendarDayRecord["kind"]): string {
+  if (kind === "protocol") return "newspaper";
+  if (kind === "file") return "attach";
+  return "note_add";
+}
+
 export function CalendarView({
   events,
+  dayRecords = [],
   onCreateEvent,
   onUpdateEvent,
   onDeleteEvent,
+  onOpenDayRecord,
 }: CalendarViewProps) {
   const today = useMemo(() => {
     const now = new Date();
@@ -72,9 +89,14 @@ export function CalendarView({
     [monthYear, monthIndex],
   );
 
+  const selectedKey = formatDateKey(selectedDate);
   const selectedEvents = useMemo(
-    () => eventsForDateKey(events, formatDateKey(selectedDate)),
-    [events, selectedDate],
+    () => eventsForDateKey(events, selectedKey),
+    [events, selectedKey],
+  );
+  const selectedDayRecords = useMemo(
+    () => dayRecordsForDateKey(dayRecords, selectedKey),
+    [dayRecords, selectedKey],
   );
 
   const heading =
@@ -239,6 +261,7 @@ export function CalendarView({
                 <WeekGrid
                   days={weekDays}
                   events={events}
+                  dayRecords={dayRecords}
                   today={today}
                   selectedDate={selectedDate}
                   onSelectDate={setSelectedDate}
@@ -249,6 +272,7 @@ export function CalendarView({
                 <MonthGrid
                   cells={monthCells}
                   events={events}
+                  dayRecords={dayRecords}
                   today={today}
                   selectedDate={selectedDate}
                   onSelectDate={(date) => {
@@ -269,7 +293,7 @@ export function CalendarView({
           <div className="border-b border-border-muted px-3 py-2.5">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
-                key={formatDateKey(selectedDate)}
+                key={selectedKey}
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
@@ -280,9 +304,18 @@ export function CalendarView({
                   {monthNominative(selectedDate.getMonth()).toLowerCase()}
                 </p>
                 <p className="text-[10px] text-on-surface-variant opacity-55">
-                  {selectedEvents.length === 0
+                  {selectedEvents.length === 0 && selectedDayRecords.length === 0
                     ? "Нет событий"
-                    : `${selectedEvents.length} на этот день`}
+                    : [
+                        selectedEvents.length > 0
+                          ? `${selectedEvents.length} соб.`
+                          : null,
+                        selectedDayRecords.length > 0
+                          ? `${selectedDayRecords.length} зап.`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                 </p>
               </motion.div>
             </AnimatePresence>
@@ -290,50 +323,97 @@ export function CalendarView({
           <div className="min-h-0 flex-1 overflow-y-auto p-2">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
-                key={formatDateKey(selectedDate)}
+                key={selectedKey}
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.2, ease: [0.2, 1, 0.2, 1] }}
                 className="space-y-1.5"
               >
-                {selectedEvents.length === 0 ? (
+                {selectedEvents.length === 0 &&
+                selectedDayRecords.length === 0 ? (
                   <button
                     type="button"
-                    onClick={() => openCreate(formatDateKey(selectedDate))}
+                    onClick={() => openCreate(selectedKey)}
                     className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-border-muted px-2 py-4 text-[11px] font-bold text-on-surface-variant transition-colors hover:border-accent-blue/40 hover:text-accent-blue"
                   >
                     <Icon name="add" className="text-[12px]" />
                     Добавить
                   </button>
                 ) : (
-                  selectedEvents.map((event, index) => (
-                    <motion.button
-                      key={event.id}
-                      type="button"
-                      initial={{ opacity: 0, y: 10, scale: 0.98 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      transition={{
-                        duration: 0.22,
-                        delay: index * 0.045,
-                        ease: [0.2, 1, 0.2, 1],
-                      }}
-                      onClick={() => openEdit(event)}
-                      className={[
-                        "flex w-full flex-col gap-0.5 rounded-lg border px-2.5 py-2 text-left transition-opacity hover:opacity-90",
-                        eventAccentClass(event.status),
-                      ].join(" ")}
-                    >
-                      <span className="truncate text-[11px] font-bold">
-                        {event.title}
-                      </span>
-                      <span className="text-[10px] opacity-70">
-                        {event.time}
-                        {event.endTime ? `–${event.endTime}` : ""} ·{" "}
-                        {event.status}
-                      </span>
-                    </motion.button>
-                  ))
+                  <>
+                    {selectedEvents.map((event, index) => (
+                      <motion.button
+                        key={event.id}
+                        type="button"
+                        initial={{ opacity: 0, y: 10, scale: 0.98 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        transition={{
+                          duration: 0.22,
+                          delay: index * 0.045,
+                          ease: [0.2, 1, 0.2, 1],
+                        }}
+                        onClick={() => openEdit(event)}
+                        className={[
+                          "flex w-full flex-col gap-0.5 rounded-lg border px-2.5 py-2 text-left transition-opacity hover:opacity-90",
+                          eventAccentClass(event.status),
+                        ].join(" ")}
+                      >
+                        <span className="truncate text-[11px] font-bold">
+                          {event.title}
+                        </span>
+                        <span className="text-[10px] opacity-70">
+                          {event.time}
+                          {event.endTime ? `–${event.endTime}` : ""} ·{" "}
+                          {event.status}
+                        </span>
+                      </motion.button>
+                    ))}
+                    {selectedDayRecords.map((record, index) => (
+                      <motion.button
+                        key={record.id}
+                        type="button"
+                        initial={{ opacity: 0, y: 10, scale: 0.98 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        transition={{
+                          duration: 0.22,
+                          delay: (selectedEvents.length + index) * 0.045,
+                          ease: [0.2, 1, 0.2, 1],
+                        }}
+                        onClick={() => onOpenDayRecord?.(record)}
+                        className="flex w-full items-center gap-2 rounded-lg border border-border-muted bg-surface-panel/60 px-2.5 py-2 text-left transition-colors hover:border-accent-blue/30 hover:bg-accent-blue/[0.04]"
+                      >
+                        <span
+                          className={[
+                            "flex h-5 w-5 shrink-0 items-center justify-center rounded-md",
+                            record.kind === "protocol"
+                              ? "bg-accent-blue/15 text-accent-blue"
+                              : record.kind === "file"
+                                ? "bg-accent-emerald/15 text-accent-emerald"
+                                : "bg-on-surface/10 text-on-surface/50",
+                          ].join(" ")}
+                        >
+                          <Icon
+                            name={dayRecordIcon(record.kind)}
+                            className="text-[11px]"
+                          />
+                        </span>
+                        <span className="min-w-0 truncate text-[11px] font-bold text-on-surface">
+                          {record.title}
+                        </span>
+                      </motion.button>
+                    ))}
+                    {selectedEvents.length === 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => openCreate(selectedKey)}
+                        className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-border-muted px-2 py-2.5 text-[10px] font-bold text-on-surface-variant transition-colors hover:border-accent-blue/40 hover:text-accent-blue"
+                      >
+                        <Icon name="add" className="text-[11px]" />
+                        Событие
+                      </button>
+                    ) : null}
+                  </>
                 )}
               </motion.div>
             </AnimatePresence>
@@ -358,6 +438,7 @@ export function CalendarView({
 function WeekGrid({
   days,
   events,
+  dayRecords,
   today,
   selectedDate,
   onSelectDate,
@@ -366,6 +447,7 @@ function WeekGrid({
 }: {
   days: Date[];
   events: CalendarEvent[];
+  dayRecords: CalendarDayRecord[];
   today: Date;
   selectedDate: Date;
   onSelectDate: (date: Date) => void;
@@ -457,6 +539,10 @@ function WeekGrid({
           {days.map((day) => {
             const dateKey = formatDateKey(day);
             const dayEvents = eventsForDateKey(events, dateKey);
+            const records = dayRecordsForDateKey(dayRecords, dateKey).slice(
+              0,
+              4,
+            );
             return (
               <div
                 key={dateKey}
@@ -510,6 +596,21 @@ function WeekGrid({
                     </button>
                   );
                 })}
+
+                {records.length > 0 ? (
+                  <div className="pointer-events-none absolute bottom-1 left-1 right-1 z-10 flex flex-wrap gap-0.5">
+                    {records.map((record) => (
+                      <span
+                        key={record.id}
+                        className={[
+                          "h-1.5 w-1.5 rounded-full",
+                          dayRecordDotClass(record.kind),
+                        ].join(" ")}
+                        title={record.title}
+                      />
+                    ))}
+                  </div>
+                ) : null}
               </div>
             );
           })}
@@ -522,6 +623,7 @@ function WeekGrid({
 function MonthGrid({
   cells,
   events,
+  dayRecords,
   today,
   selectedDate,
   onSelectDate,
@@ -530,6 +632,7 @@ function MonthGrid({
 }: {
   cells: { date: Date; inMonth: boolean }[];
   events: CalendarEvent[];
+  dayRecords: CalendarDayRecord[];
   today: Date;
   selectedDate: Date;
   onSelectDate: (date: Date) => void;
@@ -555,11 +658,13 @@ function MonthGrid({
         {cells.map((cell) => {
           const dateKey = formatDateKey(cell.date);
           const dayEvents = eventsForDateKey(events, dateKey);
+          const records = dayRecordsForDateKey(dayRecords, dateKey);
           const isToday = isSameDay(cell.date, today);
           const isSelected = isSameDay(cell.date, selectedDate);
           const hasExtra = dayEvents.length > 2;
           const preview = dayEvents.slice(0, hasExtra ? 2 : 3);
           const extra = dayEvents.length - preview.length;
+          const recordDots = records.slice(0, 3);
 
           return (
             <div
@@ -630,6 +735,25 @@ function MonthGrid({
                     <span className="truncate">{event.title}</span>
                   </button>
                 ))}
+                {recordDots.length > 0 ? (
+                  <div className="mt-auto flex shrink-0 items-center gap-0.5 px-1 py-0.5">
+                    {recordDots.map((record) => (
+                      <span
+                        key={record.id}
+                        className={[
+                          "h-1.5 w-1.5 rounded-full",
+                          dayRecordDotClass(record.kind),
+                        ].join(" ")}
+                        title={record.title}
+                      />
+                    ))}
+                    {records.length > recordDots.length ? (
+                      <span className="text-[9px] font-bold text-on-surface/40">
+                        +{records.length - recordDots.length}
+                      </span>
+                    ) : null}
+                  </div>
+                ) : null}
                 {extra > 0 && (
                   <button
                     type="button"
@@ -637,7 +761,7 @@ function MonthGrid({
                       clickEvent.stopPropagation();
                       onSelectDate(cell.date);
                     }}
-                    className="mt-auto shrink-0 px-1 py-0.5 text-left text-[10px] font-bold text-accent-blue hover:underline"
+                    className="shrink-0 px-1 py-0.5 text-left text-[10px] font-bold text-accent-blue hover:underline"
                   >
                     ещё {extra}
                   </button>

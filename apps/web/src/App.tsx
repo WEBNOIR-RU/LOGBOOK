@@ -16,12 +16,18 @@ import {
   useParams,
   useSearchParams,
 } from "react-router-dom";
-import type { Area, CalendarEvent, Document, DocumentTag, NavItem, User } from "./types";
+import type {
+  Area,
+  CalendarDayRecord,
+  CalendarEvent,
+  Document,
+  DocumentTag,
+  NavItem,
+  User,
+} from "./types";
 import {
   areas as seedAreas,
   breadcrumb,
-  calendarEvents as seedCalendarEvents,
-  companyCalendarEvents as seedCompanyCalendarEvents,
   companyDocuments as seedCompanyDocuments,
   companyFolders as seedCompanyFolders,
   companyMembers,
@@ -53,18 +59,33 @@ import { VkCompletePage } from "./components/auth/VkCompletePage";
 import { useDragSession } from "./hooks/useDragSession";
 import { getAuthSnapshot, subscribeAuth } from "./lib/auth";
 import {
+  addFolderMember,
+  createCalendarEventApi,
+  createFolderApi,
+  deleteCalendarEventApi,
+  fetchCalendarEvents,
   fetchDocumentDetail,
   fetchDocuments,
+  fetchFolderDocuments,
   fetchFolders,
   fetchMe,
   fetchWorkspaces,
+  removeFolderMember,
+  updateCalendarEventApi,
 } from "./lib/api";
 import {
   mapDocumentDetail,
   mapDocumentListItem,
+  mapFolderToArea,
   mapFoldersToAreas,
   mapMeToUser,
 } from "./lib/mapArchive";
+import {
+  calendarEventToCreateBody,
+  defaultCalendarRange,
+  mapApiCalendarEvent,
+  mapDocumentsToDayRecords,
+} from "./lib/mapCalendar";
 import { AnimatePresence, motion } from "motion/react";
 import {
   createCompanyDocument,
@@ -81,13 +102,9 @@ import {
 import { isProfileTab, navFromPathname, pathForNav } from "./lib/routes";
 import {
   loadArchive,
-  loadCalendarEvents,
-  loadCompanyCalendarEvents,
   loadCompanyDocuments,
   loadCompanyFolders,
   saveArchive,
-  saveCalendarEvents,
-  saveCompanyCalendarEvents,
   saveCompanyDocuments,
   saveCompanyFolders,
 } from "./lib/storage";
@@ -118,8 +135,9 @@ function AppLayout() {
   const [archiveSource, setArchiveSource] = useState<"pending" | "api" | "seed">(
     "pending",
   );
+  const [workspaceId, setWorkspaceId] = useState<number | null>(null);
   const [calendarEventList, setCalendarEventList] = useState<CalendarEvent[]>(
-    () => loadCalendarEvents(seedCalendarEvents),
+    [],
   );
   const [companyDocumentsList, setCompanyDocumentsList] = useState(() =>
     loadCompanyDocuments(seedCompanyDocuments),
@@ -129,7 +147,7 @@ function AppLayout() {
   );
   const [companyCalendarEventList, setCompanyCalendarEventList] = useState<
     CalendarEvent[]
-  >(() => loadCompanyCalendarEvents(seedCompanyCalendarEvents));
+  >([]);
   const [rootDropActive, setRootDropActive] = useState(false);
   const [folderDropId, setFolderDropId] = useState<string | null>(null);
   const [isEditFolderOpen, setIsEditFolderOpen] = useState(false);
@@ -160,20 +178,56 @@ function AppLayout() {
           throw new Error("Нет доступных рабочих пространств");
         }
         const workspace = workspaces[0];
-        const [folders, docs] = await Promise.all([
-          fetchFolders(workspace.id),
-          fetchDocuments(workspace.id),
-        ]);
+        const range = defaultCalendarRange();
+        const [folders, docs, personalEvents, companyEvents] =
+          await Promise.all([
+            fetchFolders(workspace.id),
+            fetchDocuments(workspace.id),
+            fetchCalendarEvents(workspace.id, {
+              scope: "personal",
+              from: range.from,
+              to: range.to,
+            }),
+            fetchCalendarEvents(workspace.id, {
+              scope: "company",
+              from: range.from,
+              to: range.to,
+            }),
+          ]);
         if (cancelled) return;
+
+        const invitedFolders = folders.filter(
+          (folder) =>
+            folder.origin === "invited" &&
+            folder.workspace_id !== workspace.id,
+        );
+        const invitedDocLists = await Promise.all(
+          invitedFolders.map((folder) => fetchFolderDocuments(folder.id)),
+        );
+        if (cancelled) return;
+
+        const allDocs = [
+          ...docs,
+          ...invitedDocLists.flat().filter(
+            (doc) => !docs.some((existing) => existing.id === doc.id),
+          ),
+        ];
+
+        setWorkspaceId(workspace.id);
         setUserProfile(mapMeToUser(me, seedUser));
-        setAreasList(mapFoldersToAreas(folders, docs));
-        setDocumentsList(docs.map(mapDocumentListItem));
+        setAreasList(mapFoldersToAreas(folders, allDocs));
+        setDocumentsList(allDocs.map(mapDocumentListItem));
+        setCalendarEventList(personalEvents.map(mapApiCalendarEvent));
+        setCompanyCalendarEventList(companyEvents.map(mapApiCalendarEvent));
         setArchiveSource("api");
       } catch {
         if (cancelled) return;
         const snapshot = loadArchive(seedAreas, seedDocuments);
+        setWorkspaceId(null);
         setAreasList(snapshot.areas);
         setDocumentsList(snapshot.documents);
+        setCalendarEventList([]);
+        setCompanyCalendarEventList([]);
         setUserProfile(seedUser);
         setArchiveSource("seed");
         setToastMessage(
@@ -230,20 +284,12 @@ function AppLayout() {
   }, [archiveSource, areasList, documentsList]);
 
   useEffect(() => {
-    saveCalendarEvents(calendarEventList);
-  }, [calendarEventList]);
-
-  useEffect(() => {
     saveCompanyDocuments(companyDocumentsList);
   }, [companyDocumentsList]);
 
   useEffect(() => {
     saveCompanyFolders(companyFoldersList);
   }, [companyFoldersList]);
-
-  useEffect(() => {
-    saveCompanyCalendarEvents(companyCalendarEventList);
-  }, [companyCalendarEventList]);
 
   useEffect(() => {
     if (archiveSource === "pending") return;
@@ -377,11 +423,31 @@ function AppLayout() {
 
   const handleCreateFolder = useCallback(
     (title: string, subtitle: string, coverUrl?: string) => {
-      const area = createEmptyArea(title, subtitle, coverUrl);
-      setAreasList((current) => [...current, area]);
-      navigate(`/folder/${area.id}`);
+      if (workspaceId == null) {
+        const area = createEmptyArea(title, subtitle, coverUrl);
+        setAreasList((current) => [...current, area]);
+        navigate(`/folder/${area.id}`);
+        return;
+      }
+
+      void (async () => {
+        try {
+          const created = await createFolderApi(workspaceId, {
+            title: title.trim() || "Новая папка",
+            color_key: "blue",
+          });
+          const area = mapFolderToArea(created, []);
+          if (coverUrl) area.coverUrl = coverUrl;
+          if (subtitle) area.subtitle = subtitle;
+          setAreasList((current) => [...current, area]);
+          navigate(`/folder/${area.id}`);
+          setToastMessage("Папка создана");
+        } catch {
+          setToastMessage("Не удалось создать папку");
+        }
+      })();
     },
-    [navigate],
+    [navigate, workspaceId],
   );
 
   const handleMergeDocumentsIntoFolder = useCallback(
@@ -442,46 +508,236 @@ function AppLayout() {
     [areasHomePath, navigate, selectedAreaId],
   );
 
-  const handleShareFolder = useCallback(
-    (shareAreaId: string, inviteHandle: string) => {
-      setAreasList((current) =>
-        current.map((area) =>
-          area.id === shareAreaId ? shareArea(area, inviteHandle) : area,
-        ),
-      );
+  const refreshFolderFromApi = useCallback(
+    async (folderId: number) => {
+      if (workspaceId == null) return;
+      const folders = await fetchFolders(workspaceId);
+      const folder = folders.find((item) => item.id === folderId);
+      if (!folder) return;
+      setAreasList((current) => {
+        const index = current.findIndex((area) => area.id === String(folderId));
+        const mapped = mapFolderToArea(
+          folder,
+          [],
+          index >= 0 ? index : current.length,
+        );
+        // Keep file count / preview from existing area if present
+        const existing = index >= 0 ? current[index] : null;
+        const nextArea: typeof mapped = existing
+          ? {
+              ...mapped,
+              fileCount: existing.fileCount,
+              previewDocs: existing.previewDocs,
+              subtitle:
+                mapped.visibility === "shared"
+                  ? mapped.subtitle
+                  : existing.fileCount > 0
+                    ? existing.subtitle
+                    : mapped.subtitle,
+              coverUrl: existing.coverUrl,
+              pinned: existing.pinned,
+            }
+          : mapped;
+        if (index < 0) return [...current, nextArea];
+        return current.map((area, i) => (i === index ? nextArea : area));
+      });
     },
-    [],
+    [workspaceId],
   );
 
-  const handleRemoveMember = useCallback((areaId: string, memberId: string) => {
-    setAreasList((current) =>
-      current.map((area) =>
-        area.id === areaId ? removeAreaMember(area, memberId) : area,
-      ),
-    );
-    setToastMessage("Участник удалён");
-  }, []);
+  const handleShareFolder = useCallback(
+    (shareAreaId: string, userId: number, displayName: string) => {
+      if (workspaceId == null) {
+        setAreasList((current) =>
+          current.map((area) =>
+            area.id === shareAreaId ? shareArea(area, displayName) : area,
+          ),
+        );
+        return;
+      }
 
-  const handleCreateCalendarEvent = useCallback((event: CalendarEvent) => {
-    setCalendarEventList((current) => [...current, event]);
-    setToastMessage("Событие создано");
-  }, []);
+      const folderId = Number(shareAreaId);
+      if (!Number.isFinite(folderId)) {
+        setToastMessage("Не удалось пригласить участника");
+        return;
+      }
 
-  const handleUpdateCalendarEvent = useCallback((event: CalendarEvent) => {
-    setCalendarEventList((current) => {
-      const exists = current.some((item) => item.id === event.id);
-      if (!exists) return [...current, event];
-      return current.map((item) => (item.id === event.id ? event : item));
-    });
-    setToastMessage("Событие обновлено");
-  }, []);
+      void (async () => {
+        try {
+          await addFolderMember(folderId, userId);
+          await refreshFolderFromApi(folderId);
+          setToastMessage(`Приглашён: ${displayName}`);
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : "Не удалось пригласить";
+          setToastMessage(message);
+        }
+      })();
+    },
+    [refreshFolderFromApi, workspaceId],
+  );
 
-  const handleDeleteCalendarEvent = useCallback((eventId: string) => {
-    setCalendarEventList((current) =>
-      current.filter((item) => item.id !== eventId),
-    );
-    setToastMessage("Событие удалено");
-  }, []);
+  const handleRemoveMember = useCallback(
+    (areaId: string, memberId: string) => {
+      if (workspaceId == null) {
+        setAreasList((current) =>
+          current.map((area) =>
+            area.id === areaId ? removeAreaMember(area, memberId) : area,
+          ),
+        );
+        setToastMessage("Участник удалён");
+        return;
+      }
+
+      const folderId = Number(areaId);
+      const userId = Number(memberId);
+      if (!Number.isFinite(folderId) || !Number.isFinite(userId)) {
+        setToastMessage("Не удалось удалить участника");
+        return;
+      }
+
+      void (async () => {
+        try {
+          await removeFolderMember(folderId, userId);
+          await refreshFolderFromApi(folderId);
+          setToastMessage("Участник удалён");
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : "Не удалось удалить";
+          setToastMessage(message);
+        }
+      })();
+    },
+    [refreshFolderFromApi, workspaceId],
+  );
+  const calendarDayRecords = useMemo(
+    () => mapDocumentsToDayRecords(documentsList),
+    [documentsList],
+  );
+
+  const handleCreateCalendarEvent = useCallback(
+    (event: CalendarEvent, scope: "personal" | "company" = "personal") => {
+      const applyLocal = (created: CalendarEvent) => {
+        if (scope === "company") {
+          setCompanyCalendarEventList((current) => [...current, created]);
+        } else {
+          setCalendarEventList((current) => [...current, created]);
+        }
+        setToastMessage("Событие создано");
+      };
+
+      if (workspaceId == null) {
+        applyLocal({ ...event, scope });
+        return;
+      }
+
+      void (async () => {
+        try {
+          const created = await createCalendarEventApi(
+            workspaceId,
+            calendarEventToCreateBody(event, scope),
+          );
+          applyLocal(mapApiCalendarEvent(created));
+        } catch {
+          setToastMessage("Не удалось создать событие");
+        }
+      })();
+    },
+    [workspaceId],
+  );
+
+  const handleUpdateCalendarEvent = useCallback(
+    (event: CalendarEvent, scope: "personal" | "company" = "personal") => {
+      const applyLocal = (updated: CalendarEvent) => {
+        const setter =
+          scope === "company"
+            ? setCompanyCalendarEventList
+            : setCalendarEventList;
+        setter((current) => {
+          const exists = current.some((item) => item.id === updated.id);
+          if (!exists) return [...current, updated];
+          return current.map((item) =>
+            item.id === updated.id ? updated : item,
+          );
+        });
+        setToastMessage("Событие обновлено");
+      };
+
+      if (workspaceId == null) {
+        applyLocal({ ...event, scope });
+        return;
+      }
+
+      const numericId = Number(event.id);
+      if (!Number.isFinite(numericId)) {
+        setToastMessage("Не удалось обновить событие");
+        return;
+      }
+
+      void (async () => {
+        try {
+          const body = calendarEventToCreateBody(event, scope);
+          const updated = await updateCalendarEventApi(numericId, {
+            scope: body.scope,
+            title: body.title,
+            description: body.description,
+            starts_at: body.starts_at,
+            ends_at: body.ends_at,
+            status: body.status,
+          });
+          applyLocal(mapApiCalendarEvent(updated));
+        } catch {
+          setToastMessage("Не удалось обновить событие");
+        }
+      })();
+    },
+    [workspaceId],
+  );
+
+  const handleDeleteCalendarEvent = useCallback(
+    (eventId: string, scope: "personal" | "company" = "personal") => {
+      const applyLocal = () => {
+        const setter =
+          scope === "company"
+            ? setCompanyCalendarEventList
+            : setCalendarEventList;
+        setter((current) => current.filter((item) => item.id !== eventId));
+        setToastMessage("Событие удалено");
+      };
+
+      if (workspaceId == null) {
+        applyLocal();
+        return;
+      }
+
+      const numericId = Number(eventId);
+      if (!Number.isFinite(numericId)) {
+        applyLocal();
+        return;
+      }
+
+      void (async () => {
+        try {
+          await deleteCalendarEventApi(numericId);
+          applyLocal();
+        } catch {
+          setToastMessage("Не удалось удалить событие");
+        }
+      })();
+    },
+    [workspaceId],
+  );
+
+  const openCalendarDayRecord = useCallback(
+    (record: CalendarDayRecord) => {
+      if (record.areaId) {
+        navigate(`/folder/${record.areaId}/doc/${record.documentId}`);
+        return;
+      }
+      navigate(`/doc/${record.documentId}`);
+    },
+    [navigate],
+  );
 
   const handleUpdateFolder = useCallback(
     (payload: { title: string; subtitle: string; coverUrl: string }) => {
@@ -1009,9 +1265,11 @@ function AppLayout() {
         return (
           <CalendarView
             events={calendarEventList}
+            dayRecords={calendarDayRecords}
             onCreateEvent={handleCreateCalendarEvent}
             onUpdateEvent={handleUpdateCalendarEvent}
             onDeleteEvent={handleDeleteCalendarEvent}
+            onOpenDayRecord={openCalendarDayRecord}
           />
         );
       case "search":
@@ -1083,44 +1341,47 @@ function AppLayout() {
             userPlan={userProfile.plan}
             onUpgradePro={() => navigate("/profile/plans")}
           />
-          <TopRootDropOverlay
-            active={
-              activeNav === "areas" &&
-              selectedAreaId !== null &&
-              !selectedDocumentId &&
-              isDragging
-            }
-            highlighted={rootDropActive}
-            onDragOver={handleRootDragOver}
-            onDragEnter={handleRootDragEnter}
-            onDragLeave={handleRootDragLeave}
-            onDrop={handleRootDrop}
-          />
           <div className="flex min-h-0 flex-grow overflow-hidden">
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={
-                  activeNav === "areas"
-                    ? `areas-${selectedDocumentId ?? selectedAreaId ?? "home"}`
-                    : activeNav === "folders"
-                      ? `company-${selectedCompanyDocumentId ?? selectedCompanyFolderId ?? "home"}`
-                      : activeNav
+            <div className="relative h-full min-h-0 w-[72%] shrink-0 overflow-hidden min-[1800px]:w-[68%]">
+              <TopRootDropOverlay
+                active={
+                  activeNav === "areas" &&
+                  selectedAreaId !== null &&
+                  !selectedDocumentId &&
+                  isDragging
                 }
-                initial={{ opacity: 0, x: -16 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 16 }}
-                transition={{ duration: 0.28, ease: [0.2, 1, 0.2, 1] }}
-                className="h-full min-h-0 w-[72%] shrink-0 overflow-hidden min-[1800px]:w-[68%]"
-              >
-                {mainContent()}
-              </motion.div>
-            </AnimatePresence>
+                highlighted={rootDropActive}
+                onDragOver={handleRootDragOver}
+                onDragEnter={handleRootDragEnter}
+                onDragLeave={handleRootDragLeave}
+                onDrop={handleRootDrop}
+              />
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={
+                    activeNav === "areas"
+                      ? `areas-${selectedDocumentId ?? selectedAreaId ?? "home"}`
+                      : activeNav === "folders"
+                        ? `company-${selectedCompanyDocumentId ?? selectedCompanyFolderId ?? "home"}`
+                        : activeNav
+                  }
+                  initial={{ opacity: 0, x: -16 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 16 }}
+                  transition={{ duration: 0.28, ease: [0.2, 1, 0.2, 1] }}
+                  className="h-full min-h-0 w-full overflow-hidden"
+                >
+                  {mainContent()}
+                </motion.div>
+              </AnimatePresence>
+            </div>
             <RightPanel
               events={
                 activeNav === "folders"
                   ? companyCalendarEventList
                   : calendarEventList
               }
+              dayRecords={calendarDayRecords}
               storageStats={
                 activeNav === "folders" ? companyStorageStats : storageStats
               }
@@ -1140,6 +1401,7 @@ function AppLayout() {
               companyMembers={companyMembers}
               onCreateCalendarEvent={handleCreateCalendarEvent}
               onDeleteCalendarEvent={handleDeleteCalendarEvent}
+              onOpenDayRecord={openCalendarDayRecord}
               documentChatDocuments={
                 activeNav === "folders"
                   ? companyDocumentChatDocuments

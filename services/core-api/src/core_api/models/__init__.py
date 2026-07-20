@@ -13,6 +13,7 @@ from core_api.models.auth import (
     UserSession,
 )
 from core_api.models.billing import Plan, PlanLimit, Role
+from core_api.models.calendar import CalendarEvent
 from core_api.models.chat import ChatMessage, ChatUsageEvent
 from core_api.models.content import (
     Document,
@@ -22,10 +23,16 @@ from core_api.models.content import (
     Transcription,
 )
 from core_api.models.org import Company, CompanyMember, CompanySetting
-from core_api.models.workspace import Folder, Workspace, WorkspaceMember
+from core_api.models.workspace import (
+    Folder,
+    FolderMember,
+    Workspace,
+    WorkspaceMember,
+)
 
 __all__ = [
     "AlembicVersion",
+    "CalendarEvent",
     "ChatMessage",
     "ChatUsageEvent",
     "Company",
@@ -35,6 +42,7 @@ __all__ = [
     "DocumentAsset",
     "EmailChangeChallenge",
     "Folder",
+    "FolderMember",
     "OAuthLoginTicket",
     "OAuthState",
     "Plan",

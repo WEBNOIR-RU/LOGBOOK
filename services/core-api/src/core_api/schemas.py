@@ -147,8 +147,19 @@ class WorkspaceOut(BaseModel):
     updated_at: datetime
 
 
+class FolderMemberOut(BaseModel):
+    """Folder member list item."""
+
+    id: int
+    login: str
+    email: str
+    name: str
+    role: Literal["owner", "member"]
+    avatar_url: str
+
+
 class FolderOut(BaseModel):
-    """Folder list item."""
+    """Folder list item with sharing metadata."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -158,6 +169,37 @@ class FolderOut(BaseModel):
     color_key: str
     sort_order: int
     created_at: datetime
+    owner_id: int
+    owner_name: str
+    visibility: Literal["private", "shared"]
+    origin: Literal["owned", "invited"]
+    member_count: int
+    members: list[FolderMemberOut] = Field(default_factory=list)
+
+
+class FolderCreate(BaseModel):
+    """Create a folder in a workspace."""
+
+    title: str = Field(min_length=1, max_length=255)
+    color_key: str = Field(default="blue", min_length=1, max_length=32)
+    sort_order: int = 0
+
+
+class FolderMemberAdd(BaseModel):
+    """Add a user to a folder."""
+
+    user_id: int
+
+
+class UserSearchHit(BaseModel):
+    """Public user card for invite search."""
+
+    id: int
+    login: str
+    email: str
+    name: str | None
+    surname: str | None
+    avatar_url: str
 
 
 class DocumentListItem(BaseModel):
@@ -173,6 +215,8 @@ class DocumentListItem(BaseModel):
     created_at: datetime
     updated_at: datetime
     report_type_id: int | None
+    has_report: bool = False
+    asset_count: int = 0
 
 
 class TranscriptionStatus(BaseModel):
@@ -216,6 +260,49 @@ class DocumentDetail(BaseModel):
     creator_id: int | None
     transcription: TranscriptionStatus | None = None
     report: ReportStatus | None = None
+
+
+CalendarEventScope = Literal["personal", "company"]
+
+
+class CalendarEventCreate(BaseModel):
+    """Create a calendar event."""
+
+    scope: CalendarEventScope
+    title: str = Field(min_length=1, max_length=512)
+    description: str | None = None
+    starts_at: datetime
+    ends_at: datetime
+    status: str = Field(default="Запланировано", min_length=1, max_length=64)
+
+
+class CalendarEventUpdate(BaseModel):
+    """Partial update for a calendar event."""
+
+    scope: CalendarEventScope | None = None
+    title: str | None = Field(default=None, min_length=1, max_length=512)
+    description: str | None = None
+    starts_at: datetime | None = None
+    ends_at: datetime | None = None
+    status: str | None = Field(default=None, min_length=1, max_length=64)
+
+
+class CalendarEventOut(BaseModel):
+    """Calendar event response."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    workspace_id: int
+    creator_id: int | None
+    scope: CalendarEventScope
+    title: str
+    description: str | None
+    starts_at: datetime
+    ends_at: datetime
+    status: str
+    created_at: datetime
+    updated_at: datetime
 
 
 class HealthResponse(BaseModel):

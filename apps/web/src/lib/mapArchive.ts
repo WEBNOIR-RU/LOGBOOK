@@ -1,11 +1,19 @@
 /** Map core-api DTOs onto LOGBOOK UI archive models. */
 
-import type { Area, Document, DocumentTag, User } from "../types";
+import type {
+  Area,
+  Document,
+  DocumentTag,
+  FolderMember,
+  User,
+} from "../types";
 import { pickFolderCover } from "../data/folderCovers";
+import { formatMemberSubtitle } from "./archive";
 import type {
   ApiDocumentDetail,
   ApiDocumentListItem,
   ApiFolder,
+  ApiFolderMember,
   ApiMe,
 } from "./api";
 
@@ -32,6 +40,15 @@ function formatDateLabel(iso: string): string {
     month: "short",
     year: "numeric",
   });
+}
+
+function mapFolderMember(member: ApiFolderMember): FolderMember {
+  return {
+    id: String(member.id),
+    name: member.name || member.login,
+    role: member.role,
+    avatarUrl: member.avatar_url || undefined,
+  };
 }
 
 export function mapMeToUser(me: ApiMe, fallback: User): User {
@@ -65,31 +82,57 @@ export function mapMeToUser(me: ApiMe, fallback: User): User {
   };
 }
 
+export function mapFolderToArea(
+  folder: ApiFolder,
+  documents: ApiDocumentListItem[],
+  index = 0,
+): Area {
+  const docs = documents.filter((doc) => doc.folder_id === folder.id);
+  const previewDocs = docs.slice(0, 3).map((doc) => ({
+    title: doc.title,
+    hasLines: doc.status === "ready",
+  }));
+  const memberCount = folder.member_count ?? folder.members?.length ?? 1;
+  const visibility = folder.visibility ?? "private";
+  const origin = folder.origin ?? "owned";
+
+  let subtitle: string;
+  if (docs.length > 0) {
+    subtitle = `${docs.length} файлов`;
+  } else if (visibility === "shared") {
+    subtitle =
+      origin === "invited" && folder.owner_name
+        ? `${folder.owner_name} · ${formatMemberSubtitle(memberCount)}`
+        : formatMemberSubtitle(memberCount);
+  } else {
+    subtitle = "Пустая папка";
+  }
+
+  return {
+    id: String(folder.id),
+    title: folder.title,
+    subtitle,
+    fileCount: docs.length,
+    previewDocs:
+      previewDocs.length > 0
+        ? previewDocs
+        : [{ title: "Пусто", hasLines: false }],
+    coverUrl: coverFromColorKey(folder.color_key, index),
+    visibility,
+    origin,
+    ownerName: folder.owner_name || undefined,
+    memberCount,
+    members: (folder.members ?? []).map(mapFolderMember),
+  };
+}
+
 export function mapFoldersToAreas(
   folders: ApiFolder[],
   documents: ApiDocumentListItem[],
 ): Area[] {
-  return folders.map((folder, index) => {
-    const docs = documents.filter((doc) => doc.folder_id === folder.id);
-    const previewDocs = docs.slice(0, 3).map((doc) => ({
-      title: doc.title,
-      hasLines: doc.status === "ready",
-    }));
-
-    return {
-      id: String(folder.id),
-      title: folder.title,
-      subtitle: docs.length > 0 ? `${docs.length} файлов` : "Пустая папка",
-      fileCount: docs.length,
-      previewDocs:
-        previewDocs.length > 0
-          ? previewDocs
-          : [{ title: "Пусто", hasLines: false }],
-      coverUrl: coverFromColorKey(folder.color_key, index),
-      visibility: "private",
-      origin: "owned",
-    };
-  });
+  return folders.map((folder, index) =>
+    mapFolderToArea(folder, documents, index),
+  );
 }
 
 export function mapDocumentListItem(doc: ApiDocumentListItem): Document {
@@ -99,6 +142,9 @@ export function mapDocumentListItem(doc: ApiDocumentListItem): Document {
     title: doc.title,
     tag: STATUS_TAG[doc.status] ?? "Заметка",
     areaId: doc.folder_id != null ? String(doc.folder_id) : undefined,
+    createdAt: doc.created_at,
+    hasReport: doc.has_report ?? false,
+    assetCount: doc.asset_count ?? 0,
   };
 }
 

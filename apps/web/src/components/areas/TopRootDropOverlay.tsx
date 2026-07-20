@@ -1,10 +1,4 @@
-import {
-  useLayoutEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type DragEvent,
-} from "react";
+import type { DragEvent } from "react";
 import { Icon } from "../ui/Icon";
 
 interface TopRootDropOverlayProps {
@@ -24,47 +18,8 @@ export function TopRootDropOverlay({
   onDragLeave,
   onDrop,
 }: TopRootDropOverlayProps) {
-  const overlayRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState<CSSProperties>({
-    left: 16,
-    width: "calc(72% - 12px)",
-  });
-
-  useLayoutEffect(() => {
-    const overlay = overlayRef.current;
-    const workspace = document.querySelector<HTMLElement>(
-      "[data-workspace-scroll]",
-    );
-    const positioningParent = overlay?.offsetParent as HTMLElement | null;
-
-    if (!overlay || !workspace || !positioningParent) return;
-
-    const updatePosition = () => {
-      const workspaceRect = workspace.getBoundingClientRect();
-      const parentRect = positioningParent.getBoundingClientRect();
-
-      setPosition({
-        left: workspaceRect.left - parentRect.left,
-        width: workspaceRect.width,
-      });
-    };
-
-    updatePosition();
-
-    const resizeObserver = new ResizeObserver(updatePosition);
-    resizeObserver.observe(workspace);
-    resizeObserver.observe(positioningParent);
-    window.addEventListener("resize", updatePosition);
-
-    return () => {
-      resizeObserver.disconnect();
-      window.removeEventListener("resize", updatePosition);
-    };
-  }, []);
-
   return (
     <div
-      ref={overlayRef}
       aria-hidden={!active}
       onDragOver={onDragOver}
       onDragEnter={onDragEnter}
@@ -74,8 +29,7 @@ export function TopRootDropOverlay({
         onDragLeave(event);
       }}
       onDrop={onDrop}
-      style={{ ...position, height: 90 }}
-      className={`absolute top-0 z-[80] flex items-center justify-center rounded-b-2xl border-2 border-dashed transition-[opacity,transform,background-color,border-color] duration-300 ease-gemini ${
+      className={`absolute left-4 right-[5px] top-0 z-[80] flex h-[90px] items-center justify-center rounded-b-2xl border-2 border-dashed transition-[opacity,transform,background-color,border-color] duration-300 ease-gemini ${
         active
           ? "pointer-events-auto translate-y-0 opacity-100"
           : "pointer-events-none -translate-y-2 opacity-0"

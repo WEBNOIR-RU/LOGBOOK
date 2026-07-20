@@ -6,6 +6,7 @@ import { CompanyMembersWidget } from "../widgets/CompanyMembersWidget";
 import { PromoCard } from "../widgets/PromoCard";
 import { StorageWidget } from "../widgets/StorageWidget";
 import type {
+  CalendarDayRecord,
   CalendarEvent,
   CompanyMember,
   Document,
@@ -14,6 +15,7 @@ import type {
 
 interface RightPanelProps {
   events: CalendarEvent[];
+  dayRecords?: CalendarDayRecord[];
   storageStats: StorageStats;
   promo: { badge: string; title: string; imageUrl: string };
   /** company — сотрудники; calendar — ИИ-чат; document — чат по файлу/папке */
@@ -22,6 +24,7 @@ interface RightPanelProps {
   pendingInvites?: number;
   onCreateCalendarEvent?: (event: CalendarEvent) => void;
   onDeleteCalendarEvent?: (eventId: string) => void;
+  onOpenDayRecord?: (record: CalendarDayRecord) => void;
   documentChatDocuments?: Document[];
   documentChatScope?: "file" | "folder";
   documentChatFolderTitle?: string;
@@ -35,6 +38,7 @@ const panelTransition = {
 
 export function RightPanel({
   events,
+  dayRecords = [],
   storageStats,
   promo,
   variant = "default",
@@ -42,6 +46,7 @@ export function RightPanel({
   pendingInvites = 1,
   onCreateCalendarEvent,
   onDeleteCalendarEvent,
+  onOpenDayRecord,
   documentChatDocuments = [],
   documentChatScope = "folder",
   documentChatFolderTitle,
@@ -77,7 +82,12 @@ export function RightPanel({
         >
           {isCompany ? (
             <>
-              <CalendarWidget events={events} variant="company" />
+              <CalendarWidget
+                events={events}
+                dayRecords={dayRecords}
+                variant="company"
+                onOpenDayRecord={onOpenDayRecord}
+              />
               <CompanyMembersWidget
                 members={companyMembers}
                 pendingInvites={pendingInvites}
@@ -104,7 +114,11 @@ export function RightPanel({
             </div>
           ) : (
             <>
-              <CalendarWidget events={events} />
+              <CalendarWidget
+                events={events}
+                dayRecords={dayRecords}
+                onOpenDayRecord={onOpenDayRecord}
+              />
               <StorageWidget stats={storageStats} />
               <PromoCard
                 badge={promo.badge}

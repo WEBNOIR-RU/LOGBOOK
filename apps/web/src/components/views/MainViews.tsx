@@ -58,7 +58,7 @@ interface AreasViewProps {
   onFolderFilterChange?: (filter: "all" | "shared") => void;
   onCreateFolder: (title: string, subtitle: string, coverUrl?: string) => void;
   onDeleteFolder: (areaId: string) => void;
-  onShareFolder: (areaId: string, inviteHandle: string) => void;
+  onShareFolder: (areaId: string, userId: number, displayName: string) => void;
   onRemoveMember: (areaId: string, memberId: string) => void;
   onAddFile: (title: string, areaId: string | null, tag: DocumentTag) => void;
   onDeleteFile: (documentId: string) => void;
@@ -550,11 +550,11 @@ export function AreasView({
         open={shareAreaId !== null}
         area={shareTarget}
         onClose={() => setShareAreaId(null)}
-        onShare={(inviteHandle) => {
+        onShare={(userId, displayName) => {
           if (!shareAreaId) return;
-          onShareFolder(shareAreaId, inviteHandle);
+          onShareFolder(shareAreaId, userId, displayName);
           setShareAreaId(null);
-          showToast(`Приглашение отправлено: ${inviteHandle}`);
+          showToast(`Приглашение отправлено: ${displayName}`);
         }}
       />
 
