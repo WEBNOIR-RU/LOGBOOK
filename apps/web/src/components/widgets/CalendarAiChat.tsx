@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { useStickyChatScroll } from "../../hooks/useStickyChatScroll";
 import { processCalendarAiMessage } from "../../lib/calendarAi";
 import type { CalendarEvent } from "../../types";
 import { Icon } from "../ui/Icon";
+import { AiMarkdownMessage } from "./AiMarkdownMessage";
 
 interface ChatMessage {
   id: string;
@@ -72,17 +74,32 @@ export function CalendarAiChat({
   const [draft, setDraft] = useState("");
   const [isThinking, setIsThinking] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const bottomRef = useRef<HTMLDivElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
+  const [typedIds, setTypedIds] = useState<Record<string, true>>({});
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const eventsRef = useRef(events);
+  const {
+    listRef,
+    contentRef,
+    bottomRef,
+    handleScroll,
+    handleUserScrollIntent,
+    scrollToBottom,
+    unlockStick,
+  } = useStickyChatScroll();
+
   eventsRef.current = events;
 
   const hasConversation = messages.length > 0;
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages, isThinking]);
+    scrollToBottom();
+  }, [messages, isThinking, scrollToBottom]);
+
+  const markTyped = useCallback((id: string) => {
+    setTypedIds((current) =>
+      current[id] ? current : { ...current, [id]: true },
+    );
+  }, []);
 
   const resizeTextarea = () => {
     const el = inputRef.current;
@@ -105,6 +122,7 @@ export function CalendarAiChat({
     const text = raw.trim();
     if (!text || isThinking) return;
 
+    unlockStick();
     setMessages((current) => [
       ...current,
       {
@@ -167,23 +185,28 @@ export function CalendarAiChat({
 
       <div
         ref={listRef}
-        className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-3 py-4"
+        onScroll={handleScroll}
+        onWheel={handleUserScrollIntent}
+        onTouchMove={handleUserScrollIntent}
+        className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 [overflow-anchor:none]"
       >
-        <div className="flex min-h-full flex-col justify-end gap-4">
-          {!hasConversation && (
-            <div className="my-auto flex flex-col items-center px-2 py-8 text-center">
-              <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-border-muted bg-white text-on-surface/35 shadow-sm">
-                <Icon name="chat" className="text-[26px]" />
-              </div>
-              <h2 className="text-[14px] font-bold text-on-surface">
-                Начните разговор
-              </h2>
-              <p className="mt-1 max-w-[240px] text-[11px] leading-relaxed text-on-surface-variant opacity-60">
-                Создавайте события обычным текстом или спросите расписание на
-                день.
-              </p>
+        <div ref={contentRef} className="flex min-h-full flex-col">
+        {!hasConversation ? (
+          <div className="flex min-h-full flex-1 flex-col items-center justify-center px-2 py-8 text-center">
+            <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-border-muted bg-white text-on-surface/35 shadow-sm">
+              <Icon name="chat" className="text-[26px]" />
             </div>
-          )}
+            <h2 className="text-[14px] font-bold text-on-surface">
+              Начните разговор
+            </h2>
+            <p className="mt-1 max-w-[240px] text-[11px] leading-relaxed text-on-surface-variant opacity-60">
+              Создавайте события обычным текстом или спросите расписание на
+              день.
+            </p>
+          </div>
+        ) : (
+        <div className="flex min-h-full flex-col gap-4">
+          <div className="min-h-0 flex-1" aria-hidden />
 
           <AnimatePresence initial={false}>
             {messages.map((message) => {
@@ -216,9 +239,17 @@ export function CalendarAiChat({
                             : "rounded-bl-md border border-border-muted bg-white text-on-surface",
                         ].join(" ")}
                       >
-                        <p className="overflow-hidden break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
-                          {message.text}
-                        </p>
+                        {isUser ? (
+                          <p className="overflow-hidden break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
+                            {message.text}
+                          </p>
+                        ) : (
+                          <AiMarkdownMessage
+                            text={message.text}
+                            animate={!typedIds[message.id]}
+                            onComplete={() => markTyped(message.id)}
+                          />
+                        )}
                         <div
                           className={[
                             "mt-1.5 flex text-[9px] select-none opacity-55",
@@ -286,8 +317,9 @@ export function CalendarAiChat({
               </div>
             </motion.div>
           )}
-
-          <div ref={bottomRef} />
+        </div>
+        )}
+        <div ref={bottomRef} />
         </div>
       </div>
 

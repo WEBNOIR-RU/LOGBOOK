@@ -70,6 +70,7 @@ interface AreasViewProps {
   onMergeDocumentsIntoFolder: (sourceId: string, targetId: string) => void;
   onTogglePinFolder: (areaId: string) => void;
   onTogglePinDocument: (documentId: string) => void;
+  onOpenDocument: (documentId: string) => void;
   onDragStart: (documentId: string) => void;
   onDragEnd: () => void;
   onFolderDragEnter: (areaId: string) => void;
@@ -96,6 +97,7 @@ export function AreasView({
   onMergeDocumentsIntoFolder,
   onTogglePinFolder,
   onTogglePinDocument,
+  onOpenDocument,
   onDragStart,
   onDragEnd,
   onFolderDragEnter,
@@ -346,6 +348,12 @@ export function AreasView({
 
     return [
       {
+        id: "open-file",
+        label: "Открыть",
+        icon: "folder_open",
+        onSelect: () => onOpenDocument(doc.id),
+      },
+      {
         id: "pin-file",
         label: doc.pinned ? "Открепить" : "Закрепить",
         icon: doc.pinned ? "pin_fill" : "pin",
@@ -372,12 +380,13 @@ export function AreasView({
     contextMenu,
     onAreaSelect,
     onMoveFile,
+    onOpenDocument,
     onTogglePinDocument,
     onTogglePinFolder,
   ]);
 
   return (
-    <div className="relative flex h-full min-h-0 w-[72%] flex-col overflow-hidden pt-[5px] pr-[5px] pb-4 pl-4 min-[1800px]:w-[68%]">
+    <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden pt-[5px] pr-[5px] pb-4 pl-4">
       <AreasToolbar
         selectedArea={selectedArea}
         folderFilter={folderFilter}
@@ -455,6 +464,7 @@ export function AreasView({
                     documentDropId === doc.id &&
                     draggedDocumentId !== doc.id
                   }
+                  onClick={() => onOpenDocument(doc.id)}
                   onDragStart={onDragStart}
                   onDragEnd={onDragEnd}
                   onDragEnter={
@@ -569,7 +579,7 @@ interface PlaceholderViewProps {
 
 export function PlaceholderView({ title, description }: PlaceholderViewProps) {
   return (
-    <div className="flex h-full w-[72%] items-center justify-center overflow-y-auto border-r border-border-muted p-6 min-[1800px]:w-[68%]">
+    <div className="flex h-full w-full items-center justify-center overflow-y-auto border-r border-border-muted p-6">
       <div className="max-w-sm space-y-2 text-center">
         <h2 className="text-lg font-bold">{title}</h2>
         <p className="text-[13px] text-on-surface-variant opacity-60">{description}</p>
@@ -582,9 +592,15 @@ interface SearchViewProps {
   documents: Document[];
   query: string;
   onQueryChange: (query: string) => void;
+  onOpenDocument?: (documentId: string) => void;
 }
 
-export function SearchView({ documents, query, onQueryChange }: SearchViewProps) {
+export function SearchView({
+  documents,
+  query,
+  onQueryChange,
+  onOpenDocument,
+}: SearchViewProps) {
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return documents;
@@ -597,7 +613,7 @@ export function SearchView({ documents, query, onQueryChange }: SearchViewProps)
   }, [documents, query]);
 
   return (
-    <div className="h-full w-[72%] space-y-6 overflow-y-auto border-r border-border-muted p-6 min-[1800px]:w-[68%]">
+    <div className="h-full w-full space-y-6 overflow-y-auto border-r border-border-muted p-6">
       <div className="relative max-w-md">
         <input
           type="search"
@@ -609,7 +625,15 @@ export function SearchView({ documents, query, onQueryChange }: SearchViewProps)
       </div>
       <div className="grid grid-cols-4 gap-4">
         {results.length > 0 ? (
-          results.map((doc) => <DocumentCard key={doc.id} document={doc} />)
+          results.map((doc) => (
+            <DocumentCard
+              key={doc.id}
+              document={doc}
+              onClick={
+                onOpenDocument ? () => onOpenDocument(doc.id) : undefined
+              }
+            />
+          ))
         ) : (
           <p className="col-span-4 text-[12px] opacity-50">Ничего не найдено</p>
         )}

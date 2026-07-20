@@ -4,6 +4,7 @@ import {
   ensureAreaSharing,
   ensureDocumentPins,
 } from "./archive";
+import { ensureDocumentsContent } from "./documentContent";
 
 const ARCHIVE_KEY = "logbook.archive.v1";
 
@@ -17,7 +18,26 @@ function normalizeAreas(areas: Area[]): Area[] {
 }
 
 function normalizeDocuments(documents: Document[]): Document[] {
-  return ensureDocumentPins(documents);
+  return ensureDocumentsContent(ensureDocumentPins(documents));
+}
+
+/**
+ * Для legacy-снимков без отчёта/транскрибации подставляет контент из seed.
+ */
+function hydrateDocumentContentFromSeed(
+  stored: Document[],
+  seed: Document[],
+): Document[] {
+  const seedById = new Map(seed.map((doc) => [doc.id, doc]));
+  return stored.map((doc) => {
+    const fromSeed = seedById.get(doc.id);
+    if (!fromSeed) return doc;
+    return {
+      ...doc,
+      reportMarkdown: doc.reportMarkdown ?? fromSeed.reportMarkdown,
+      transcription: doc.transcription ?? fromSeed.transcription,
+    };
+  });
 }
 
 /**
@@ -132,9 +152,12 @@ export function loadArchive(
         ),
       ),
       documents: normalizeDocuments(
-        hydrateDocumentPinsFromSeed(
-          mergeMissingSeedDocuments(
-            parsed.documents as Document[],
+        hydrateDocumentContentFromSeed(
+          hydrateDocumentPinsFromSeed(
+            mergeMissingSeedDocuments(
+              parsed.documents as Document[],
+              fallbackDocuments,
+            ),
             fallbackDocuments,
           ),
           fallbackDocuments,

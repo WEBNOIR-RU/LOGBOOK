@@ -101,6 +101,10 @@ export interface Document {
   areaId?: string;
   /** Закреплён в начале списка */
   pinned?: boolean;
+  /** Отчёт в Markdown, сформированный ЛЛМ по транскрибации */
+  reportMarkdown?: string;
+  /** Сырая транскрибация записи / встречи */
+  transcription?: string;
 }
 
 export interface CalendarEvent {

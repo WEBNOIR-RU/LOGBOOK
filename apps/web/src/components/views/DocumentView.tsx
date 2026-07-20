@@ -1,0 +1,570 @@
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { AnimatePresence, LayoutGroup, motion } from "motion/react";
+import {
+  markdownToReportHtml,
+  parseTranscription,
+  reportHtmlToMarkdown,
+} from "../../lib/reportMarkdown";
+import type { Document } from "../../types";
+import { Icon } from "../ui/Icon";
+
+type DocTab = "report" | "transcription";
+
+const toolbarEase = [0.2, 1, 0.2, 1] as const;
+
+const toolbarItemMotion = {
+  initial: { opacity: 0, scale: 0.88, x: 8 },
+  animate: { opacity: 1, scale: 1, x: 0 },
+  exit: { opacity: 0, scale: 0.88, x: 8 },
+  transition: { duration: 0.22, ease: toolbarEase },
+};
+
+interface DocumentViewProps {
+  document: Document;
+  folderTitle?: string | null;
+  onBack: () => void;
+  onUpdateReport: (reportMarkdown: string) => void;
+}
+
+const SPEAKER_TONES = [
+  "bg-accent-blue/12 text-accent-blue",
+  "bg-accent-emerald/12 text-accent-emerald",
+  "bg-accent-purple/12 text-accent-purple",
+  "bg-secondary-container text-secondary",
+] as const;
+
+function speakerTone(name: string): string {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = (hash + name.charCodeAt(i) * (i + 1)) % SPEAKER_TONES.length;
+  }
+  return SPEAKER_TONES[hash];
+}
+
+function speakerInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] ?? ""}${parts[1][0] ?? ""}`.toUpperCase();
+}
+
+function ReportArticle({ html }: { html: string }) {
+  return (
+    <article
+      className="report-article px-4 py-5 min-[1920px]:px-5 min-[1920px]:py-6"
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
+}
+
+const BLOCK_TYPES = [
+  { value: "p", label: "Абзац" },
+  { value: "h1", label: "Заголовок 1" },
+  { value: "h2", label: "Заголовок 2" },
+  { value: "h3", label: "Заголовок 3" },
+  { value: "blockquote", label: "Цитата" },
+] as const;
+
+function ReportEditor({
+  html,
+  onChangeHtml,
+}: {
+  html: string;
+  onChangeHtml: (html: string) => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const primed = useRef(false);
+  const [blockType, setBlockType] = useState<string>("p");
+
+  useEffect(() => {
+    if (!ref.current || primed.current) return;
+    ref.current.innerHTML = html || "<p><br></p>";
+    primed.current = true;
+  }, [html]);
+
+  const syncHtml = () => {
+    if (ref.current) onChangeHtml(ref.current.innerHTML);
+  };
+
+  const run = (command: string, value?: string) => {
+    ref.current?.focus();
+    document.execCommand(command, false, value);
+    syncHtml();
+  };
+
+  const insertTable = () => {
+    ref.current?.focus();
+    const tableHtml =
+      "<table><thead><tr><th>Колонка 1</th><th>Колонка 2</th></tr></thead>" +
+      "<tbody><tr><td></td><td></td></tr><tr><td></td><td></td></tr></tbody></table><p><br></p>";
+    document.execCommand("insertHTML", false, tableHtml);
+    syncHtml();
+  };
+
+  const insertChecklist = () => {
+    ref.current?.focus();
+    document.execCommand(
+      "insertHTML",
+      false,
+      '<ul data-checklist="true"><li>☐ Пункт</li></ul><p><br></p>',
+    );
+    syncHtml();
+  };
+
+  const insertCode = () => {
+    ref.current?.focus();
+    document.execCommand(
+      "insertHTML",
+      false,
+      "<pre><code>код</code></pre><p><br></p>",
+    );
+    syncHtml();
+  };
+
+  const insertLink = () => {
+    const url = window.prompt("URL ссылки", "https://");
+    if (!url) return;
+    run("createLink", url);
+  };
+
+  const applyBlockType = (value: string) => {
+    setBlockType(value);
+    run("formatBlock", value);
+  };
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="shrink-0 border-b border-border-muted bg-white px-3 py-2">
+        <div className="flex flex-wrap items-center gap-0.5 rounded-lg border border-border-muted bg-white px-1.5 py-1 shadow-sm">
+          <ToolbarIconButton label="Отменить" onClick={() => run("undo")}>
+            <Icon name="undo" className="text-[15px]" />
+          </ToolbarIconButton>
+          <ToolbarIconButton label="Повторить" onClick={() => run("redo")}>
+            <Icon name="redo" className="text-[15px]" />
+          </ToolbarIconButton>
+
+          <ToolbarDivider />
+
+          <label className="relative mx-0.5 flex h-8 min-w-[7.5rem] items-center">
+            <span className="sr-only">Тип блока</span>
+            <select
+              value={blockType}
+              onMouseDown={(event) => event.stopPropagation()}
+              onChange={(event) => applyBlockType(event.target.value)}
+              className="h-8 w-full appearance-none rounded-md border-0 bg-transparent py-0 pl-2 pr-7 text-[12px] text-on-surface-variant outline-none hover:bg-surface-container"
+            >
+              {BLOCK_TYPES.map((type) => (
+                <option key={type.value} value={type.value}>
+                  {type.label}
+                </option>
+              ))}
+            </select>
+            <Icon
+              name="expand_more"
+              className="pointer-events-none absolute right-1.5 text-[12px] text-on-surface-variant opacity-55"
+            />
+          </label>
+
+          <ToolbarDivider />
+
+          <ToolbarIconButton label="Жирный" onClick={() => run("bold")}>
+            <span className="text-[13px] font-bold leading-none">B</span>
+          </ToolbarIconButton>
+          <ToolbarIconButton label="Курсив" onClick={() => run("italic")}>
+            <span className="text-[13px] italic leading-none">I</span>
+          </ToolbarIconButton>
+          <ToolbarIconButton
+            label="Подчёркнутый"
+            onClick={() => run("underline")}
+          >
+            <span className="text-[13px] leading-none underline">U</span>
+          </ToolbarIconButton>
+
+          <ToolbarDivider />
+
+          <ToolbarIconButton
+            label="Маркированный список"
+            onClick={() => run("insertUnorderedList")}
+          >
+            <Icon name="format_list_bulleted" className="text-[15px]" />
+          </ToolbarIconButton>
+          <ToolbarIconButton
+            label="Нумерованный список"
+            onClick={() => run("insertOrderedList")}
+          >
+            <Icon name="format_list_numbered" className="text-[15px]" />
+          </ToolbarIconButton>
+          <ToolbarIconButton label="Чеклист" onClick={insertChecklist}>
+            <Icon name="checklist" className="text-[15px]" />
+          </ToolbarIconButton>
+          <ToolbarIconButton label="Ссылка" onClick={insertLink}>
+            <Icon name="link" className="text-[15px]" />
+          </ToolbarIconButton>
+
+          <ToolbarDivider />
+
+          <ToolbarIconButton label="Таблица" onClick={insertTable}>
+            <Icon name="table" className="text-[15px]" />
+          </ToolbarIconButton>
+          <ToolbarIconButton label="Код" onClick={insertCode}>
+            <Icon name="code" className="text-[15px]" />
+          </ToolbarIconButton>
+        </div>
+      </div>
+
+      <div
+        ref={ref}
+        contentEditable
+        suppressContentEditableWarning
+        role="textbox"
+        aria-multiline="true"
+        aria-label="Визуальный редактор отчёта"
+        onInput={syncHtml}
+        className="report-article report-editor min-h-0 flex-1 overflow-y-auto px-4 py-5 outline-none min-[1920px]:px-5 min-[1920px]:py-6"
+      />
+    </div>
+  );
+}
+
+function ToolbarDivider() {
+  return <span className="mx-1 h-5 w-px shrink-0 bg-border-muted" aria-hidden />;
+}
+
+function ToolbarIconButton({
+  label,
+  onClick,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={onClick}
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-on-surface-variant transition-colors hover:bg-surface-container hover:text-on-surface"
+    >
+      {children}
+    </button>
+  );
+}
+
+function TranscriptionTimeline({ raw }: { raw: string }) {
+  const cues = parseTranscription(raw);
+
+  if (cues.length === 0) {
+    return (
+      <div className="flex h-full items-center justify-center px-6 text-center">
+        <p className="text-[12px] text-on-surface-variant opacity-55">
+          Транскрибация для этого файла пока отсутствует.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="px-4 py-5 min-[1920px]:px-5 min-[1920px]:py-6">
+      <div className="mb-5 flex items-end justify-between gap-3">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-on-surface-variant opacity-45">
+            Транскрибация
+          </p>
+          <p className="mt-1 text-[13px] font-bold text-on-surface">
+            {cues.length} реплик · по таймкоду записи
+          </p>
+        </div>
+      </div>
+
+      <ol className="relative space-y-0 border-l border-border-muted pl-5">
+        {cues.map((cue, index) => (
+          <li key={`${cue.time}-${index}`} className="relative pb-5 last:pb-0">
+            <span className="absolute -left-[23px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-accent-blue shadow-sm" />
+            <div className="rounded-2xl border border-border-muted bg-white/90 p-3.5 shadow-sm">
+              <div className="mb-2 flex items-center gap-2.5">
+                <div
+                  className={[
+                    "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold",
+                    speakerTone(cue.speaker),
+                  ].join(" ")}
+                >
+                  {speakerInitials(cue.speaker)}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[12px] font-bold text-on-surface">
+                    {cue.speaker}
+                  </p>
+                  {cue.time && (
+                    <p className="font-mono text-[10px] text-on-surface-variant opacity-50">
+                      {cue.time}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <p className="text-[12px] leading-relaxed text-on-surface/90">
+                {cue.text}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+export function DocumentView({
+  document,
+  folderTitle,
+  onBack,
+  onUpdateReport,
+}: DocumentViewProps) {
+  const [tab, setTab] = useState<DocTab>("report");
+  const [isEditing, setIsEditing] = useState(false);
+  const [editorHtml, setEditorHtml] = useState("");
+  const tabsId = useId();
+
+  const reportHtml = markdownToReportHtml(document.reportMarkdown ?? "");
+
+  useEffect(() => {
+    setTab("report");
+    setIsEditing(false);
+    setEditorHtml(markdownToReportHtml(document.reportMarkdown ?? ""));
+  }, [document.id, document.reportMarkdown]);
+
+  const startEditing = () => {
+    setEditorHtml(markdownToReportHtml(document.reportMarkdown ?? ""));
+    setIsEditing(true);
+    setTab("report");
+  };
+
+  const cancelEditing = () => {
+    setIsEditing(false);
+    setEditorHtml(markdownToReportHtml(document.reportMarkdown ?? ""));
+  };
+
+  const saveEditing = () => {
+    const host = window.document.createElement("div");
+    host.innerHTML = editorHtml;
+    const markdown = reportHtmlToMarkdown(host);
+    onUpdateReport(markdown);
+    setIsEditing(false);
+  };
+
+  const downloadCurrent = () => {
+    const safeName = document.title
+      .trim()
+      .replace(/[<>:"/\\|?*\u0000-\u001f]+/g, "")
+      .replace(/\s+/g, "-")
+      .slice(0, 80) || "document";
+
+    const isReport = tab === "report";
+    const content = isReport
+      ? (document.reportMarkdown ?? "").trim()
+      : (document.transcription ?? "").trim();
+    if (!content) return;
+
+    const blob = new Blob([content], {
+      type: "text/plain;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = window.document.createElement("a");
+    anchor.href = url;
+    anchor.download = isReport
+      ? `${safeName}-report.md`
+      : `${safeName}-transcription.txt`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden pt-[5px] pr-[5px] pb-4 pl-4">
+      <LayoutGroup id={`${tabsId}-toolbar`}>
+        <div className="mb-3 flex shrink-0 flex-wrap items-center justify-end gap-1.5 min-[1920px]:gap-2">
+          <button
+            type="button"
+            onClick={onBack}
+            className="flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border-muted bg-white px-2.5 transition-colors hover:bg-surface-container min-[1920px]:h-9 min-[1920px]:px-3"
+            aria-label={folderTitle ? "К папке" : "Назад"}
+            title={folderTitle ? "К папке" : "Назад"}
+          >
+            <Icon
+              name="arrow_back"
+              className="text-[16px] min-[1920px]:text-[18px]"
+            />
+            <span className="text-[10px] font-bold min-[1920px]:text-[12px]">
+              {folderTitle ? "К папке" : "Назад"}
+            </span>
+          </button>
+
+          <div className="mr-auto min-w-0 flex-1 px-1">
+            <h1 className="truncate text-[13px] font-bold leading-tight text-on-surface min-[1920px]:text-[15px]">
+              {document.title}
+            </h1>
+            <div className="flex h-3.5 items-center gap-1.5 min-[1920px]:h-4">
+              <p className="min-w-0 truncate text-[9px] font-medium uppercase tracking-[0.12em] text-on-surface-variant opacity-50 min-[1920px]:text-[10px]">
+                {document.tag}
+                {folderTitle ? ` · ${folderTitle}` : ""}
+                {" · "}
+                {document.dateLabel}
+              </p>
+              <AnimatePresence initial={false}>
+                {isEditing && (
+                  <motion.span
+                    key="editing-label"
+                    initial={{ opacity: 0, scale: 0.92 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.92 }}
+                    transition={{ duration: 0.2, ease: toolbarEase }}
+                    className="shrink-0 rounded-full bg-error/10 px-1.5 text-[8px] font-light leading-[14px] text-error min-[1920px]:text-[9px] min-[1920px]:leading-[16px]"
+                  >
+                    режим редактирования
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </div>
+          </div>
+
+          <div
+            role="tablist"
+            aria-label="Разделы документа"
+            className="relative flex h-8 shrink-0 items-center rounded-full border border-border-muted bg-white p-0.5 min-[1920px]:h-9"
+          >
+            {(
+              [
+                { id: "report" as const, label: "Отчёт" },
+                { id: "transcription" as const, label: "Транскрибация" },
+              ] as const
+            ).map((item) => {
+              const selected = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  id={`${tabsId}-${item.id}`}
+                  aria-selected={selected}
+                  disabled={item.id === "transcription" && isEditing}
+                  onClick={() => setTab(item.id)}
+                  className={[
+                    "relative z-10 h-full rounded-full px-3 text-[10px] font-bold transition-colors min-[1920px]:text-[11px] disabled:opacity-40",
+                    selected
+                      ? "text-on-primary"
+                      : "text-on-surface-variant hover:text-on-surface",
+                  ].join(" ")}
+                >
+                  {selected && (
+                    <motion.span
+                      layoutId="doc-tab-pill"
+                      className="absolute inset-0 -z-10 rounded-full bg-primary"
+                      transition={{ duration: 0.28, ease: toolbarEase }}
+                    />
+                  )}
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <motion.button
+            type="button"
+            layout
+            onClick={downloadCurrent}
+            disabled={isEditing}
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border-muted bg-white transition-colors hover:bg-surface-container disabled:opacity-40 min-[1920px]:h-9 min-[1920px]:w-9"
+            aria-label={
+              tab === "report" ? "Скачать отчёт" : "Скачать транскрибацию"
+            }
+            title={tab === "report" ? "Скачать отчёт" : "Скачать транскрибацию"}
+            transition={{ duration: 0.22, ease: toolbarEase }}
+          >
+            <Icon
+              name="download"
+              className="text-[15px] min-[1920px]:text-[16px]"
+            />
+          </motion.button>
+
+          <AnimatePresence mode="popLayout" initial={false}>
+            {tab === "report" &&
+              (isEditing ? (
+                <motion.div
+                  key="edit-actions"
+                  className="flex items-center gap-1.5 min-[1920px]:gap-2"
+                  {...toolbarItemMotion}
+                >
+                  <button
+                    type="button"
+                    onClick={cancelEditing}
+                    className="flex h-8 items-center gap-1 rounded-full border border-border-muted bg-white px-3 text-[10px] font-bold transition-colors hover:bg-surface-container min-[1920px]:h-9 min-[1920px]:px-3.5 min-[1920px]:text-[11px]"
+                  >
+                    Отмена
+                  </button>
+                  <button
+                    type="button"
+                    onClick={saveEditing}
+                    className="flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-[10px] font-bold text-on-primary transition-opacity hover:opacity-90 min-[1920px]:px-3.5 min-[1920px]:py-2 min-[1920px]:text-[12px]"
+                  >
+                    Сохранить
+                  </button>
+                </motion.div>
+              ) : (
+                <motion.button
+                  key="edit-start"
+                  type="button"
+                  onClick={startEditing}
+                  className="flex h-8 items-center gap-1 rounded-full border border-border-muted bg-white px-3 text-[10px] font-bold transition-colors hover:bg-surface-container min-[1920px]:h-9 min-[1920px]:px-3.5 min-[1920px]:text-[11px]"
+                  {...toolbarItemMotion}
+                >
+                  <Icon name="pencil" className="text-[14px]" />
+                  Редактировать
+                </motion.button>
+              ))}
+          </AnimatePresence>
+        </div>
+      </LayoutGroup>
+
+      <div className="relative min-h-0 flex-1 overflow-hidden rounded-2xl border border-border-muted bg-white shadow-sm">
+        <div
+          data-workspace-scroll={!isEditing ? "true" : undefined}
+          className={[
+            "h-full bg-[linear-gradient(180deg,#fff_0%,#fafaf9_100%)]",
+            isEditing ? "overflow-hidden" : "overflow-y-auto",
+          ].join(" ")}
+        >
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={`${tab}-${isEditing ? "edit" : "view"}`}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22, ease: toolbarEase }}
+              className={isEditing ? "h-full" : "min-h-full"}
+            >
+              {tab === "report" ? (
+                isEditing ? (
+                  <ReportEditor
+                    key={`${document.id}-edit`}
+                    html={editorHtml}
+                    onChangeHtml={setEditorHtml}
+                  />
+                ) : (
+                  <ReportArticle html={reportHtml} />
+                )
+              ) : (
+                <TranscriptionTimeline raw={document.transcription ?? ""} />
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      </div>
+    </div>
+  );
+}

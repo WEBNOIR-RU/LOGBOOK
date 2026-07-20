@@ -6,6 +6,10 @@ import type {
   FolderMember,
   FolderOrigin,
 } from "../types";
+import {
+  defaultReportMarkdown,
+  defaultTranscription,
+} from "./documentContent";
 
 const MONTHS = [
   "Янв",
@@ -227,11 +231,14 @@ export function createDocument(
   areaId: string | null,
   tag: DocumentTag,
 ): Document {
+  const trimmed = title.trim();
   return {
     id: generateId("doc"),
     dateLabel: formatDateLabel(),
-    title: title.trim(),
+    title: trimmed,
     tag,
+    reportMarkdown: defaultReportMarkdown(trimmed, tag),
+    transcription: defaultTranscription(trimmed),
     ...(areaId ? { areaId } : {}),
   };
 }

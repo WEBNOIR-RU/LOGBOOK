@@ -455,3 +455,271 @@ aside[data-collapsed="true"] .group\/logo:hover .expand-arrow {
 .logbook-typing-dot:nth-child(2) {
   animation-delay: -0.14s;
 }
+
+/* Document report — readable article, not raw markdown */
+.report-article h1 {
+  margin: 0 0 0.75rem;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: #000;
+}
+
+.report-article h2 {
+  margin: 1.75rem 0 0.65rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid #e8e8e6;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #000;
+}
+
+.report-article h3 {
+  margin: 1.25rem 0 0.45rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #222;
+}
+
+.report-article p {
+  margin: 0 0 0.85rem;
+  font-size: 0.78rem;
+  line-height: 1.65;
+  color: rgba(0, 0, 0, 0.82);
+}
+
+.report-article blockquote {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid #3b82f6;
+  border-radius: 0 0.75rem 0.75rem 0;
+  background: rgba(59, 130, 246, 0.06);
+}
+
+.report-article blockquote p {
+  margin: 0;
+  font-size: 0.72rem;
+  color: rgba(0, 0, 0, 0.7);
+}
+
+.report-article ul,
+.report-article ol {
+  margin: 0 0 1rem;
+  padding-left: 1.15rem;
+  font-size: 0.78rem;
+  line-height: 1.6;
+  color: rgba(0, 0, 0, 0.82);
+}
+
+.report-article li {
+  margin-bottom: 0.35rem;
+}
+
+.report-article li::marker {
+  color: #3b82f6;
+}
+
+.report-article table {
+  width: 100%;
+  margin: 0 0 1.1rem;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  border: 1px solid #e0e0de;
+  border-radius: 0.75rem;
+  font-size: 0.72rem;
+}
+
+.report-article thead th {
+  background: #f3f3f3;
+  padding: 0.55rem 0.7rem;
+  text-align: left;
+  font-weight: 700;
+  color: #222;
+  border-bottom: 1px solid #e0e0de;
+}
+
+.report-article tbody td {
+  padding: 0.55rem 0.7rem;
+  border-bottom: 1px solid #eee;
+  color: rgba(0, 0, 0, 0.8);
+  vertical-align: top;
+}
+
+.report-article tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.report-article em {
+  font-style: italic;
+  color: rgba(0, 0, 0, 0.65);
+}
+
+.report-article strong {
+  font-weight: 700;
+  color: #000;
+}
+
+.report-article pre {
+  margin: 0 0 1rem;
+  padding: 0.85rem 1rem;
+  overflow-x: auto;
+  border: 1px solid #e0e0de;
+  border-radius: 0.75rem;
+  background: #f7f7f6;
+  font-size: 0.72rem;
+  line-height: 1.55;
+}
+
+.report-article pre code {
+  padding: 0;
+  background: transparent;
+}
+
+.report-article a {
+  color: #3b82f6;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.report-article u {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.report-editor:focus {
+  outline: none;
+}
+
+.report-editor [contenteditable="true"],
+.report-editor:empty::before {
+  content: none;
+}
+
+/* Compact markdown inside AI chat bubbles */
+.chat-md h1,
+.chat-md h2,
+.chat-md h3 {
+  margin: 0 0 0.45rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #000;
+}
+
+.chat-md h1 {
+  font-size: 0.92rem;
+  line-height: 1.3;
+}
+
+.chat-md h2 {
+  margin-top: 0.65rem;
+  font-size: 0.82rem;
+  line-height: 1.3;
+}
+
+.chat-md h3 {
+  margin-top: 0.55rem;
+  font-size: 0.76rem;
+  line-height: 1.35;
+}
+
+.chat-md h2:first-child,
+.chat-md h3:first-child,
+.chat-md p:first-child,
+.chat-md ul:first-child,
+.chat-md ol:first-child,
+.chat-md blockquote:first-child {
+  margin-top: 0;
+}
+
+.chat-md p {
+  margin: 0 0 0.5rem;
+  font-size: 0.75rem;
+  line-height: 1.55;
+  color: rgba(0, 0, 0, 0.86);
+}
+
+.chat-md p:last-child,
+.chat-md ul:last-child,
+.chat-md ol:last-child,
+.chat-md blockquote:last-child {
+  margin-bottom: 0;
+}
+
+.chat-md ul,
+.chat-md ol {
+  margin: 0 0 0.5rem;
+  padding-left: 1rem;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.chat-md li {
+  margin-bottom: 0.2rem;
+}
+
+.chat-md li::marker {
+  color: #3b82f6;
+}
+
+.chat-md blockquote {
+  margin: 0 0 0.5rem;
+  padding: 0.45rem 0.65rem;
+  border-left: 2px solid #3b82f6;
+  border-radius: 0 0.5rem 0.5rem 0;
+  background: rgba(59, 130, 246, 0.06);
+}
+
+.chat-md blockquote p {
+  margin: 0;
+  font-size: 0.72rem;
+  color: rgba(0, 0, 0, 0.72);
+}
+
+.chat-md strong {
+  font-weight: 700;
+  color: #000;
+}
+
+.chat-md em {
+  font-style: italic;
+  color: rgba(0, 0, 0, 0.7);
+}
+
+.chat-md code {
+  padding: 0.05rem 0.3rem;
+  border-radius: 0.3rem;
+  background: #f3f3f3;
+  font-size: 0.9em;
+}
+
+.chat-md a {
+  color: #3b82f6;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.chat-md table {
+  width: 100%;
+  margin: 0 0 0.55rem;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  border: 1px solid #e0e0de;
+  border-radius: 0.55rem;
+  font-size: 0.68rem;
+}
+
+.chat-md thead th {
+  background: #f3f3f3;
+  padding: 0.35rem 0.45rem;
+  text-align: left;
+  font-weight: 700;
+}
+
+.chat-md tbody td {
+  padding: 0.35rem 0.45rem;
+  border-top: 1px solid #eee;
+}

@@ -185,7 +185,7 @@ export function CalendarView({
   };
 
   return (
-    <div className="relative flex h-full min-h-0 w-[72%] flex-col overflow-hidden pt-[5px] pr-[5px] pb-4 pl-4 min-[1800px]:w-[68%]">
+    <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden pt-[5px] pr-[5px] pb-4 pl-4">
       <div className="flex flex-wrap items-center gap-1.5 min-[1920px]:gap-2">
         <div className="mr-auto flex items-center gap-1.5 min-[1920px]:gap-2">
           <button
