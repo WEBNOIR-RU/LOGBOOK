@@ -14,23 +14,14 @@ import { pickFolderCover } from "./folderCovers";
 export const currentUser: User = {
   name: "А. Волков",
   fullName: "Тимофей Игоревич Макаренко",
+  givenName: "Тимофей",
+  surname: "Макаренко",
   email: "timofej.makarenko@mail.ru",
-  login: "cs99592",
+  login: "LB_A7K2M9X4",
   plan: "FREE",
   avatarUrl:
     "https://lh3.googleusercontent.com/aida-public/AB6AXuAM5fUtxM8HQWz2k1w8Oy3yBcPO7m9K4_rCGnHsy1T1wjmZsc3Oc8QelNanOI5ZqHV-zq41s3aAMjRXoyA89iXyCLjvI8_llSOtoy8DAWq9g29Qxm5-g1yVQmDJCEZX36Q76XamgCno4L6wIyj0iGVASmUZwSssEMGO3oECC50DUTML8fIH2VejgVErAIn7hj1Oh934ptA1HZmOdLyBoNWItYyo_cK_Rq8bXD3eME1QAnTeCA9ZFfdCKQ",
-  linkedAccounts: [
-    {
-      id: "linked-telegram",
-      provider: "telegram",
-      handle: "@timofey_m",
-    },
-    {
-      id: "linked-vk",
-      provider: "vk",
-      handle: "id99592001",
-    },
-  ],
+  linkedAccounts: [],
 };
 
 export const navItems: { id: NavItem; label: string; icon: string }[] = [

@@ -459,6 +459,7 @@
 .custom-scrollbar {
   scrollbar-width: thin;
   scrollbar-color: #c5c9d0 transparent;
+  scrollbar-gutter: stable;
 }
 
 .custom-scrollbar::-webkit-scrollbar {

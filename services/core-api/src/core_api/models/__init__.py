@@ -2,10 +2,14 @@
 
 from core_api.models.auth import (
     AlembicVersion,
+    EmailChangeChallenge,
+    OAuthLoginTicket,
+    OAuthState,
     RegistrationChallenge,
     RegistrationConsumedJti,
     RevokedAccessJti,
     User,
+    UserIdentity,
     UserSession,
 )
 from core_api.models.billing import Plan, PlanLimit, Role
@@ -29,7 +33,10 @@ __all__ = [
     "CompanySetting",
     "Document",
     "DocumentAsset",
+    "EmailChangeChallenge",
     "Folder",
+    "OAuthLoginTicket",
+    "OAuthState",
     "Plan",
     "PlanLimit",
     "RegistrationChallenge",
@@ -40,6 +47,7 @@ __all__ = [
     "Role",
     "Transcription",
     "User",
+    "UserIdentity",
     "UserSession",
     "Workspace",
     "WorkspaceMember",

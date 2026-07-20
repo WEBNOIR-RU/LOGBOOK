@@ -13,6 +13,8 @@ from logbook_common.logging import configure_logging
 from sqlalchemy import text
 
 from core_api.api import auth as auth_routes
+from core_api.api import profile as profile_routes
+from core_api.api import vk_auth as vk_auth_routes
 from core_api.api import workspaces as workspace_routes
 from core_api.db import engine
 from core_api.schemas import HealthResponse
@@ -44,6 +46,8 @@ app.add_middleware(
 
 api = APIRouter(prefix="/api/v1")
 api.include_router(auth_routes.router)
+api.include_router(vk_auth_routes.router)
+api.include_router(profile_routes.router)
 api.include_router(workspace_routes.router)
 
 

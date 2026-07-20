@@ -1,7 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
-import { isAuthenticated, loginRequest, setTokens } from "../../lib/auth";
-import { AuthShell } from "./AuthShell";
+import {
+  isAuthenticated,
+  loginRequest,
+  setTokens,
+  startVkAuth,
+} from "../../lib/auth";
 import {
   AuthField,
   AuthLegalNote,
@@ -45,15 +49,27 @@ export function LoginPage() {
     }
   }
 
-  function onSocial(provider: "yandex" | "vk") {
+  async function onSocial(provider: "yandex" | "vk") {
     setError(null);
-    setInfo(
-      `Вход через ${PROVIDER_LABELS[provider]} скоро будет подключён. Пока используйте email и пароль.`,
-    );
+    setInfo(null);
+    if (provider !== "vk") {
+      setInfo(
+        `Вход через ${PROVIDER_LABELS[provider]} скоро будет подключён. Пока используйте email и пароль.`,
+      );
+      return;
+    }
+    setLoading(true);
+    try {
+      const url = await startVkAuth("login");
+      window.location.assign(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Не удалось начать вход через VK");
+      setLoading(false);
+    }
   }
 
   return (
-    <AuthShell>
+    <>
       <img
         src="/logo.png"
         alt="ЛОГБУК"
@@ -128,6 +144,6 @@ export function LoginPage() {
       </p>
 
       <AuthLegalNote mode="login" />
-    </AuthShell>
+    </>
   );
 }

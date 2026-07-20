@@ -48,6 +48,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.http = httpx.AsyncClient(
         base_url=settings.core_api_url.rstrip("/"),
         timeout=httpx.Timeout(60.0),
+        follow_redirects=False,
     )
 
     try:

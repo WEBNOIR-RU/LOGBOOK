@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useState, type DragEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type DragEvent,
+} from "react";
 import {
   Navigate,
   Outlet,
@@ -41,8 +48,10 @@ import { Toast } from "./components/ui/Toast";
 import { LoginPage } from "./components/auth/LoginPage";
 import { RegisterPage } from "./components/auth/RegisterPage";
 import { PrivacyPage, TermsPage } from "./components/auth/LegalPages";
+import { AuthLayout } from "./components/auth/AuthLayout";
+import { VkCompletePage } from "./components/auth/VkCompletePage";
 import { useDragSession } from "./hooks/useDragSession";
-import { isAuthenticated } from "./lib/auth";
+import { getAuthSnapshot, subscribeAuth } from "./lib/auth";
 import {
   fetchDocumentDetail,
   fetchDocuments,
@@ -1030,6 +1039,7 @@ function AppLayout() {
             onOpenCompany={() => {
               navigate("/company");
             }}
+            onUserUpdated={setUserProfile}
           />
         );
       default:
@@ -1049,7 +1059,11 @@ function AppLayout() {
     <>
       <div className="mesh-gradient" aria-hidden="true" />
       <div className="relative z-10 flex h-screen w-screen overflow-hidden">
-        <Sidebar activeNav={activeNav} onNavChange={handleNavChange} />
+        <Sidebar
+          user={userProfile}
+          activeNav={activeNav}
+          onNavChange={handleNavChange}
+        />
         <main className="relative flex h-full flex-grow flex-col overflow-hidden bg-transparent">
           <Header
             breadcrumb={currentBreadcrumb}
@@ -1180,7 +1194,12 @@ function RouteSlot() {
 }
 
 function RequireAuth() {
-  if (!isAuthenticated()) {
+  const authenticated = useSyncExternalStore(
+    subscribeAuth,
+    getAuthSnapshot,
+    () => false,
+  );
+  if (!authenticated) {
     return <Navigate to="/login" replace />;
   }
   return <AppLayout />;
@@ -1189,8 +1208,11 @@ function RequireAuth() {
 export default function App() {
   return (
     <Routes>
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/register" element={<RegisterPage />} />
+      <Route element={<AuthLayout />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+      </Route>
+      <Route path="/auth/vk/complete" element={<VkCompletePage />} />
       <Route path="/legal/terms" element={<TermsPage />} />
       <Route path="/legal/privacy" element={<PrivacyPage />} />
       <Route element={<RequireAuth />}>

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -35,12 +36,43 @@ class LogoutRequest(BaseModel):
     access_token: str | None = None
 
 
+class RegisterStartRequest(BaseModel):
+    """Start email registration: store password and send OTP."""
+
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=256)
+
+
+class RegisterStartResponse(BaseModel):
+    """OTP challenge acknowledgement."""
+
+    email: str
+    expires_in_seconds: int
+    message: str = "Verification code sent"
+    # Plain OTP only outside production (SMTP not wired yet).
+    dev_code: str | None = None
+
+
+class RegisterVerifyRequest(BaseModel):
+    """Confirm email OTP and create the user account."""
+
+    email: EmailStr
+    code: str = Field(min_length=4, max_length=10)
+
+
+class RegisterResendRequest(BaseModel):
+    """Resend OTP for an existing registration challenge."""
+
+    email: EmailStr
+
+
 class MeResponse(BaseModel):
     """Current user profile."""
 
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    login: str
     email: str
     name: str | None
     surname: str | None
@@ -49,6 +81,56 @@ class MeResponse(BaseModel):
     is_active: bool
     plan_id: int
     marketing_opt_in: bool
+
+
+class VkStartRequest(BaseModel):
+    """Start VK ID OAuth (login, register, or link)."""
+
+    mode: Literal["login", "register", "link"] = "login"
+
+
+class VkStartResponse(BaseModel):
+    """Authorize URL for browser redirect to VK ID."""
+
+    authorize_url: str
+
+
+class VkExchangeRequest(BaseModel):
+    """One-time ticket from VK callback → JWT pair."""
+
+    ticket: str = Field(min_length=16, max_length=128)
+
+
+class IdentityOut(BaseModel):
+    """Linked external identity."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    provider: str
+    provider_user_id: str
+    email: str | None
+    created_at: datetime
+
+
+class UpdateProfileRequest(BaseModel):
+    """Update display name fields."""
+
+    name: str = Field(min_length=1, max_length=120)
+    surname: str = Field(min_length=1, max_length=120)
+
+
+class EmailChangeStartRequest(BaseModel):
+    """Request OTP for a new email address."""
+
+    email: EmailStr
+
+
+class EmailChangeVerifyRequest(BaseModel):
+    """Confirm OTP and apply the new email."""
+
+    email: EmailStr
+    code: str = Field(min_length=4, max_length=10)
 
 
 class WorkspaceOut(BaseModel):

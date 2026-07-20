@@ -18,7 +18,6 @@ export type LinkedProvider =
   | "telegram"
   | "vk"
   | "yandex"
-  | "mailru"
   | "max";
 
 export interface LinkedAccount {
@@ -31,6 +30,8 @@ export interface LinkedAccount {
 export interface User {
   name: string;
   fullName: string;
+  givenName: string;
+  surname: string;
   email: string;
   login: string;
   plan: string;

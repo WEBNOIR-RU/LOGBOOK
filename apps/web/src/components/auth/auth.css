@@ -201,6 +201,12 @@
 
 .auth-panel {
   font-family: "Exo", "Cousine", sans-serif;
+  will-change: transform, opacity;
+}
+
+.auth-panel-slot {
+  /* Keeps soft shadow inside the scrollport without overflow-x clipping */
+  overflow: visible;
 }
 
 .auth-panel input {

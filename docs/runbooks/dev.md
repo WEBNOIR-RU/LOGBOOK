@@ -58,3 +58,7 @@ make sync
 make lint
 make test
 ```
+
+## VK ID OAuth
+
+Настройка приложения и переменных: [vk-id.md](./vk-id.md).

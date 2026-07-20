@@ -1,14 +1,28 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useNavigate } from "react-router-dom";
 import type { LinkedAccount, LinkedProvider, User } from "../../types";
 import {
   PROFILE_TABS,
   type ProfileTab,
 } from "../../lib/routes";
+import {
+  fetchIdentities,
+  resendEmailChange,
+  startEmailChange,
+  unlinkVkIdentity,
+  updateProfile,
+  verifyEmailChange,
+} from "../../lib/api";
+import { mapMeToUser } from "../../lib/mapArchive";
+import { getAccessToken, logoutSession, startVkAuth } from "../../lib/auth";
 import { Icon } from "../ui/Icon";
 import { Toast } from "../ui/Toast";
+import { EditEmailModal } from "../profile/EditEmailModal";
+import { EditPersonalDataModal } from "../profile/EditPersonalDataModal";
 
-type PlanId = "FREE" | "PRO" | "BUSINESS";
+const TAB_EASE = [0.22, 1, 0.36, 1] as const;
+type PlanId = "FREE" | "START" | "PROFI";
 
 const TAB_LABELS: Record<ProfileTab, string> = {
   info: "Информация",
@@ -53,13 +67,6 @@ const LINK_PROVIDERS: {
     sampleHandle: "user@yandex.ru",
   },
   {
-    id: "mailru",
-    title: "Mail.ru",
-    icon: "envelope",
-    accent: "bg-[#005FF9]/15 text-[#0050d4]",
-    sampleHandle: "user@mail.ru",
-  },
-  {
     id: "max",
     title: "MAX",
     icon: "chat",
@@ -71,30 +78,76 @@ const LINK_PROVIDERS: {
 const PLANS: {
   id: PlanId;
   title: string;
-  storage: string;
-  objects: string;
+  priceLabel: string;
+  priceRubMonth: number;
+  audioHours: number;
+  meetings: number;
+  protocolsPerFolder: number;
+  questionsPerMeeting: number;
+  questionsPerFolder: number;
   description: string;
 }[] = [
   {
     id: "FREE",
     title: "Free",
-    storage: "5 ГБ",
-    objects: "1 000 объектов",
-    description: "Базовый архив для личного использования",
+    priceLabel: "0 ₽",
+    priceRubMonth: 0,
+    audioHours: 2,
+    meetings: 2,
+    protocolsPerFolder: 3,
+    questionsPerMeeting: 5,
+    questionsPerFolder: 3,
+    description: "Базовый тариф для знакомства с сервисом",
   },
   {
-    id: "PRO",
-    title: "Pro",
-    storage: "50 ГБ",
-    objects: "10 000 объектов",
-    description: "Расширенные возможности архива",
+    id: "START",
+    title: "Старт",
+    priceLabel: "990 ₽/мес",
+    priceRubMonth: 990,
+    audioHours: 10,
+    meetings: 10,
+    protocolsPerFolder: 5,
+    questionsPerMeeting: 30,
+    questionsPerFolder: 10,
+    description: "Для регулярных встреч и отчётов",
   },
   {
-    id: "BUSINESS",
-    title: "Business",
-    storage: "200 ГБ",
-    objects: "Безлимит объектов",
-    description: "Для команд и корпоративных пространств",
+    id: "PROFI",
+    title: "Профи",
+    priceLabel: "2 990 ₽/мес",
+    priceRubMonth: 2990,
+    audioHours: 30,
+    meetings: 30,
+    protocolsPerFolder: 10,
+    questionsPerMeeting: 90,
+    questionsPerFolder: 20,
+    description: "Расширенные лимиты для активной работы",
+  },
+];
+
+const PLAN_FEATURES: {
+  label: string;
+  format: (plan: (typeof PLANS)[number]) => string;
+}[] = [
+  {
+    label: "Часов аудио",
+    format: (plan) => String(plan.audioHours),
+  },
+  {
+    label: "Встреч (отчётов)",
+    format: (plan) => String(plan.meetings),
+  },
+  {
+    label: "Протоколов в папке (макс.)",
+    format: (plan) => String(plan.protocolsPerFolder),
+  },
+  {
+    label: "Вопросов по встрече",
+    format: (plan) => String(plan.questionsPerMeeting),
+  },
+  {
+    label: "Вопросов по папке",
+    format: (plan) => String(plan.questionsPerFolder),
   },
 ];
 
@@ -104,6 +157,7 @@ interface ProfileViewProps {
   sharedFolderCount?: number;
   onOpenSharedFolders?: () => void;
   onOpenCompany?: () => void;
+  onUserUpdated?: (user: User) => void;
 }
 
 function userInitials(name: string) {
@@ -117,28 +171,32 @@ function userInitials(name: string) {
 
 function normalizePlan(plan: string): PlanId {
   const value = plan.toUpperCase();
-  if (value === "FREE" || value === "PRO" || value === "BUSINESS") {
+  if (value === "FREE" || value === "START" || value === "PROFI") {
     return value;
   }
-  return "PRO";
+  if (value === "PRO" || value === "OWNER") return "PROFI";
+  if (value === "BUSINESS" || value.startsWith("PLAN-")) return "START";
+  return "FREE";
 }
 
 interface ProfileRowProps {
   icon: string;
   title: string;
   subtitle: string;
-  actionLabel: string;
+  actionLabel?: string;
   onAction?: () => void;
   actionTone?: "default" | "danger" | "primary";
+  readOnly?: boolean;
 }
 
 function ProfileRow({
   icon,
   title,
   subtitle,
-  actionLabel,
+  actionLabel = "Изменить",
   onAction,
   actionTone = "default",
+  readOnly = false,
 }: ProfileRowProps) {
   return (
     <div className="flex items-center gap-3 border-b border-border-muted py-3.5 last:border-b-0">
@@ -151,19 +209,21 @@ function ProfileRow({
           {subtitle}
         </p>
       </div>
-      <button
-        type="button"
-        onClick={onAction}
-        className={`shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-bold transition-colors ${
-          actionTone === "danger"
-            ? "bg-error-container/50 text-on-error-container hover:bg-error-container/80"
-            : actionTone === "primary"
-              ? "bg-primary text-on-primary hover:opacity-90"
-              : "bg-surface-container text-on-surface hover:bg-surface-container-high"
-        }`}
-      >
-        {actionLabel}
-      </button>
+      {!readOnly && (
+        <button
+          type="button"
+          onClick={onAction}
+          className={`shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-bold transition-colors ${
+            actionTone === "danger"
+              ? "bg-error-container/50 text-on-error-container hover:bg-error-container/80"
+              : actionTone === "primary"
+                ? "bg-primary text-on-primary hover:opacity-90"
+                : "bg-surface-container text-on-surface hover:bg-surface-container-high"
+          }`}
+        >
+          {actionLabel}
+        </button>
+      )}
     </div>
   );
 }
@@ -191,12 +251,18 @@ function InfoTab({
   onUnlink,
   onLink,
   onToast,
+  onLogout,
+  onEditPersonal,
+  onEditEmail,
 }: {
   user: User;
   linkedAccounts: LinkedAccount[];
   onUnlink: (provider: LinkedProvider) => void;
   onLink: (provider: LinkedProvider) => void;
   onToast: (message: string) => void;
+  onLogout: () => void;
+  onEditPersonal: () => void;
+  onEditEmail: () => void;
 }) {
   const linkedByProvider = useMemo(() => {
     const map = new Map<LinkedProvider, LinkedAccount>();
@@ -214,18 +280,20 @@ function InfoTab({
           title="Личные данные"
           subtitle={user.fullName}
           actionLabel="Изменить"
+          onAction={onEditPersonal}
         />
         <ProfileRow
           icon="person_badge"
           title="Логин аккаунта"
           subtitle={user.login}
-          actionLabel="Изменить"
+          readOnly
         />
         <ProfileRow
           icon="envelope"
           title="Электронная почта"
           subtitle={user.email}
           actionLabel="Изменить"
+          onAction={onEditEmail}
         />
       </Section>
 
@@ -291,6 +359,17 @@ function InfoTab({
           onAction={() => onToast("Настройки уведомлений скоро будут доступны")}
         />
       </Section>
+
+      <div className="pt-2">
+        <button
+          type="button"
+          onClick={onLogout}
+          className="flex w-full items-center justify-center gap-2 rounded-2xl border border-error-container bg-error-container/40 px-4 py-3.5 text-[13px] font-bold text-on-error-container transition-colors hover:bg-error-container/70"
+        >
+          <Icon name="box_arrow_right" className="text-[16px]" />
+          Выйти из аккаунта
+        </button>
+      </div>
     </div>
   );
 }
@@ -304,33 +383,103 @@ function PlansTab({
   onChangePlan: (plan: PlanId) => void;
   onToast: (message: string) => void;
 }) {
-  const currentPlan = PLANS.find((item) => item.id === plan) ?? PLANS[1];
+  const currentPlan = PLANS.find((item) => item.id === plan) ?? PLANS[0];
 
   return (
     <div className="space-y-6">
-      <Section title="Текущий план">
+      <Section title="Текущий тариф">
         <ProfileRow
           icon="speedometer"
-          title="Хранилище"
-          subtitle={`12.4 ГБ из ${currentPlan.storage}`}
-          actionLabel="Подробнее"
-        />
-        <ProfileRow
-          icon="note_add"
-          title="Документы"
-          subtitle={`План ${currentPlan.title}: ${currentPlan.objects}`}
-          actionLabel="Подробнее"
-        />
-        <ProfileRow
-          icon="speedometer"
-          title="Активный тариф"
-          subtitle={`${currentPlan.title} · ${currentPlan.description}`}
+          title={currentPlan.title}
+          subtitle={`${currentPlan.priceLabel} · ${currentPlan.description}`}
           actionLabel="Текущий"
           actionTone="primary"
         />
+        <ProfileRow
+          icon="note_add"
+          title="Лимиты месяца"
+          subtitle={`${currentPlan.audioHours} ч аудио · ${currentPlan.meetings} встреч`}
+          readOnly
+        />
+        <ProfileRow
+          icon="chat"
+          title="Вопросы"
+          subtitle={`${currentPlan.questionsPerMeeting} / встречу · ${currentPlan.questionsPerFolder} / папку`}
+          readOnly
+        />
       </Section>
 
-      <Section title="Доступные тарифы">
+      <Section title="Сравнение тарифов">
+        <div className="overflow-x-auto py-3">
+          <table className="w-full min-w-[28rem] border-collapse text-left text-[12px]">
+            <thead>
+              <tr className="border-b border-border-muted">
+                <th className="px-2 py-2.5 font-bold text-on-surface">Тариф</th>
+                {PLANS.map((item) => (
+                  <th
+                    key={item.id}
+                    className={`px-2 py-2.5 text-center font-bold ${
+                      item.id === plan ? "text-primary" : "text-on-surface"
+                    }`}
+                  >
+                    {item.title}
+                    {item.id === plan ? (
+                      <span className="mt-0.5 block text-[10px] font-bold text-primary">
+                        текущий
+                      </span>
+                    ) : null}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              <tr className="border-b border-border-muted">
+                <td className="px-2 py-2.5 text-on-surface-variant">Цена</td>
+                {PLANS.map((item) => (
+                  <td
+                    key={item.id}
+                    className="px-2 py-2.5 text-center font-bold text-on-surface"
+                  >
+                    {item.priceLabel}
+                  </td>
+                ))}
+              </tr>
+              <tr className="border-b border-border-muted bg-surface-container/40">
+                <td
+                  colSpan={PLANS.length + 1}
+                  className="px-2 py-2 text-[11px] font-bold uppercase tracking-wide text-on-surface-variant"
+                >
+                  Что включено
+                </td>
+              </tr>
+              {PLAN_FEATURES.map((feature) => (
+                <tr
+                  key={feature.label}
+                  className="border-b border-border-muted last:border-b-0"
+                >
+                  <td className="px-2 py-2.5 text-on-surface-variant">
+                    {feature.label}
+                  </td>
+                  {PLANS.map((item) => (
+                    <td
+                      key={item.id}
+                      className={`px-2 py-2.5 text-center font-medium ${
+                        item.id === plan
+                          ? "text-primary"
+                          : "text-on-surface"
+                      }`}
+                    >
+                      {feature.format(item)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Section>
+
+      <Section title="Выбрать тариф">
         <div className="space-y-2 py-3">
           {PLANS.map((item) => {
             const isActive = item.id === plan;
@@ -352,6 +501,9 @@ function PlansTab({
                 <div className="min-w-0">
                   <p className="text-[13px] font-bold text-on-surface">
                     {item.title}
+                    <span className="ml-2 text-[12px] font-bold text-on-surface-variant">
+                      {item.priceLabel}
+                    </span>
                     {isActive ? (
                       <span className="ml-2 text-[11px] font-bold text-blue-600">
                         текущий
@@ -362,7 +514,8 @@ function PlansTab({
                     {item.description}
                   </p>
                   <p className="mt-1 text-[11px] text-gemini-muted">
-                    {item.storage} · {item.objects}
+                    {item.audioHours} ч · {item.meetings} встреч ·{" "}
+                    {item.questionsPerMeeting} вопросов / встречу
                   </p>
                 </div>
                 {!isActive && (
@@ -494,19 +647,63 @@ export function ProfileView({
   sharedFolderCount = 0,
   onOpenSharedFolders,
   onOpenCompany,
+  onUserUpdated,
 }: ProfileViewProps) {
   const navigate = useNavigate();
-  const [linkedAccounts, setLinkedAccounts] = useState(user.linkedAccounts);
+  const reduceMotion = useReducedMotion();
+  const [linkedAccounts, setLinkedAccounts] = useState<LinkedAccount[]>([]);
   const [plan, setPlan] = useState<PlanId>(() => normalizePlan(user.plan));
   const [toast, setToast] = useState<string | null>(null);
+  const [personalOpen, setPersonalOpen] = useState(false);
+  const [emailOpen, setEmailOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
+  const [emailInfo, setEmailInfo] = useState<string | null>(null);
+  const [devCode, setDevCode] = useState<string | null>(null);
 
   const initials = useMemo(
     () => userInitials(user.fullName || user.name),
     [user.fullName, user.name],
   );
 
+  useEffect(() => {
+    let cancelled = false;
+    void fetchIdentities()
+      .then((rows) => {
+        if (cancelled) return;
+        setLinkedAccounts(
+          rows.map((row) => ({
+            id: `linked-${row.provider}-${row.id}`,
+            provider: row.provider as LinkedProvider,
+            handle: row.email || `id${row.provider_user_id}`,
+          })),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setLinkedAccounts([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const handleUnlink = (provider: LinkedProvider) => {
     const meta = LINK_PROVIDERS.find((item) => item.id === provider);
+    if (provider === "vk") {
+      void unlinkVkIdentity()
+        .then(() => {
+          setLinkedAccounts((current) =>
+            current.filter((item) => item.provider !== provider),
+          );
+          setToast(`${meta?.title ?? "Аккаунт"} отвязан`);
+        })
+        .catch((err: unknown) => {
+          setToast(
+            err instanceof Error ? err.message : "Не удалось отвязать VK",
+          );
+        });
+      return;
+    }
     setLinkedAccounts((current) =>
       current.filter((item) => item.provider !== provider),
     );
@@ -517,18 +714,91 @@ export function ProfileView({
     const meta = LINK_PROVIDERS.find((item) => item.id === provider);
     if (!meta) return;
 
-    setLinkedAccounts((current) => {
-      if (current.some((item) => item.provider === provider)) return current;
-      return [
-        ...current,
-        {
-          id: `linked-${provider}`,
-          provider,
-          handle: meta.sampleHandle,
-        },
-      ];
-    });
-    setToast(`${meta.title} привязан`);
+    if (provider === "vk") {
+      void startVkAuth("link", getAccessToken())
+        .then((url) => {
+          window.location.assign(url);
+        })
+        .catch((err: unknown) => {
+          setToast(
+            err instanceof Error ? err.message : "Не удалось начать привязку VK",
+          );
+        });
+      return;
+    }
+
+    setToast(`${meta.title} скоро будет доступен для привязки`);
+  };
+
+  const handleLogout = () => {
+    void logoutSession();
+  };
+
+  const handleSavePersonal = async (payload: {
+    name: string;
+    surname: string;
+  }) => {
+    setModalError(null);
+    setSaving(true);
+    try {
+      const me = await updateProfile(payload);
+      onUserUpdated?.(mapMeToUser(me, user));
+      setPersonalOpen(false);
+      setToast("Личные данные обновлены");
+    } catch (err) {
+      setModalError(err instanceof Error ? err.message : "Не удалось сохранить");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleRequestEmailCode = async (email: string) => {
+    setModalError(null);
+    setEmailInfo(null);
+    setSaving(true);
+    try {
+      const result = await startEmailChange(email);
+      setDevCode(result.dev_code ?? null);
+      setEmailInfo(`Код отправлен на ${result.email}. Действует 15 минут.`);
+    } catch (err) {
+      setModalError(err instanceof Error ? err.message : "Не удалось отправить код");
+      throw err;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleResendEmailCode = async (email: string) => {
+    setModalError(null);
+    setEmailInfo(null);
+    setSaving(true);
+    try {
+      const result = await resendEmailChange(email);
+      setDevCode(result.dev_code ?? null);
+      setEmailInfo("Новый код отправлен. Действует 15 минут.");
+    } catch (err) {
+      setModalError(err instanceof Error ? err.message : "Не удалось отправить код");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleVerifyEmail = async (email: string, code: string) => {
+    setModalError(null);
+    setSaving(true);
+    try {
+      const me = await verifyEmailChange(email, code);
+      onUserUpdated?.(mapMeToUser(me, user));
+      setEmailOpen(false);
+      setDevCode(null);
+      setToast("Email обновлён");
+    } catch (err) {
+      setModalError(
+        err instanceof Error ? err.message : "Неверный код подтверждения",
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   useEffect(() => {
@@ -582,28 +852,86 @@ export function ProfileView({
           })}
         </div>
 
-        {activeTab === "info" && (
-          <InfoTab
-            user={user}
-            linkedAccounts={linkedAccounts}
-            onUnlink={handleUnlink}
-            onLink={handleLink}
-            onToast={setToast}
-          />
-        )}
-        {activeTab === "security" && <SecurityTab user={user} />}
-        {activeTab === "company" && (
-          <CompanyTab
-            sharedFolderCount={sharedFolderCount}
-            onOpenSharedFolders={onOpenSharedFolders}
-            onOpenCompany={onOpenCompany}
-          />
-        )}
-        {activeTab === "plans" && (
-          <PlansTab plan={plan} onChangePlan={setPlan} onToast={setToast} />
-        )}
-        {activeTab === "history" && <HistoryTab />}
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={activeTab}
+            initial={
+              reduceMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }
+            }
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+            transition={{
+              duration: reduceMotion ? 0.01 : 0.28,
+              ease: TAB_EASE,
+            }}
+          >
+            {activeTab === "info" && (
+              <InfoTab
+                user={user}
+                linkedAccounts={linkedAccounts}
+                onUnlink={handleUnlink}
+                onLink={handleLink}
+                onToast={setToast}
+                onLogout={handleLogout}
+                onEditPersonal={() => {
+                  setModalError(null);
+                  setPersonalOpen(true);
+                }}
+                onEditEmail={() => {
+                  setModalError(null);
+                  setEmailInfo(null);
+                  setDevCode(null);
+                  setEmailOpen(true);
+                }}
+              />
+            )}
+            {activeTab === "security" && <SecurityTab user={user} />}
+            {activeTab === "company" && (
+              <CompanyTab
+                sharedFolderCount={sharedFolderCount}
+                onOpenSharedFolders={onOpenSharedFolders}
+                onOpenCompany={onOpenCompany}
+              />
+            )}
+            {activeTab === "plans" && (
+              <PlansTab plan={plan} onChangePlan={setPlan} onToast={setToast} />
+            )}
+            {activeTab === "history" && <HistoryTab />}
+          </motion.div>
+        </AnimatePresence>
       </div>
+
+      <EditPersonalDataModal
+        open={personalOpen}
+        user={user}
+        saving={saving}
+        error={modalError}
+        onClose={() => {
+          if (saving) return;
+          setPersonalOpen(false);
+          setModalError(null);
+        }}
+        onSave={(payload) => void handleSavePersonal(payload)}
+      />
+
+      <EditEmailModal
+        open={emailOpen}
+        currentEmail={user.email}
+        saving={saving}
+        error={modalError}
+        info={emailInfo}
+        devCode={devCode}
+        onClose={() => {
+          if (saving) return;
+          setEmailOpen(false);
+          setModalError(null);
+          setEmailInfo(null);
+          setDevCode(null);
+        }}
+        onRequestCode={handleRequestEmailCode}
+        onResendCode={handleResendEmailCode}
+        onVerify={handleVerifyEmail}
+      />
 
       {toast && <Toast message={toast} onClose={() => setToast(null)} />}
     </div>

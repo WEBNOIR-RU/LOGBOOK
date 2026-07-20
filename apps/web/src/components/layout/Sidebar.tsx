@@ -1,9 +1,10 @@
 import { useState, type DragEvent } from "react";
-import type { NavItem } from "../../types";
-import { currentUser, navItems } from "../../data/mock";
+import type { NavItem, User } from "../../types";
+import { navItems } from "../../data/mock";
 import { Icon } from "../ui/Icon";
 
 interface SidebarProps {
+  user: User;
   activeNav: NavItem;
   onNavChange: (item: NavItem) => void;
   isDragging?: boolean;
@@ -31,6 +32,7 @@ function userInitials(name: string) {
 }
 
 export function Sidebar({
+  user,
   activeNav,
   onNavChange,
   isDragging,
@@ -44,6 +46,8 @@ export function Sidebar({
 
   const toggleSidebar = () => setIsCollapsed((collapsed) => !collapsed);
   const collapseSidebar = () => setIsCollapsed(true);
+  const displayName = user.name || user.fullName;
+  const initials = userInitials(user.fullName || user.name);
 
   return (
     <aside
@@ -171,18 +175,20 @@ export function Sidebar({
               ? "bg-[#e8f0fe]"
               : "bg-[#e8f0fe] group-data-[collapsed=true]/sidebar:bg-transparent"
           }`}
-          title={isCollapsed ? currentUser.name : undefined}
+          title={isCollapsed ? displayName : undefined}
           aria-label="Профиль"
           aria-current={activeNav === "profile" ? "page" : undefined}
         >
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/20 bg-gradient-to-tr from-purple-500 to-indigo-500 text-white shadow-sm">
-            <span className="text-xs font-bold">
-              {userInitials(currentUser.fullName || currentUser.name)}
-            </span>
+            <span className="text-xs font-bold">{initials}</span>
           </div>
           <div className="flex flex-col overflow-hidden whitespace-nowrap transition-[width,opacity,transform] duration-300 ease-gemini group-data-[collapsed=true]/sidebar:w-0 group-data-[collapsed=true]/sidebar:-translate-x-2 group-data-[collapsed=true]/sidebar:opacity-0">
-            <span className="text-[13px] font-normal leading-tight">{currentUser.name}</span>
-            <span className="mt-0.5 text-[11px] text-gemini-muted">Личный аккаунт</span>
+            <span className="text-[13px] font-normal leading-tight">
+              {displayName}
+            </span>
+            <span className="mt-0.5 text-[11px] text-gemini-muted">
+              Личный аккаунт
+            </span>
           </div>
         </button>
       </div>

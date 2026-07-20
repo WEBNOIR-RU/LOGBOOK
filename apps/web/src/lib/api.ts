@@ -44,6 +44,7 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export interface ApiMe {
   id: number;
+  login: string;
   email: string;
   name: string | null;
   surname: string | null;
@@ -105,6 +106,60 @@ export interface ApiDocumentDetail extends ApiDocumentListItem {
 
 export function fetchMe(): Promise<ApiMe> {
   return apiFetch<ApiMe>("/api/v1/me");
+}
+
+export interface ApiIdentity {
+  id: number;
+  provider: string;
+  provider_user_id: string;
+  email: string | null;
+  created_at: string;
+}
+
+export function fetchIdentities(): Promise<ApiIdentity[]> {
+  return apiFetch<ApiIdentity[]>("/api/v1/me/identities");
+}
+
+export function unlinkVkIdentity(): Promise<void> {
+  return apiFetch<void>("/api/v1/me/identities/vk", { method: "DELETE" });
+}
+
+export function updateProfile(payload: {
+  name: string;
+  surname: string;
+}): Promise<ApiMe> {
+  return apiFetch<ApiMe>("/api/v1/me", {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export interface EmailChangeStartResult {
+  email: string;
+  expires_in_seconds: number;
+  message: string;
+  dev_code?: string | null;
+}
+
+export function startEmailChange(email: string): Promise<EmailChangeStartResult> {
+  return apiFetch<EmailChangeStartResult>("/api/v1/me/email/change", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+export function resendEmailChange(email: string): Promise<EmailChangeStartResult> {
+  return apiFetch<EmailChangeStartResult>("/api/v1/me/email/resend", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+export function verifyEmailChange(email: string, code: string): Promise<ApiMe> {
+  return apiFetch<ApiMe>("/api/v1/me/email/verify", {
+    method: "POST",
+    body: JSON.stringify({ email, code }),
+  });
 }
 
 export function fetchWorkspaces(): Promise<ApiWorkspace[]> {

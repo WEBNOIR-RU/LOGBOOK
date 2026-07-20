@@ -35,20 +35,33 @@ function formatDateLabel(iso: string): string {
 }
 
 export function mapMeToUser(me: ApiMe, fallback: User): User {
-  const fullName = [me.name, me.surname].filter(Boolean).join(" ").trim();
+  const givenName = (me.name ?? "").trim();
+  const surname = (me.surname ?? "").trim();
+  const fullName = [givenName, surname].filter(Boolean).join(" ").trim();
   const shortName =
-    me.name && me.surname
-      ? `${me.name[0]}. ${me.surname}`
+    givenName && surname
+      ? `${givenName[0]}. ${surname}`
       : fullName || fallback.name;
 
   return {
     ...fallback,
     name: shortName,
+    givenName: givenName || fallback.givenName,
+    surname: surname || fallback.surname,
     fullName: fullName || fallback.fullName,
     email: me.email,
-    login: me.email.split("@")[0] || fallback.login,
+    login: me.login || fallback.login,
     avatarUrl: me.avatar_url || fallback.avatarUrl,
-    plan: me.plan_id === 5 ? "OWNER" : me.plan_id === 1 ? "FREE" : `PLAN-${me.plan_id}`,
+    plan:
+      me.plan_id === 1
+        ? "FREE"
+        : me.plan_id === 2
+          ? "START"
+          : me.plan_id === 3
+            ? "PROFI"
+            : me.plan_id === 5
+              ? "OWNER"
+              : `PLAN-${me.plan_id}`,
   };
 }
 

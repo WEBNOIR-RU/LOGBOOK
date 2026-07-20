@@ -17,6 +17,13 @@ class Settings(BaseServiceSettings):
     jwt_refresh_ttl_days: int = 14
     jwt_algorithm: str = "HS256"
 
+    # VK ID (OAuth 2.1 + PKCE)
+    vk_client_id: str = ""
+    vk_client_secret: str = ""
+    vk_redirect_uri: str = "http://localhost:8080/api/v1/auth/vk/callback"
+    vk_frontend_complete_url: str = "http://localhost:5173/auth/vk/complete"
+    vk_scope: str = "email vkid.personal_info"
+
 
 @lru_cache
 def get_settings() -> Settings:
