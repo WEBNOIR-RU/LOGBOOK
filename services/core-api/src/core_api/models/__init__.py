@@ -1,0 +1,46 @@
+"""ORM models package — 1:1 with tovarishch DATABASE_SCHEMA.md."""
+
+from core_api.models.auth import (
+    AlembicVersion,
+    RegistrationChallenge,
+    RegistrationConsumedJti,
+    RevokedAccessJti,
+    User,
+    UserSession,
+)
+from core_api.models.billing import Plan, PlanLimit, Role
+from core_api.models.chat import ChatMessage, ChatUsageEvent
+from core_api.models.content import (
+    Document,
+    DocumentAsset,
+    Report,
+    ReportType,
+    Transcription,
+)
+from core_api.models.org import Company, CompanyMember, CompanySetting
+from core_api.models.workspace import Folder, Workspace, WorkspaceMember
+
+__all__ = [
+    "AlembicVersion",
+    "ChatMessage",
+    "ChatUsageEvent",
+    "Company",
+    "CompanyMember",
+    "CompanySetting",
+    "Document",
+    "DocumentAsset",
+    "Folder",
+    "Plan",
+    "PlanLimit",
+    "RegistrationChallenge",
+    "RegistrationConsumedJti",
+    "Report",
+    "ReportType",
+    "RevokedAccessJti",
+    "Role",
+    "Transcription",
+    "User",
+    "UserSession",
+    "Workspace",
+    "WorkspaceMember",
+]

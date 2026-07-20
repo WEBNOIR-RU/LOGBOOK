@@ -9,7 +9,7 @@ import {
   useParams,
   useSearchParams,
 } from "react-router-dom";
-import type { CalendarEvent, DocumentTag, NavItem } from "./types";
+import type { Area, CalendarEvent, Document, DocumentTag, NavItem, User } from "./types";
 import {
   areas as seedAreas,
   breadcrumb,
@@ -20,7 +20,7 @@ import {
   companyMembers,
   companyName,
   companyStorageStats,
-  currentUser,
+  currentUser as seedUser,
   documents as seedDocuments,
   promoCard,
   storageStats,
@@ -38,7 +38,24 @@ import { ProfileView } from "./components/views/ProfileView";
 import { SupportView } from "./components/views/SupportView";
 import { CookieConsent } from "./components/ui/CookieConsent";
 import { Toast } from "./components/ui/Toast";
+import { LoginPage } from "./components/auth/LoginPage";
+import { RegisterPage } from "./components/auth/RegisterPage";
+import { PrivacyPage, TermsPage } from "./components/auth/LegalPages";
 import { useDragSession } from "./hooks/useDragSession";
+import { isAuthenticated } from "./lib/auth";
+import {
+  fetchDocumentDetail,
+  fetchDocuments,
+  fetchFolders,
+  fetchMe,
+  fetchWorkspaces,
+} from "./lib/api";
+import {
+  mapDocumentDetail,
+  mapDocumentListItem,
+  mapFoldersToAreas,
+  mapMeToUser,
+} from "./lib/mapArchive";
 import { AnimatePresence, motion } from "motion/react";
 import {
   createCompanyDocument,
@@ -86,13 +103,12 @@ function AppLayout() {
       ? "shared"
       : "all";
 
-  const [areasList, setAreasList] = useState(
-    () => loadArchive(seedAreas, seedDocuments).areas,
+  const [areasList, setAreasList] = useState<Area[]>([]);
+  const [documentsList, setDocumentsList] = useState<Document[]>([]);
+  const [userProfile, setUserProfile] = useState<User>(seedUser);
+  const [archiveSource, setArchiveSource] = useState<"pending" | "api" | "seed">(
+    "pending",
   );
-  const [documentsList, setDocumentsList] = useState(() => {
-    // Reuse the same localStorage snapshot as areas on first paint.
-    return loadArchive(seedAreas, seedDocuments).documents;
-  });
   const [calendarEventList, setCalendarEventList] = useState<CalendarEvent[]>(
     () => loadCalendarEvents(seedCalendarEvents),
   );
@@ -125,8 +141,84 @@ function AppLayout() {
   );
 
   useEffect(() => {
+    let cancelled = false;
+
+    async function loadRemoteArchive() {
+      try {
+        const me = await fetchMe();
+        const workspaces = await fetchWorkspaces();
+        if (workspaces.length === 0) {
+          throw new Error("Нет доступных рабочих пространств");
+        }
+        const workspace = workspaces[0];
+        const [folders, docs] = await Promise.all([
+          fetchFolders(workspace.id),
+          fetchDocuments(workspace.id),
+        ]);
+        if (cancelled) return;
+        setUserProfile(mapMeToUser(me, seedUser));
+        setAreasList(mapFoldersToAreas(folders, docs));
+        setDocumentsList(docs.map(mapDocumentListItem));
+        setArchiveSource("api");
+      } catch {
+        if (cancelled) return;
+        const snapshot = loadArchive(seedAreas, seedDocuments);
+        setAreasList(snapshot.areas);
+        setDocumentsList(snapshot.documents);
+        setUserProfile(seedUser);
+        setArchiveSource("seed");
+        setToastMessage(
+          "Не удалось загрузить архив с сервера — показаны локальные данные",
+        );
+      }
+    }
+
+    void loadRemoteArchive();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (archiveSource !== "api" || !selectedDocumentId) return;
+    const numericId = Number(selectedDocumentId);
+    if (!Number.isFinite(numericId)) return;
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const detail = await fetchDocumentDetail(numericId);
+        if (cancelled) return;
+        const mapped = mapDocumentDetail(detail);
+        setDocumentsList((current) =>
+          current.map((doc) =>
+            doc.id === mapped.id
+              ? {
+                  ...doc,
+                  transcription: mapped.transcription,
+                  reportMarkdown: mapped.reportMarkdown,
+                  title: mapped.title,
+                  tag: mapped.tag,
+                  dateLabel: mapped.dateLabel,
+                  areaId: mapped.areaId,
+                }
+              : doc,
+          ),
+        );
+      } catch {
+        /* keep list item without content */
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [archiveSource, selectedDocumentId]);
+
+  useEffect(() => {
+    if (archiveSource !== "seed") return;
     saveArchive(areasList, documentsList);
-  }, [areasList, documentsList]);
+  }, [archiveSource, areasList, documentsList]);
 
   useEffect(() => {
     saveCalendarEvents(calendarEventList);
@@ -145,6 +237,7 @@ function AppLayout() {
   }, [companyCalendarEventList]);
 
   useEffect(() => {
+    if (archiveSource === "pending") return;
     if (!selectedAreaId) {
       setIsEditFolderOpen(false);
       return;
@@ -154,9 +247,10 @@ function AppLayout() {
       setIsEditFolderOpen(false);
       navigate("/", { replace: true });
     }
-  }, [areasList, navigate, selectedAreaId]);
+  }, [archiveSource, areasList, navigate, selectedAreaId]);
 
   useEffect(() => {
+    if (archiveSource === "pending") return;
     if (!selectedDocumentId) return;
     const doc = documentsList.find((item) => item.id === selectedDocumentId);
     if (!doc) {
@@ -172,7 +266,13 @@ function AppLayout() {
     if (!selectedAreaId && doc.areaId) {
       navigate(`/folder/${doc.areaId}/doc/${doc.id}`, { replace: true });
     }
-  }, [documentsList, navigate, selectedAreaId, selectedDocumentId]);
+  }, [
+    archiveSource,
+    documentsList,
+    navigate,
+    selectedAreaId,
+    selectedDocumentId,
+  ]);
 
   useEffect(() => {
     if (!selectedCompanyFolderId) return;
@@ -919,7 +1019,7 @@ function AppLayout() {
       case "profile":
         return (
           <ProfileView
-            user={currentUser}
+            user={userProfile}
             activeTab={isProfileTab(tab) ? tab : "info"}
             sharedFolderCount={
               areas.filter((area) => area.visibility === "shared").length
@@ -936,6 +1036,14 @@ function AppLayout() {
         return null;
     }
   };
+
+  if (archiveSource === "pending") {
+    return (
+      <div className="flex h-screen w-screen items-center justify-center bg-surface-panel">
+        <p className="font-sans text-sm text-secondary">Загрузка архива…</p>
+      </div>
+    );
+  }
 
   return (
     <>
@@ -958,7 +1066,7 @@ function AppLayout() {
                 ? () => setIsEditFolderOpen(true)
                 : undefined
             }
-            userPlan={currentUser.plan}
+            userPlan={userProfile.plan}
             onUpgradePro={() => navigate("/profile/plans")}
           />
           <TopRootDropOverlay
@@ -1071,10 +1179,21 @@ function RouteSlot() {
   return null;
 }
 
+function RequireAuth() {
+  if (!isAuthenticated()) {
+    return <Navigate to="/login" replace />;
+  }
+  return <AppLayout />;
+}
+
 export default function App() {
   return (
     <Routes>
-      <Route element={<AppLayout />}>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route path="/legal/terms" element={<TermsPage />} />
+      <Route path="/legal/privacy" element={<PrivacyPage />} />
+      <Route element={<RequireAuth />}>
         <Route index element={<RouteSlot />} />
         <Route path="doc/:documentId" element={<RouteSlot />} />
         <Route path="folder/:areaId" element={<RouteSlot />} />

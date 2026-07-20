@@ -484,6 +484,7 @@
 .calendar-scrollbar {
   scrollbar-width: thin;
   scrollbar-color: #e4e7ec transparent;
+  scrollbar-gutter: stable;
 }
 
 .calendar-scrollbar::-webkit-scrollbar {

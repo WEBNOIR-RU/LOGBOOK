@@ -11,5 +11,13 @@ export default defineConfig({
     watch: {
       usePolling: true,
     },
+    proxy: {
+      "/api": {
+        // Docker sets VITE_API_PROXY=http://api-gateway:8000
+        // @ts-expect-error Node `process` is available when Vite starts
+        target: process.env.VITE_API_PROXY ?? "http://localhost:8000",
+        changeOrigin: true,
+      },
+    },
   },
 });

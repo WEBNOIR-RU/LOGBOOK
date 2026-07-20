@@ -57,3 +57,7 @@ Desktop.ini
 
 # Docker
 *.pid
+
+# Database backups with PII (never commit)
+deploy/db/backups/*
+!deploy/db/backups/.gitkeep

@@ -12,6 +12,19 @@ services:
   rabbitmq:
     restart: unless-stopped
 
+  postgres:
+    restart: unless-stopped
+
+  core-api:
+    build:
+      target: runtime
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://tovarishch:tovarishch@postgres:5432/tovarishch}
+      JWT_SECRET: ${JWT_SECRET}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    restart: unless-stopped
+
   api-gateway:
     build:
       target: runtime
@@ -20,6 +33,7 @@ services:
     environment:
       ENVIRONMENT: production
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      CORE_API_URL: ${CORE_API_URL:-http://core-api:8000}
     restart: unless-stopped
 
   transcription:

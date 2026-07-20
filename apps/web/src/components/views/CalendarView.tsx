@@ -388,42 +388,47 @@ function WeekGrid({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="grid shrink-0 grid-cols-[56px_repeat(7,minmax(0,1fr))] border-b border-border-muted">
-        <div />
-        {days.map((day) => {
-          const isToday = isSameDay(day, today);
-          const isSelected = isSameDay(day, selectedDate);
-          return (
-            <button
-              key={formatDateKey(day)}
-              type="button"
-              onClick={() => onSelectDate(day)}
-              className={[
-                "flex flex-col items-center gap-0.5 border-l border-border-muted py-2 transition-colors",
-                isSelected ? "bg-accent-blue/5" : "hover:bg-black/[0.02]",
-              ].join(" ")}
-            >
-              <span className="text-[10px] font-bold uppercase text-on-surface-variant opacity-55">
-                {weekdayShort(day)}
-              </span>
-              <span
+      {/* Sticky header inside the same scroller keeps day columns aligned
+          with the body when a vertical scrollbar is present. */}
+      <div
+        ref={scrollRef}
+        className="calendar-scrollbar min-h-0 flex-1 overflow-y-auto"
+      >
+        <div className="sticky top-0 z-20 grid grid-cols-[56px_repeat(7,minmax(0,1fr))] border-b border-border-muted bg-white">
+          <div />
+          {days.map((day) => {
+            const isToday = isSameDay(day, today);
+            const isSelected = isSameDay(day, selectedDate);
+            return (
+              <button
+                key={formatDateKey(day)}
+                type="button"
+                onClick={() => onSelectDate(day)}
                 className={[
-                  "flex h-8 w-8 items-center justify-center rounded-full text-[14px] font-bold",
-                  isToday
-                    ? "bg-accent-blue text-white"
-                    : isSelected
-                      ? "bg-primary text-on-primary"
-                      : "text-on-surface",
+                  "flex flex-col items-center gap-0.5 border-l border-border-muted py-2 transition-colors",
+                  isSelected ? "bg-accent-blue/5" : "hover:bg-black/[0.02]",
                 ].join(" ")}
               >
-                {day.getDate()}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+                <span className="text-[10px] font-bold uppercase text-on-surface-variant opacity-55">
+                  {weekdayShort(day)}
+                </span>
+                <span
+                  className={[
+                    "flex h-8 w-8 items-center justify-center rounded-full text-[14px] font-bold",
+                    isToday
+                      ? "bg-accent-blue text-white"
+                      : isSelected
+                        ? "bg-primary text-on-primary"
+                        : "text-on-surface",
+                  ].join(" ")}
+                >
+                  {day.getDate()}
+                </span>
+              </button>
+            );
+          })}
+        </div>
 
-      <div ref={scrollRef} className="calendar-scrollbar min-h-0 flex-1 overflow-y-auto">
         <div
           className="grid grid-cols-[56px_repeat(7,minmax(0,1fr))]"
           style={{ height: gridHeight }}

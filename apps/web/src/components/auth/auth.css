@@ -1,0 +1,257 @@
+.auth-area {
+  background: #4e54c8;
+  background: -webkit-linear-gradient(to left, #8f94fb, #4e54c8);
+  background: linear-gradient(to left, #8f94fb, #4e54c8);
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+
+.auth-float-field {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+
+.auth-float-item {
+  position: absolute;
+  display: block;
+  list-style: none;
+  bottom: -180px;
+  width: 108px;
+  height: 108px;
+  opacity: 0.88;
+  animation: auth-float-rise 26s linear infinite;
+  will-change: transform, opacity;
+}
+
+.auth-float-card {
+  transform-origin: center center;
+  filter: drop-shadow(0 18px 32px rgba(20, 25, 70, 0.38));
+}
+
+.auth-float-card .group {
+  /* Keep FolderCard / DocumentCard from stealing focus styling in the bg */
+  cursor: default !important;
+}
+
+.auth-float-card .folder-shell,
+.auth-float-card [class*="rounded-lg"] {
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+}
+
+.auth-float-item-1 {
+  left: 8%;
+  width: 118px;
+  height: 118px;
+  animation-delay: 0s;
+  animation-duration: 22s;
+}
+
+.auth-float-item-2 {
+  left: 22%;
+  width: 132px;
+  height: 132px;
+  animation-delay: 3s;
+  animation-duration: 28s;
+}
+
+.auth-float-item-3 {
+  left: 38%;
+  width: 96px;
+  height: 96px;
+  animation-delay: 7s;
+  animation-duration: 19s;
+}
+
+.auth-float-item-4 {
+  left: 52%;
+  width: 110px;
+  height: 110px;
+  animation-delay: 1s;
+  animation-duration: 24s;
+}
+
+.auth-float-item-5 {
+  left: 66%;
+  width: 140px;
+  height: 140px;
+  animation-delay: 5s;
+  animation-duration: 30s;
+}
+
+.auth-float-item-6 {
+  left: 78%;
+  width: 100px;
+  height: 100px;
+  animation-delay: 10s;
+  animation-duration: 21s;
+}
+
+.auth-float-item-7 {
+  left: 14%;
+  width: 124px;
+  height: 124px;
+  animation-delay: 14s;
+  animation-duration: 27s;
+}
+
+.auth-float-item-8 {
+  left: 46%;
+  width: 92px;
+  height: 92px;
+  animation-delay: 8s;
+  animation-duration: 18s;
+}
+
+.auth-float-item-9 {
+  left: 60%;
+  width: 116px;
+  height: 116px;
+  animation-delay: 16s;
+  animation-duration: 25s;
+}
+
+.auth-float-item-10 {
+  left: 84%;
+  width: 136px;
+  height: 136px;
+  animation-delay: 4s;
+  animation-duration: 29s;
+}
+
+.auth-float-item-11 {
+  left: 30%;
+  width: 104px;
+  height: 104px;
+  animation-delay: 12s;
+  animation-duration: 23s;
+}
+
+.auth-float-item-12 {
+  left: 72%;
+  width: 98px;
+  height: 98px;
+  animation-delay: 18s;
+  animation-duration: 20s;
+}
+
+@keyframes auth-float-rise {
+  0% {
+    transform: translateY(0) rotate(-3deg) scale(0.94);
+    opacity: 0;
+  }
+
+  8% {
+    opacity: 0.95;
+  }
+
+  70% {
+    opacity: 0.9;
+  }
+
+  100% {
+    transform: translateY(-115vh) rotate(6deg) scale(1.02);
+    opacity: 0;
+  }
+}
+
+.auth-float-item-2 .auth-float-card,
+.auth-float-item-5 .auth-float-card,
+.auth-float-item-10 .auth-float-card {
+  animation: auth-float-wobble 7s ease-in-out infinite alternate;
+}
+
+.auth-float-item-3 .auth-float-card,
+.auth-float-item-8 .auth-float-card,
+.auth-float-item-11 .auth-float-card {
+  animation: auth-float-wobble-rev 6s ease-in-out infinite alternate;
+}
+
+@keyframes auth-float-wobble {
+  from {
+    transform: rotate(-4deg);
+  }
+  to {
+    transform: rotate(5deg);
+  }
+}
+
+@keyframes auth-float-wobble-rev {
+  from {
+    transform: rotate(5deg);
+  }
+  to {
+    transform: rotate(-6deg);
+  }
+}
+
+.auth-brand-mark {
+  font-family: "Exo", "Cousine", sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 8px 32px rgba(40, 45, 120, 0.35);
+}
+
+.auth-panel {
+  font-family: "Exo", "Cousine", sans-serif;
+}
+
+.auth-panel input {
+  font-family: "Cousine", monospace;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-float-item,
+  .auth-float-item .auth-float-card {
+    animation: none !important;
+  }
+
+  .auth-float-item {
+    opacity: 0.35;
+    bottom: 12%;
+  }
+
+  .auth-float-item-1 {
+    bottom: 18%;
+  }
+  .auth-float-item-2 {
+    bottom: 42%;
+  }
+  .auth-float-item-3 {
+    bottom: 28%;
+  }
+  .auth-float-item-4 {
+    bottom: 55%;
+  }
+  .auth-float-item-5 {
+    bottom: 22%;
+  }
+  .auth-float-item-6 {
+    bottom: 48%;
+  }
+  .auth-float-item-7 {
+    bottom: 35%;
+  }
+  .auth-float-item-8 {
+    bottom: 62%;
+  }
+  .auth-float-item-9 {
+    bottom: 15%;
+  }
+  .auth-float-item-10 {
+    bottom: 40%;
+  }
+  .auth-float-item-11 {
+    bottom: 58%;
+  }
+  .auth-float-item-12 {
+    bottom: 25%;
+  }
+}

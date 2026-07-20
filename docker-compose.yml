@@ -55,6 +55,49 @@ services:
       - backend
     restart: unless-stopped
 
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tovarishch}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tovarishch}
+      POSTGRES_DB: ${POSTGRES_DB:-tovarishch}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-tovarishch} -d ${POSTGRES_DB:-tovarishch}"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+      start_period: 10s
+    networks:
+      - backend
+    restart: unless-stopped
+
+  core-api:
+    <<: *python-service
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.python
+      args:
+        SERVICE_NAME: core-api
+      target: runtime
+    environment:
+      <<: *python-env
+      SERVICE_NAME: core-api
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://tovarishch:tovarishch@postgres:5432/tovarishch}
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production-use-long-random-string}
+      JWT_ACCESS_TTL_MINUTES: ${JWT_ACCESS_TTL_MINUTES:-30}
+      JWT_REFRESH_TTL_DAYS: ${JWT_REFRESH_TTL_DAYS:-14}
+    depends_on:
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    networks:
+      - backend
+
   api-gateway:
     <<: *python-service
     build:
@@ -66,6 +109,7 @@ services:
     environment:
       <<: *python-env
       SERVICE_NAME: api-gateway
+      CORE_API_URL: ${CORE_API_URL:-http://core-api:8000}
     # Sole HTTP entry for the platform API (also on edge network)
     ports:
       - "${GATEWAY_PORT:-8080}:8000"
@@ -77,6 +121,8 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      core-api:
+        condition: service_started
 
   transcription:
     <<: *python-service
@@ -151,3 +197,4 @@ networks:
 volumes:
   redis_data:
   rabbitmq_data:
+  postgres_data:
