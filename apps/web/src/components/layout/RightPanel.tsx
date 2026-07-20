@@ -23,7 +23,7 @@ export function RightPanel({
   pendingInvites = 1,
 }: RightPanelProps) {
   return (
-    <aside className="no-scrollbar mr-3 flex h-full w-[28%] shrink-0 flex-col gap-3 overflow-y-auto px-[5px] pt-[5px] pb-4 min-[1920px]:w-[20%]">
+    <aside className="no-scrollbar mr-3 flex h-full w-[28%] shrink-0 flex-col gap-3 overflow-y-auto px-[5px] pt-[5px] pb-4 min-[1800px]:w-[32%]">
       {variant === "company" ? (
         <>
           <CalendarWidget events={events} />

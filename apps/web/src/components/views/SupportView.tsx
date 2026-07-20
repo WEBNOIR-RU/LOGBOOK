@@ -443,7 +443,7 @@ export function SupportView() {
   };
 
   return (
-    <div className="relative flex h-full min-h-0 w-[72%] flex-col overflow-hidden border-r border-border-muted pt-[5px] pr-[5px] pb-4 pl-4 min-[1920px]:w-[80%]">
+    <div className="relative flex h-full min-h-0 w-[72%] flex-col overflow-hidden border-r border-border-muted pt-[5px] pr-[5px] pb-4 pl-4 min-[1800px]:w-[68%]">
       <div className="mb-4">
         <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-on-surface-variant opacity-50">
           Помощь

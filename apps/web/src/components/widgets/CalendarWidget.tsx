@@ -126,9 +126,9 @@ function buildMonthCells(year: number, month: number): CalendarCell[] {
     });
   }
 
-  // Добиваем только текущую неделю, без лишней недели следующего месяца
-  const remaining = (7 - (cells.length % 7)) % 7;
-  for (let day = 1; day <= remaining; day++) {
+  // Всегда 6 недель (42 ячейки), чтобы высота виджета не прыгала между месяцами
+  const trailing = 42 - cells.length;
+  for (let day = 1; day <= trailing; day++) {
     cells.push({
       day,
       isCurrentMonth: false,
@@ -193,17 +193,17 @@ export function CalendarWidget({ events }: CalendarWidgetProps) {
 
   return (
     <>
-      <div className="flex shrink-0 flex-col space-y-5 rounded-xl border border-border-muted bg-white p-5 shadow-sm">
-        <div className="flex items-start justify-between gap-3">
+      <div className="flex shrink-0 flex-col space-y-3 rounded-xl border border-border-muted bg-white p-3.5 shadow-sm min-[1800px]:space-y-4 min-[1800px]:p-4">
+        <div className="flex items-end justify-between gap-2">
           <div className="leading-none">
-            <p className="translate-y-[1px] text-[56px] font-bold tracking-tight text-on-surface">
+            <p className="text-[32px] font-bold tracking-tight text-on-surface min-[1800px]:text-[40px]">
               {selectedDate.getDate()}
             </p>
-            <p className="mt-1 text-[22px] font-bold uppercase tracking-wide text-on-surface">
+            <p className="mt-0.5 text-[12px] font-bold uppercase tracking-wide text-on-surface/70 min-[1800px]:text-[14px]">
               {MONTHS_GENITIVE[selectedDate.getMonth()]}
             </p>
           </div>
-          <p className="pt-2 text-[15px] font-medium text-on-surface/40">
+          <p className="pb-0.5 text-[12px] font-medium text-on-surface/40 min-[1800px]:text-[13px]">
             {MONTHS_NOMINATIVE[month]}
           </p>
         </div>
@@ -212,25 +212,25 @@ export function CalendarWidget({ events }: CalendarWidgetProps) {
           <button
             type="button"
             onClick={goToPrevMonth}
-            className="absolute -left-1 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-accent-blue transition-colors hover:bg-accent-blue/10"
+            className="absolute -left-0.5 top-1/2 z-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-accent-blue transition-colors hover:bg-accent-blue/10 min-[1800px]:h-8 min-[1800px]:w-8"
             aria-label="Предыдущий месяц"
           >
-            <Icon name="chevron_left" className="text-[22px]" />
+            <Icon name="chevron_left" className="text-[16px] min-[1800px]:text-[18px]" />
           </button>
           <button
             type="button"
             onClick={goToNextMonth}
-            className="absolute -right-1 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-accent-blue transition-colors hover:bg-accent-blue/10"
+            className="absolute -right-0.5 top-1/2 z-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-accent-blue transition-colors hover:bg-accent-blue/10 min-[1800px]:h-8 min-[1800px]:w-8"
             aria-label="Следующий месяц"
           >
-            <Icon name="chevron_right" className="text-[22px]" />
+            <Icon name="chevron_right" className="text-[16px] min-[1800px]:text-[18px]" />
           </button>
 
-          <div className="grid grid-cols-7 gap-y-3 px-7 text-center">
+          <div className="grid grid-cols-7 gap-y-1.5 px-5 text-center min-[1800px]:gap-y-2.5 min-[1800px]:px-6">
             {WEEKDAYS.map((day) => (
               <span
                 key={day.id}
-                className="pb-1 text-[13px] font-bold text-on-surface"
+                className="pb-0.5 text-[10px] font-bold text-on-surface/55 min-[1800px]:text-[11px]"
               >
                 {day.label}
               </span>
@@ -248,7 +248,7 @@ export function CalendarWidget({ events }: CalendarWidgetProps) {
                   type="button"
                   onClick={() => selectDay(cell)}
                   className={[
-                    "mx-auto flex h-10 w-10 items-center justify-center rounded-full text-[14px] font-medium leading-none transition-colors",
+                    "mx-auto flex h-8 w-8 items-center justify-center rounded-full text-[11px] font-medium leading-none transition-colors min-[1800px]:h-10 min-[1800px]:w-10 min-[1800px]:text-[13px]",
                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue/40",
                     cell.isCurrentMonth
                       ? "text-on-surface"
@@ -277,26 +277,26 @@ export function CalendarWidget({ events }: CalendarWidgetProps) {
           </div>
         </div>
 
-        <div className="flex h-[84px] flex-col justify-between border-t border-border-muted pt-4">
+        <div className="flex min-h-[56px] flex-col justify-between border-t border-border-muted pt-2.5 min-[1800px]:min-h-[64px] min-[1800px]:pt-3">
           {previewEvent ? (
             <>
-              <div className="flex min-h-0 items-start gap-2.5">
-                <div className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-accent-blue" />
+              <div className="flex min-h-0 items-start gap-2">
+                <div className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-accent-blue" />
                 <div className="min-w-0">
-                  <p className="truncate text-[13px] font-bold leading-snug">
+                  <p className="truncate text-[11px] font-bold leading-snug min-[1800px]:text-[12px]">
                     {previewEvent.title}
                   </p>
-                  <p className="truncate text-[11px] text-on-surface/50">
+                  <p className="truncate text-[10px] text-on-surface/50">
                     {previewEvent.time} • {previewEvent.status}
                   </p>
                 </div>
               </div>
-              <div className="flex h-6 items-center">
+              <div className="flex h-5 items-center">
                 {hasMultipleEvents ? (
                   <button
                     type="button"
                     onClick={() => setIsEventsModalOpen(true)}
-                    className="text-[12px] font-medium text-accent-blue transition-colors hover:text-accent-blue/80"
+                    className="text-[11px] font-medium text-accent-blue transition-colors hover:text-accent-blue/80"
                   >
                     Смотреть все ({selectedDayEvents.length})
                   </button>
@@ -305,10 +305,10 @@ export function CalendarWidget({ events }: CalendarWidgetProps) {
             </>
           ) : (
             <>
-              <p className="text-[12px] text-on-surface/40">
+              <p className="text-[11px] text-on-surface/40">
                 Нет событий на этот день
               </p>
-              <div className="h-6" aria-hidden="true" />
+              <div className="h-5" aria-hidden="true" />
             </>
           )}
         </div>

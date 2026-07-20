@@ -377,7 +377,7 @@ export function AreasView({
   ]);
 
   return (
-    <div className="relative flex h-full min-h-0 w-[72%] flex-col overflow-hidden pt-[5px] pr-[5px] pb-4 pl-4 min-[1920px]:w-[80%]">
+    <div className="relative flex h-full min-h-0 w-[72%] flex-col overflow-hidden pt-[5px] pr-[5px] pb-4 pl-4 min-[1800px]:w-[68%]">
       <AreasToolbar
         selectedArea={selectedArea}
         folderFilter={folderFilter}
@@ -569,7 +569,7 @@ interface PlaceholderViewProps {
 
 export function PlaceholderView({ title, description }: PlaceholderViewProps) {
   return (
-    <div className="flex h-full w-[72%] items-center justify-center overflow-y-auto border-r border-border-muted p-6 min-[1920px]:w-[80%]">
+    <div className="flex h-full w-[72%] items-center justify-center overflow-y-auto border-r border-border-muted p-6 min-[1800px]:w-[68%]">
       <div className="max-w-sm space-y-2 text-center">
         <h2 className="text-lg font-bold">{title}</h2>
         <p className="text-[13px] text-on-surface-variant opacity-60">{description}</p>
@@ -597,7 +597,7 @@ export function SearchView({ documents, query, onQueryChange }: SearchViewProps)
   }, [documents, query]);
 
   return (
-    <div className="h-full w-[72%] space-y-6 overflow-y-auto border-r border-border-muted p-6 min-[1920px]:w-[80%]">
+    <div className="h-full w-[72%] space-y-6 overflow-y-auto border-r border-border-muted p-6 min-[1800px]:w-[68%]">
       <div className="relative max-w-md">
         <input
           type="search"
