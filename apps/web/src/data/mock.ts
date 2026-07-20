@@ -16,7 +16,7 @@ export const currentUser: User = {
   fullName: "Тимофей Игоревич Макаренко",
   email: "timofej.makarenko@mail.ru",
   login: "cs99592",
-  plan: "PRO",
+  plan: "FREE",
   avatarUrl:
     "https://lh3.googleusercontent.com/aida-public/AB6AXuAM5fUtxM8HQWz2k1w8Oy3yBcPO7m9K4_rCGnHsy1T1wjmZsc3Oc8QelNanOI5ZqHV-zq41s3aAMjRXoyA89iXyCLjvI8_llSOtoy8DAWq9g29Qxm5-g1yVQmDJCEZX36Q76XamgCno4L6wIyj0iGVASmUZwSssEMGO3oECC50DUTML8fIH2VejgVErAIn7hj1Oh934ptA1HZmOdLyBoNWItYyo_cK_Rq8bXD3eME1QAnTeCA9ZFfdCKQ",
   linkedAccounts: [

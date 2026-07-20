@@ -117,14 +117,10 @@ export function FolderCard({
           <div className="folder-dots relative z-10 mx-3 mt-2.5 h-5 shrink-0" aria-hidden="true" />
 
           {isShared && (
-            <div
-              className={`absolute top-2 z-20 flex items-center gap-1 ${
-                onTogglePin ? "left-9" : "left-2"
-              }`}
-            >
-              <span className="flex items-center gap-1 rounded-md bg-black/55 px-1.5 py-0.5 text-white backdrop-blur-[2px]">
-                <Icon name="people" className="text-[10px]" />
-                <span className="text-[8px] font-bold leading-none tracking-wide">
+            <div className="absolute top-2 left-1/2 z-20 flex -translate-x-1/2 items-center">
+              <span className="flex items-center gap-1 rounded-md bg-black/95 px-1.5 py-0.5 text-white">
+                <Icon name="people" className="text-[10px] opacity-90" />
+                <span className="text-[8px] font-medium leading-none tracking-wide">
                   {accessLabel}
                 </span>
               </span>

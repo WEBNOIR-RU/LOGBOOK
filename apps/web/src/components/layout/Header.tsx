@@ -12,12 +12,21 @@ interface HeaderProps {
   onNavigateRoot?: () => void;
   /** Показать ручку редактирования рядом с названием папки */
   onEditFolder?: () => void;
+  /** Тариф пользователя — кнопка PRO только для Free */
+  userPlan?: string;
+  onUpgradePro?: () => void;
+}
+
+function isFreePlan(plan: string | undefined): boolean {
+  return (plan ?? "").trim().toUpperCase() === "FREE";
 }
 
 export function Header({
   breadcrumb,
   onNavigateRoot,
   onEditFolder,
+  userPlan,
+  onUpgradePro,
 }: HeaderProps) {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notifications, setNotifications] =
@@ -27,6 +36,7 @@ export function Header({
     () => notifications.filter((item) => item.unread).length,
     [notifications],
   );
+  const showUpgradePro = isFreePlan(userPlan) && Boolean(onUpgradePro);
 
   const markAllRead = () => {
     setNotifications((current) =>
@@ -72,11 +82,28 @@ export function Header({
               aria-label="Редактировать папку"
               title="Редактировать папку"
             >
-              <Icon name="pencil" className="text-[12px] min-[1920px]:text-[13px]" />
+              <Icon
+                name="pencil"
+                className="text-[12px] min-[1920px]:text-[13px]"
+              />
             </button>
           )}
         </div>
-        <div className="flex translate-y-[1px] items-center min-[1920px]:translate-y-[1.5px]">
+        <div className="flex translate-y-[1px] items-center gap-1.5 min-[1920px]:translate-y-[1.5px] min-[1920px]:gap-2">
+          {showUpgradePro && (
+            <button
+              type="button"
+              onClick={onUpgradePro}
+              className="flex h-6 items-center gap-1 rounded-full bg-primary px-2.5 text-[9px] font-bold tracking-wide text-on-primary transition-opacity hover:opacity-90 min-[1920px]:h-7 min-[1920px]:px-3 min-[1920px]:text-[10px]"
+              title="Обновиться до Pro"
+            >
+              <Icon
+                name="sparkles"
+                className="text-[11px] min-[1920px]:text-[12px]"
+              />
+              <span>Обновиться до PRO</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setNotificationsOpen(true)}
@@ -91,7 +118,7 @@ export function Header({
           >
             <Icon name="notifications" className="text-[16px]" />
             {unreadCount > 0 && (
-              <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-[#2563eb]" />
+              <span className="absolute top-0.5 right-0.5 h-1.5 w-1.5 rounded-full bg-[#2563eb]" />
             )}
           </button>
         </div>

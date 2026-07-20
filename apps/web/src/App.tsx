@@ -667,6 +667,8 @@ function AppLayout() {
                 ? () => setIsEditFolderOpen(true)
                 : undefined
             }
+            userPlan={currentUser.plan}
+            onUpgradePro={() => navigate("/profile/plans")}
           />
           <TopRootDropOverlay
             active={

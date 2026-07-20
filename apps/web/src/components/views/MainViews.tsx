@@ -20,6 +20,7 @@ import {
   ContextMenu,
   type ContextMenuAction,
 } from "../ui/ContextMenu";
+import { Icon } from "../ui/Icon";
 import { Toast } from "../ui/Toast";
 
 const CARD_LAYOUT_TRANSITION = {
@@ -613,30 +614,39 @@ export function SearchView({
   }, [documents, query]);
 
   return (
-    <div className="h-full w-full space-y-6 overflow-y-auto border-r border-border-muted p-6">
-      <div className="relative max-w-md">
+    <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden pt-[5px] pr-[5px] pb-4 pl-4">
+      <div className="relative mb-3 max-w-md shrink-0">
+        <Icon
+          name="search"
+          className="pointer-events-none absolute top-1/2 left-3 z-10 -translate-y-1/2 text-[14px] text-on-surface-variant opacity-45"
+        />
         <input
           type="search"
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
           placeholder="Поиск документов..."
-          className="w-full rounded-full border border-black/10 bg-white px-4 py-2 text-[12px] focus:outline-none focus:ring-2 focus:ring-primary/20"
+          className="w-full rounded-full border border-border-muted bg-white py-2 pr-4 pl-9 text-[12px] outline-none transition-shadow focus:border-accent-blue/35 focus:ring-2 focus:ring-primary/20"
         />
       </div>
-      <div className="grid grid-cols-4 gap-4">
-        {results.length > 0 ? (
-          results.map((doc) => (
-            <DocumentCard
-              key={doc.id}
-              document={doc}
-              onClick={
-                onOpenDocument ? () => onOpenDocument(doc.id) : undefined
-              }
-            />
-          ))
-        ) : (
-          <p className="col-span-4 text-[12px] opacity-50">Ничего не найдено</p>
-        )}
+      <div
+        data-workspace-scroll="true"
+        className="min-h-0 flex-1 overflow-y-auto"
+      >
+        <div className="grid grid-cols-4 gap-3 min-[1920px]:gap-4">
+          {results.length > 0 ? (
+            results.map((doc) => (
+              <DocumentCard
+                key={doc.id}
+                document={doc}
+                onClick={
+                  onOpenDocument ? () => onOpenDocument(doc.id) : undefined
+                }
+              />
+            ))
+          ) : (
+            <p className="col-span-4 text-[12px] opacity-50">Ничего не найдено</p>
+          )}
+        </div>
       </div>
     </div>
   );

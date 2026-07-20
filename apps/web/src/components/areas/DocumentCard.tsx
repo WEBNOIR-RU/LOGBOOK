@@ -1,4 +1,4 @@
-import type { DragEvent, MouseEvent } from "react";
+import { useState, type DragEvent, type MouseEvent } from "react";
 import type { Document } from "../../types";
 import { Icon } from "../ui/Icon";
 
@@ -36,6 +36,7 @@ export function DocumentCard({
   const canDrag = Boolean(onDragStart);
   const canReceiveDrop = Boolean(onDrop);
   const isPinned = Boolean(document.pinned);
+  const [isHovered, setIsHovered] = useState(false);
 
   const handleDragStart = (event: DragEvent<HTMLDivElement>) => {
     if (!canDrag) return;
@@ -60,6 +61,8 @@ export function DocumentCard({
         isDragging ? "dragging" : ""
       } ${isDropTarget ? "drag-over" : ""}`}
       draggable={canDrag}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
       onDragStart={canDrag ? handleDragStart : undefined}
       onDragEnd={onDragEnd}
       onDragOver={handleDragOver}
@@ -123,12 +126,7 @@ export function DocumentCard({
           <h4 className="min-w-0 truncate text-[15px] font-bold leading-none min-[1920px]:text-[17px]">
             {document.dateLabel}
           </h4>
-          {isPinned ? (
-            <Icon
-              name="pin_fill"
-              className="shrink-0 text-[13px] text-primary min-[1920px]:text-[14px]"
-            />
-          ) : (
+          {!isPinned && (
             <Icon
               name="north_east"
               className="shrink-0 text-[15px] text-black min-[1920px]:text-[17px]"
@@ -157,9 +155,16 @@ export function DocumentCard({
                 event.stopPropagation();
                 onTogglePin();
               }}
-              className={`flex h-6 w-6 items-center justify-center rounded-full bg-black/50 text-white transition-opacity hover:bg-black/70 ${
-                isPinned ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-              }`}
+              className={[
+                "flex h-6 w-6 items-center justify-center rounded-full transition-colors",
+                isPinned
+                  ? isHovered
+                    ? "bg-black/50 text-white opacity-100"
+                    : "bg-transparent text-primary opacity-100"
+                  : isHovered
+                    ? "bg-black/50 text-white opacity-100"
+                    : "bg-black/50 text-white opacity-0",
+              ].join(" ")}
               aria-label={
                 isPinned
                   ? `Открепить файл ${document.title}`
@@ -167,7 +172,10 @@ export function DocumentCard({
               }
               title={isPinned ? "Открепить" : "Закрепить"}
             >
-              <Icon name={isPinned ? "pin_fill" : "pin"} className="text-[13px]" />
+              <Icon
+                name={isPinned ? "pin_fill" : "pin"}
+                className="text-[13px]"
+              />
             </button>
           )}
           {onDelete && (
@@ -180,7 +188,10 @@ export function DocumentCard({
                 event.stopPropagation();
                 onDelete();
               }}
-              className="flex h-6 w-6 items-center justify-center rounded-full bg-black/50 text-white opacity-0 transition-opacity hover:bg-error group-hover:opacity-100"
+              className={[
+                "flex h-6 w-6 items-center justify-center rounded-full bg-black/50 text-white transition-opacity hover:bg-error",
+                isHovered ? "opacity-100" : "opacity-0",
+              ].join(" ")}
               aria-label={`Удалить файл ${document.title}`}
               title="Удалить файл"
             >
