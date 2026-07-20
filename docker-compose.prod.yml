@@ -51,6 +51,7 @@ services:
     restart: unless-stopped
 
   web:
+    profiles: ["web"]
     build:
       target: production
     ports:

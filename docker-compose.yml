@@ -67,6 +67,8 @@ services:
       <<: *python-env
       SERVICE_NAME: api-gateway
     # Sole HTTP entry for the platform API (also on edge network)
+    ports:
+      - "${GATEWAY_PORT:-8080}:8000"
     networks:
       - edge
       - backend
@@ -125,7 +127,10 @@ services:
       <<: *python-env
       SERVICE_NAME: notifications
 
+  # Needs node/nginx from Docker Hub — enable when Hub is reachable:
+  #   docker compose --profile web up --build -d
   web:
+    profiles: ["web"]
     build:
       context: ./apps/web
       dockerfile: Dockerfile

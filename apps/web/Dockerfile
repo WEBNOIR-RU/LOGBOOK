@@ -1,5 +1,4 @@
-# syntax=docker/dockerfile:1
-
+# Prefer Hub-free builds when possible; node/nginx still come from docker.io.
 FROM node:22-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./

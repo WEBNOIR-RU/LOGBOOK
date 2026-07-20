@@ -1,5 +1,5 @@
-# syntax=docker/dockerfile:1
-# Multi-stage Python service image (uv + python:3.12-slim)
+# Multi-stage Python service image (uv + python:3.12)
+# Base images from ghcr.io to avoid Docker Hub auth outages.
 # Build from repo root:
 #   docker build -f deploy/docker/Dockerfile.python --build-arg SERVICE_NAME=api-gateway .
 
@@ -20,7 +20,8 @@ WORKDIR /app/services/${SERVICE_NAME}
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --no-dev --no-editable
 
-FROM python:3.12-slim-bookworm AS runtime
+# Same ghcr base as builder — no docker.io/library/python pull required.
+FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim AS runtime
 ARG SERVICE_NAME
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
