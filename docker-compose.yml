@@ -10,7 +10,7 @@ x-python-service: &python-service
     dockerfile: deploy/docker/Dockerfile.python
   environment: &python-env
     REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
-    RABBITMQ_URL: ${RABBITMQ_URL:-amqp://logbook:logbook@rabbitmq:5672/}
+    RABBITMQ_URL: ${RABBITMQ_URL:-amqp://logbook:logbook@rabbitmq:5672/?heartbeat=30}
     LOG_LEVEL: ${LOG_LEVEL:-INFO}
     ENVIRONMENT: ${ENVIRONMENT:-development}
   depends_on:
@@ -45,6 +45,7 @@ services:
       RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-/}
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
+      - ./deploy/rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
@@ -140,6 +141,10 @@ services:
     environment:
       <<: *python-env
       SERVICE_NAME: transcription
+      ROUTERAI_API_KEY: ${ROUTERAI_API_KEY:-}
+      ROUTERAI_BASE_URL: ${ROUTERAI_BASE_URL:-https://routerai.ru/api/v1}
+      ROUTERAI_MODEL: ${ROUTERAI_MODEL:-openai/whisper-large-v3-turbo}
+      TEMPERATURE: ${TEMPERATURE:-0.1}
 
   llm:
     <<: *python-service
@@ -152,6 +157,10 @@ services:
     environment:
       <<: *python-env
       SERVICE_NAME: llm
+      ROUTERAI_API_KEY: ${ROUTERAI_API_KEY:-}
+      ROUTERAI_BASE_URL: ${ROUTERAI_BASE_URL:-https://routerai.ru/api/v1}
+      ROUTERAI_LLM_MODEL: ${ROUTERAI_LLM_MODEL:-openai/gpt-4o-mini}
+      TEMPERATURE: ${TEMPERATURE:-0.1}
 
   telegram-bot:
     <<: *python-service

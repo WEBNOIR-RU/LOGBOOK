@@ -264,6 +264,107 @@ export function removeFolderMember(
   });
 }
 
+export interface ApiInvite {
+  id: number;
+  kind: "folder" | "company";
+  status: "pending" | "accepted" | "declined" | "cancelled";
+  folder_id: number | null;
+  company_id: number | null;
+  inviter_id: number;
+  invitee_id: number;
+  created_at: string;
+}
+
+export type ApiNotificationKind =
+  | "folder_invite"
+  | "company_invite"
+  | "system"
+  | "update"
+  | "news"
+  | "share";
+
+export interface ApiNotification {
+  id: number;
+  kind: ApiNotificationKind;
+  title: string;
+  body: string;
+  invite_id: number | null;
+  payload: Record<string, unknown>;
+  is_read: boolean;
+  created_at: string;
+  invite_status:
+    | "pending"
+    | "accepted"
+    | "declined"
+    | "cancelled"
+    | null;
+}
+
+export function inviteFolderMember(
+  folderId: number,
+  userId: number,
+): Promise<ApiInvite> {
+  return apiFetch<ApiInvite>(`/api/v1/folders/${folderId}/invites`, {
+    method: "POST",
+    body: JSON.stringify({ user_id: userId }),
+  });
+}
+
+export function inviteCompanyMember(
+  companyId: number,
+  userId: number,
+): Promise<ApiInvite> {
+  return apiFetch<ApiInvite>(`/api/v1/companies/${companyId}/invites`, {
+    method: "POST",
+    body: JSON.stringify({ user_id: userId }),
+  });
+}
+
+export function fetchCompanyPendingInviteCount(
+  companyId: number,
+): Promise<{ count: number }> {
+  return apiFetch<{ count: number }>(
+    `/api/v1/companies/${companyId}/invites/pending-count`,
+  );
+}
+
+export function fetchNotifications(): Promise<ApiNotification[]> {
+  return apiFetch<ApiNotification[]>("/api/v1/notifications");
+}
+
+export function markNotificationRead(
+  notificationId: number,
+): Promise<ApiNotification> {
+  return apiFetch<ApiNotification>(
+    `/api/v1/notifications/${notificationId}/read`,
+    { method: "POST" },
+  );
+}
+
+export function markAllNotificationsRead(): Promise<void> {
+  return apiFetch<void>("/api/v1/notifications/read-all", {
+    method: "POST",
+  });
+}
+
+export function acceptNotification(
+  notificationId: number,
+): Promise<ApiNotification> {
+  return apiFetch<ApiNotification>(
+    `/api/v1/notifications/${notificationId}/accept`,
+    { method: "POST" },
+  );
+}
+
+export function declineNotification(
+  notificationId: number,
+): Promise<ApiNotification> {
+  return apiFetch<ApiNotification>(
+    `/api/v1/notifications/${notificationId}/decline`,
+    { method: "POST" },
+  );
+}
+
 export function fetchFolderDocuments(
   folderId: number,
 ): Promise<ApiDocumentListItem[]> {

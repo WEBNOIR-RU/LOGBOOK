@@ -118,7 +118,7 @@ export function CompanyView({
   folders,
   documents,
   selectedFolderId,
-  pendingInvites = 1,
+  pendingInvites = 0,
   onFolderSelect,
   onNavigateHome,
   onOpenDocument,

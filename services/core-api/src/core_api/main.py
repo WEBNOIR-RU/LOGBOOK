@@ -9,12 +9,16 @@ from typing import Any
 
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from logbook_common.broker import BrokerSupervisor
 from logbook_common.logging import configure_logging
+from logbook_common.messaging import BrokerTopology
 from sqlalchemy import text
 
 from core_api.api import auth as auth_routes
 from core_api.api import calendar as calendar_routes
+from core_api.api import companies as company_routes
 from core_api.api import folders as folder_routes
+from core_api.api import notifications as notification_routes
 from core_api.api import profile as profile_routes
 from core_api.api import vk_auth as vk_auth_routes
 from core_api.api import workspaces as workspace_routes
@@ -26,14 +30,29 @@ logger = logging.getLogger("core-api")
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     configure_logging(settings.service_name, settings.log_level)
     # Import models so metadata is registered for Alembic / mappers
     import core_api.models  # noqa: F401
 
+    async def _on_ready(topology: BrokerTopology) -> None:
+        app.state.broker = topology
+        logger.info("rabbitmq_ready")
+
+    supervisor = BrokerSupervisor(
+        settings.rabbitmq_url,
+        on_ready=_on_ready,
+        prefetch_count=1,
+    )
+    app.state.broker_supervisor = supervisor
+    app.state.broker = None
+    await supervisor.start()
+
     logger.info("core_api_ready")
     yield
+
+    await supervisor.stop()
     await engine.dispose()
 
 
@@ -53,6 +72,8 @@ api.include_router(profile_routes.router)
 api.include_router(workspace_routes.router)
 api.include_router(calendar_routes.router)
 api.include_router(folder_routes.router)
+api.include_router(notification_routes.router)
+api.include_router(company_routes.router)
 
 
 @api.get("/health", response_model=HealthResponse)

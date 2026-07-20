@@ -22,6 +22,7 @@ from core_api.models.content import (
     ReportType,
     Transcription,
 )
+from core_api.models.notifications import Invite, Notification
 from core_api.models.org import Company, CompanyMember, CompanySetting
 from core_api.models.workspace import (
     Folder,
@@ -43,6 +44,8 @@ __all__ = [
     "EmailChangeChallenge",
     "Folder",
     "FolderMember",
+    "Invite",
+    "Notification",
     "OAuthLoginTicket",
     "OAuthState",
     "Plan",

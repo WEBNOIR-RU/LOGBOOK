@@ -3,7 +3,7 @@
 **Снимок:** 2026-07-20 17:49 UTC  
 **СУБД:** PostgreSQL 16  
 **БД:** `tovarishch`  
-**Alembic head:** `20260721_0023`  
+**Alembic head:** `20260721_0024`  
 **ORM:** SQLAlchemy 2 / FastAPI
 
 ## Файлы бэкапа (эта же папка)
@@ -381,6 +381,43 @@ Composite PK `(folder_id, user_id)`.
 | created_at / updated_at | timestamptz | |
 
 Indexes: `(workspace_id, scope, starts_at)`, `(workspace_id, starts_at)`.
+
+---
+
+### Уведомления и приглашения
+
+#### `invites`
+
+Pending-приглашения в папку или компанию. Доступ (`folder_members` / `company_members`) создаётся только после `accepted`.
+
+| Колонка | Тип | FK / notes |
+|---------|-----|------------|
+| id | serial PK | |
+| kind | varchar(16) | `folder` \| `company` |
+| folder_id | int | folders CASCADE, null если company |
+| company_id | int | companies CASCADE, null если folder |
+| inviter_id / invitee_id | int | users CASCADE |
+| status | varchar(16) | `pending` \| `accepted` \| `declined` \| `cancelled` |
+| created_at / responded_at | timestamptz | |
+
+CHECK: ровно один target. Partial UNIQUE: один `pending` на `(folder_id, invitee)` и на `(company_id, invitee)`.
+
+#### `notifications`
+
+In-app inbox. Строка пишется в той же транзакции, что и invite; worker `notifications.deliver` — best-effort (email later).
+
+| Колонка | Тип | FK / notes |
+|---------|-----|------------|
+| id | serial PK | |
+| user_id | int | users CASCADE (получатель) |
+| kind | varchar(32) | `folder_invite` \| `company_invite` \| `system` \| … |
+| title / body | | |
+| invite_id | int | invites SET NULL |
+| payload | jsonb | folder_id, company_id, inviter_name, … |
+| is_read | bool | default false |
+| created_at / read_at | timestamptz | |
+
+Indexes: `(user_id, created_at DESC)`, `(user_id, is_read)`.
 
 ---
 

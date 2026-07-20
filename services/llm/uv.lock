@@ -310,6 +310,7 @@ source = { editable = "." }
 dependencies = [
     { name = "aio-pika" },
     { name = "fastapi" },
+    { name = "httpx" },
     { name = "logbook-common" },
     { name = "pydantic-settings" },
     { name = "redis" },
@@ -333,6 +334,7 @@ dev = [
 requires-dist = [
     { name = "aio-pika", specifier = ">=9.5.0" },
     { name = "fastapi", specifier = ">=0.115.0" },
+    { name = "httpx", specifier = ">=0.28.0" },
     { name = "logbook-common", editable = "../../libs/common" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.15.0" },
     { name = "pydantic-settings", specifier = ">=2.7.0" },

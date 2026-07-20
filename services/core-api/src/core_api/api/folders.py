@@ -5,11 +5,12 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from core_api.api.notifications import create_folder_invite_notification
 from core_api.auth.deps import get_current_user
 from core_api.db import get_db
 from core_api.folder_access import (
@@ -23,6 +24,8 @@ from core_api.schemas import (
     DocumentListItem,
     FolderMemberAdd,
     FolderMemberOut,
+    InviteCreate,
+    InviteOut,
     UserSearchHit,
 )
 
@@ -191,6 +194,56 @@ async def add_folder_member(
     folder.members.append(membership)
     await db.commit()
     return out
+
+
+@router.post(
+    "/folders/{folder_id}/invites",
+    response_model=InviteOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def invite_folder_member(
+    folder_id: int,
+    payload: InviteCreate,
+    request: Request,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> InviteOut:
+    """Create a pending folder invite (owner only). Access after accept."""
+    folder = await _load_folder_with_members(db, folder_id)
+    if folder is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+    _require_folder_owner(folder, user.id)
+
+    if payload.user_id == user.id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot invite yourself",
+        )
+
+    target = await db.get(User, payload.user_id)
+    if target is None or not target.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found",
+        )
+
+    invite, _notification = await create_folder_invite_notification(
+        db,
+        request=request,
+        folder=folder,
+        inviter=user,
+        invitee=target,
+    )
+    return InviteOut(
+        id=invite.id,
+        kind="folder",
+        status="pending",
+        folder_id=invite.folder_id,
+        company_id=None,
+        inviter_id=invite.inviter_id,
+        invitee_id=invite.invitee_id,
+        created_at=invite.created_at,
+    )
 
 
 @router.delete(

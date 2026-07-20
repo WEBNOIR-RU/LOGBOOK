@@ -1,0 +1,37 @@
+{
+  "rabbit_version": "3.13.0",
+  "rabbitmq_version": "3.13.0",
+  "users": [],
+  "vhosts": [{"name": "/"}],
+  "permissions": [],
+  "topic_permissions": [],
+  "parameters": [],
+  "global_parameters": [],
+  "policies": [
+    {
+      "vhost": "/",
+      "name": "logbook-commands-limits",
+      "pattern": "^(transcription|llm|notifications|telegram_bot)\\.commands$",
+      "apply-to": "queues",
+      "definition": {
+        "max-length": 10000,
+        "overflow": "reject-publish"
+      },
+      "priority": 1
+    },
+    {
+      "vhost": "/",
+      "name": "logbook-events-limits",
+      "pattern": "^platform\\.events$",
+      "apply-to": "queues",
+      "definition": {
+        "max-length": 50000,
+        "overflow": "reject-publish"
+      },
+      "priority": 1
+    }
+  ],
+  "queues": [],
+  "exchanges": [],
+  "bindings": []
+}

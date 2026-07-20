@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -303,6 +303,52 @@ class CalendarEventOut(BaseModel):
     status: str
     created_at: datetime
     updated_at: datetime
+
+
+class InviteCreate(BaseModel):
+    """Create a pending invite by target user id."""
+
+    user_id: int
+
+
+class InviteOut(BaseModel):
+    """Invite row returned after create."""
+
+    id: int
+    kind: Literal["folder", "company"]
+    status: Literal["pending", "accepted", "declined", "cancelled"]
+    folder_id: int | None = None
+    company_id: int | None = None
+    inviter_id: int
+    invitee_id: int
+    created_at: datetime
+
+
+class NotificationOut(BaseModel):
+    """In-app notification for the current user."""
+
+    id: int
+    kind: Literal[
+        "folder_invite",
+        "company_invite",
+        "system",
+        "update",
+        "news",
+        "share",
+    ]
+    title: str
+    body: str
+    invite_id: int | None
+    payload: dict[str, Any] = Field(default_factory=dict)
+    is_read: bool
+    created_at: datetime
+    invite_status: Literal["pending", "accepted", "declined", "cancelled"] | None = None
+
+
+class PendingInviteCountOut(BaseModel):
+    """Outgoing pending invite count for a company owner."""
+
+    count: int
 
 
 class HealthResponse(BaseModel):

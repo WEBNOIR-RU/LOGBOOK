@@ -53,6 +53,19 @@ const PROTOCOL_TO_TAG: Record<ProtocolType, DocumentTag> = {
   Отчёт: "Отчёт",
 };
 
+const MEDIA_ACCEPT =
+  "audio/*,video/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.mp4,.webm,.mov,.mkv,.avi";
+
+function isAudioOrVideoFile(file: File): boolean {
+  if (file.type.startsWith("audio/") || file.type.startsWith("video/")) {
+    return true;
+  }
+  // Some browsers leave type empty — fall back to extension.
+  return /\.(mp3|wav|m4a|aac|ogg|flac|wma|mp4|webm|mov|mkv|avi|m4v)$/i.test(
+    file.name,
+  );
+}
+
 interface CreateItemModalProps {
   open: boolean;
   mode: "folder" | "file";
@@ -95,8 +108,10 @@ export function CreateItemModal({
   const [isDropActive, setIsDropActive] = useState(false);
   const [isTemplateOpen, setIsTemplateOpen] = useState(false);
   const [hasError, setHasError] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
   const [coverSelection, setCoverSelection] = useState<CoverSelection>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const fileErrorTimerRef = useRef<number | null>(null);
 
   const isFolder = mode === "folder";
 
@@ -114,8 +129,32 @@ export function CreateItemModal({
     setIsDropActive(false);
     setIsTemplateOpen(false);
     setHasError(false);
+    setFileError(null);
     setCoverSelection(null);
+    if (fileErrorTimerRef.current !== null) {
+      window.clearTimeout(fileErrorTimerRef.current);
+      fileErrorTimerRef.current = null;
+    }
   }, [open, mode]);
+
+  useEffect(() => {
+    return () => {
+      if (fileErrorTimerRef.current !== null) {
+        window.clearTimeout(fileErrorTimerRef.current);
+      }
+    };
+  }, []);
+
+  const showFileError = (message: string) => {
+    setFileError(message);
+    if (fileErrorTimerRef.current !== null) {
+      window.clearTimeout(fileErrorTimerRef.current);
+    }
+    fileErrorTimerRef.current = window.setTimeout(() => {
+      setFileError(null);
+      fileErrorTimerRef.current = null;
+    }, 2500);
+  };
 
   const handleSubmit = () => {
     const nextTitle = title.trim();
@@ -123,6 +162,17 @@ export function CreateItemModal({
       setHasError(true);
       window.setTimeout(() => setHasError(false), 1500);
       return;
+    }
+
+    if (!isFolder) {
+      if (!attachedFile) {
+        showFileError("Добавьте аудио или видео файл");
+        return;
+      }
+      if (!isAudioOrVideoFile(attachedFile)) {
+        showFileError("Можно прикрепить только аудио или видео");
+        return;
+      }
     }
 
     const coverUrl = isFolder
@@ -148,6 +198,13 @@ export function CreateItemModal({
 
   const acceptFile = (file: File | undefined) => {
     if (!file) return;
+    if (!isAudioOrVideoFile(file)) {
+      setAttachedFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      showFileError("Можно прикрепить только аудио или видео");
+      return;
+    }
+    setFileError(null);
     setAttachedFile(file);
   };
 
@@ -487,13 +544,18 @@ export function CreateItemModal({
 
         <div className="space-y-1.5">
           <span className="text-[12px] font-medium text-gray-700">
-            Приложите файл
+            Аудио или видео{" "}
+            <span className="font-normal text-gray-400">(обязательно)</span>
           </span>
           <input
             ref={fileInputRef}
             type="file"
+            accept={MEDIA_ACCEPT}
             className="hidden"
-            onChange={(event) => acceptFile(event.target.files?.[0])}
+            onChange={(event) => {
+              acceptFile(event.target.files?.[0]);
+              event.target.value = "";
+            }}
           />
           <button
             type="button"
@@ -509,19 +571,39 @@ export function CreateItemModal({
             onDragLeave={() => setIsDropActive(false)}
             onDrop={handleDrop}
             className={`flex w-full flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed px-4 py-7 text-center transition-colors ${
-              isDropActive
-                ? "border-blue-500 bg-blue-50"
-                : "border-gray-300 bg-gray-50/50 hover:border-gray-400 hover:bg-gray-50"
+              fileError
+                ? "border-red-400 bg-red-50/60"
+                : isDropActive
+                  ? "border-blue-500 bg-blue-50"
+                  : attachedFile
+                    ? "border-blue-300 bg-blue-50/40"
+                    : "border-gray-300 bg-gray-50/50 hover:border-gray-400 hover:bg-gray-50"
             }`}
           >
             <Icon
-              name="note_add"
-              className={`text-xl ${isDropActive ? "text-blue-600" : "text-gray-400"}`}
+              name={attachedFile ? "check_circle" : "note_add"}
+              className={`text-xl ${
+                fileError
+                  ? "text-red-500"
+                  : isDropActive || attachedFile
+                    ? "text-blue-600"
+                    : "text-gray-400"
+              }`}
             />
-            <span className="text-[12px] text-gray-500">
-              {attachedFile
-                ? attachedFile.name
-                : "Выберите файл или перетащите в область"}
+            <span
+              className={`text-[12px] ${
+                fileError
+                  ? "text-red-600"
+                  : attachedFile
+                    ? "font-medium text-gray-700"
+                    : "text-gray-500"
+              }`}
+            >
+              {fileError
+                ? fileError
+                : attachedFile
+                  ? attachedFile.name
+                  : "Выберите аудио или видео либо перетащите сюда"}
             </span>
           </button>
         </div>
@@ -529,7 +611,8 @@ export function CreateItemModal({
         <div className="pt-1">
           <button
             type="submit"
-            className="rounded-full bg-blue-600 px-6 py-2.5 text-sm font-medium text-white shadow-md shadow-blue-600/20 transition-colors hover:bg-blue-700"
+            disabled={!attachedFile}
+            className="rounded-full bg-blue-600 px-6 py-2.5 text-sm font-medium text-white shadow-md shadow-blue-600/20 transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-600/40 disabled:shadow-none"
           >
             Создать протокол
           </button>

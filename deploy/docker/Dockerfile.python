@@ -30,6 +30,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PATH="/app/services/${SERVICE_NAME}/.venv/bin:$PATH" \
     SERVICE_NAME=${SERVICE_NAME}
 
+# pydub (transcription) needs ffmpeg for chunking / format conversion
+RUN if [ "$SERVICE_NAME" = "transcription" ]; then \
+      apt-get update \
+      && apt-get install -y --no-install-recommends ffmpeg \
+      && rm -rf /var/lib/apt/lists/*; \
+    fi
+
 RUN useradd --create-home --uid 10001 appuser
 WORKDIR /app
 
@@ -54,6 +61,12 @@ ENV UV_LINK_MODE=copy \
     PATH="/root/.local/bin:$PATH" \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /app
+
+RUN if [ "$SERVICE_NAME" = "transcription" ]; then \
+      apt-get update \
+      && apt-get install -y --no-install-recommends ffmpeg \
+      && rm -rf /var/lib/apt/lists/*; \
+    fi
 
 RUN pip install --no-cache-dir uv
 

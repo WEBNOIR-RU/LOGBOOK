@@ -13,13 +13,15 @@ from typing import Any
 
 import httpx
 import redis.asyncio as redis
+from aio_pika.exceptions import AMQPError
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from logbook_common.broker import BrokerSupervisor
 from logbook_common.logging import configure_logging
 from logbook_common.messaging import (
     SERVICE_QUEUES,
     BrokerTopology,
-    connect_broker,
+    UnroutableError,
     publish_command,
 )
 from pydantic import BaseModel, Field
@@ -51,22 +53,25 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         follow_redirects=False,
     )
 
-    try:
-        topology = await connect_broker(settings.rabbitmq_url)
+    async def _on_ready(topology: BrokerTopology) -> None:
         app.state.broker = topology
         logger.info("rabbitmq_ready")
-    except Exception:  # noqa: BLE001 — stub boot should not crash hard
-        logger.exception("rabbitmq_unavailable")
-        app.state.broker = None
+
+    supervisor = BrokerSupervisor(
+        settings.rabbitmq_url,
+        on_ready=_on_ready,
+        prefetch_count=1,
+    )
+    app.state.broker_supervisor = supervisor
+    app.state.broker = None
+    await supervisor.start()
 
     logger.info("gateway_ready")
     yield
 
+    await supervisor.stop()
     await app.state.http.aclose()
     await app.state.redis.aclose()
-    broker: BrokerTopology | None = getattr(app.state, "broker", None)
-    if broker is not None:
-        await broker.connection.close()
 
 
 app = FastAPI(title="LOGBOOK API Gateway", version="0.1.0", lifespan=lifespan)
@@ -96,12 +101,18 @@ async def health() -> dict[str, Any]:
     except Exception:  # noqa: BLE001
         logger.exception("core_api_ping_failed")
 
-    healthy = redis_ok and app.state.broker is not None and core_ok
+    supervisor: BrokerSupervisor | None = getattr(
+        app.state,
+        "broker_supervisor",
+        None,
+    )
+    rabbit_ok = supervisor.connected if supervisor is not None else False
+    healthy = redis_ok and rabbit_ok and core_ok
     return {
         "status": "ok" if healthy else "degraded",
         "service": settings.service_name,
         "redis": redis_ok,
-        "rabbitmq": app.state.broker is not None,
+        "rabbitmq": rabbit_ok,
         "core_api": core_ok,
         "transport": "rabbitmq",
     }
@@ -127,17 +138,30 @@ async def enqueue_command(
     if service_name not in SERVICE_QUEUES:
         raise HTTPException(status_code=404, detail=f"Unknown worker: {service_name}")
 
-    broker: BrokerTopology | None = app.state.broker
+    supervisor: BrokerSupervisor | None = getattr(
+        app.state,
+        "broker_supervisor",
+        None,
+    )
+    broker = supervisor.topology if supervisor is not None else None
     if broker is None:
         raise HTTPException(status_code=503, detail="RabbitMQ unavailable")
 
-    envelope = await publish_command(
-        broker,
-        routing_key=f"{service_name}.{body.action}",
-        action=body.action,
-        payload=body.payload,
-        source="api-gateway",
-    )
+    try:
+        envelope = await publish_command(
+            broker,
+            routing_key=f"{service_name}.{body.action}",
+            action=body.action,
+            payload=body.payload,
+            source="api-gateway",
+        )
+    except (AMQPError, UnroutableError, OSError, TimeoutError) as exc:
+        logger.exception("command_publish_failed service=%s", service_name)
+        raise HTTPException(
+            status_code=503,
+            detail=f"broker publish failed: {exc}",
+        ) from exc
+
     return {
         "status": "queued",
         "service": service_name,

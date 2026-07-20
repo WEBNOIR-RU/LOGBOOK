@@ -17,6 +17,8 @@ export interface AppNotification {
   timeLabel: string;
   unread?: boolean;
   actionLabel?: string;
+  declineLabel?: string;
+  canRespond?: boolean;
 }
 
 const KIND_META: Record<
@@ -50,62 +52,12 @@ const KIND_META: Record<
   },
 };
 
-export const MOCK_NOTIFICATIONS: AppNotification[] = [
-  {
-    id: "n-invite-1",
-    kind: "invite",
-    title: "Анна Кузнецова пригласила вас",
-    body: "Вас добавили в папку «Design Sync». Откройте приглашение, чтобы принять доступ.",
-    timeLabel: "только что",
-    unread: true,
-    actionLabel: "Принять",
-  },
-  {
-    id: "n-share-1",
-    kind: "share",
-    title: "Новый доступ к папке",
-    body: "Игорь Соколов поделился с вами папкой «Sprint Records».",
-    timeLabel: "12 мин",
-    unread: true,
-    actionLabel: "Открыть",
-  },
-  {
-    id: "n-update-1",
-    kind: "update",
-    title: "Обновление ЛОГБУК",
-    body: "Появились общие папки, раздел «Компания» и опрос в поддержке. Загляните в новые возможности.",
-    timeLabel: "сегодня",
-    unread: true,
-  },
-  {
-    id: "n-news-1",
-    kind: "news",
-    title: "Что нового в продукте",
-    body: "Теперь можно собрать папку, перетащив один файл на другой на главной.",
-    timeLabel: "вчера",
-  },
-  {
-    id: "n-invite-2",
-    kind: "invite",
-    title: "Приглашение в компанию",
-    body: "Neural Archive Ltd. предлагает присоединиться к корпоративному пространству.",
-    timeLabel: "2 дня",
-    actionLabel: "Рассмотреть",
-  },
-  {
-    id: "n-system-1",
-    kind: "system",
-    title: "Напоминание о тарифе",
-    body: "На тарифе Pro осталось 72 ГБ свободного места в хранилище.",
-    timeLabel: "3 дня",
-  },
-];
-
 interface NotificationsPanelProps {
   open: boolean;
   notifications: AppNotification[];
   onClose: () => void;
   onAction?: (notification: AppNotification) => void;
+  onDecline?: (notification: AppNotification) => void;
   onMarkAllRead?: () => void;
 }
 
@@ -114,6 +66,7 @@ export function NotificationsPanel({
   notifications,
   onClose,
   onAction,
+  onDecline,
   onMarkAllRead,
 }: NotificationsPanelProps) {
   const titleId = useId();
@@ -213,7 +166,7 @@ export function NotificationsPanel({
               </div>
               <p className="text-[13px] font-bold text-on-surface">Пока тихо</p>
               <p className="mt-1 max-w-xs text-[12px] text-on-surface-variant opacity-60">
-                Здесь появятся приглашения в папки, новости и обновления продукта.
+                Здесь появятся приглашения в папки и компанию.
               </p>
             </div>
           ) : (
@@ -256,7 +209,24 @@ export function NotificationsPanel({
                         <p className="mt-1 text-[12px] leading-relaxed text-on-surface-variant opacity-70">
                           {item.body}
                         </p>
-                        {item.actionLabel && (
+                        {item.canRespond ? (
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => onAction?.(item)}
+                              className="rounded-full bg-[#2563eb] px-3 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-[#1d4ed8]"
+                            >
+                              {item.actionLabel ?? "Принять"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onDecline?.(item)}
+                              className="rounded-full border border-border-muted bg-white px-3 py-1.5 text-[11px] font-bold text-on-surface-variant transition-colors hover:bg-surface-panel"
+                            >
+                              {item.declineLabel ?? "Отклонить"}
+                            </button>
+                          </div>
+                        ) : item.actionLabel ? (
                           <button
                             type="button"
                             onClick={() => onAction?.(item)}
@@ -264,7 +234,7 @@ export function NotificationsPanel({
                           >
                             {item.actionLabel}
                           </button>
-                        )}
+                        ) : null}
                       </div>
                     </div>
                   </li>

@@ -1,20 +1,46 @@
 # services/llm
 
-Воркер платформы LOGBOOK. Бизнес-трафик — **только через RabbitMQ**.
+Воркер LLM-отчётов платформы LOGBOOK. Бизнес-трафик — **только через RabbitMQ**.
 
 ## Роль
 
-- Живёт на приватной сети `backend` (порты на хост **не** публикуются)
-- Consumer очереди команд, события в `logbook.events`
-- HTTP `/health` доступен только внутри Docker-сети
+- Consumer очереди `llm.commands`
+- Генерация markdown-отчёта через RouterAI chat/completions (`action=generate_report`)
+- Результат в `logbook.events` → routing key `llm.generate_report.done`
+- HTTP `/health` только внутри Docker-сети `backend`
 
-## Доступ снаружи
+## Команды
 
-Нет. Вход только через `api-gateway`:
+### `ping`
 
 ```bash
-curl -s -X POST http://localhost:8000/api/v1/commands/llm   -H 'content-type: application/json'   -d '{"action":"ping","payload":{}}'
+curl -s -X POST http://localhost:8080/api/v1/commands/llm \
+  -H 'content-type: application/json' \
+  -d '{"action":"ping","payload":{}}'
 ```
+
+### `generate_report`
+
+Payload: `transcript`, `system_prompt`, опционально `document_id`, `selected_sections`, `template_options`.
+
+```bash
+curl -s -X POST http://localhost:8080/api/v1/commands/llm \
+  -H 'content-type: application/json' \
+  -d '{
+    "action":"generate_report",
+    "payload":{
+      "document_id":1,
+      "transcript":"Обсудили сроки и бюджет.",
+      "system_prompt":"Составь протокол встречи в Markdown."
+    }
+  }'
+```
+
+Смотреть результат: `docker compose logs -f llm` или consumer на `logbook.events`.
+
+## Env
+
+`ROUTERAI_API_KEY`, `ROUTERAI_BASE_URL`, `ROUTERAI_LLM_MODEL`, `TEMPERATURE`
 
 ## Запуск
 

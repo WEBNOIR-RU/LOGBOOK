@@ -1,10 +1,18 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Breadcrumb } from "../../types";
+import {
+  acceptNotification,
+  declineNotification,
+  fetchNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+  type ApiNotification,
+} from "../../lib/api";
 import { Icon } from "../ui/Icon";
 import {
-  MOCK_NOTIFICATIONS,
   NotificationsPanel,
   type AppNotification,
+  type NotificationKind,
 } from "./NotificationsPanel";
 
 interface HeaderProps {
@@ -15,10 +23,55 @@ interface HeaderProps {
   /** Тариф пользователя — кнопка PRO только для Free */
   userPlan?: string;
   onUpgradePro?: () => void;
+  /** Called after accepting a folder/company invite */
+  onInviteAccepted?: () => void;
 }
 
 function isFreePlan(plan: string | undefined): boolean {
   return (plan ?? "").trim().toUpperCase() === "FREE";
+}
+
+function formatRelativeTime(iso: string): string {
+  const created = new Date(iso).getTime();
+  if (Number.isNaN(created)) return "";
+  const diffMs = Date.now() - created;
+  const minutes = Math.floor(diffMs / 60_000);
+  if (minutes < 1) return "только что";
+  if (minutes < 60) return `${minutes} мин`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} ч`;
+  const days = Math.floor(hours / 24);
+  if (days === 1) return "вчера";
+  if (days < 7) return `${days} дн`;
+  return new Date(iso).toLocaleDateString("ru-RU", {
+    day: "numeric",
+    month: "short",
+  });
+}
+
+function mapApiKind(kind: ApiNotification["kind"]): NotificationKind {
+  if (kind === "folder_invite" || kind === "company_invite") return "invite";
+  if (kind === "share") return "share";
+  if (kind === "update") return "update";
+  if (kind === "news") return "news";
+  return "system";
+}
+
+function mapNotification(row: ApiNotification): AppNotification {
+  const canRespond =
+    (row.kind === "folder_invite" || row.kind === "company_invite") &&
+    row.invite_status === "pending";
+  return {
+    id: String(row.id),
+    kind: mapApiKind(row.kind),
+    title: row.title,
+    body: row.body,
+    timeLabel: formatRelativeTime(row.created_at),
+    unread: !row.is_read,
+    canRespond,
+    actionLabel: canRespond ? "Принять" : undefined,
+    declineLabel: canRespond ? "Отклонить" : undefined,
+  };
 }
 
 export function Header({
@@ -27,10 +80,29 @@ export function Header({
   onEditFolder,
   userPlan,
   onUpgradePro,
+  onInviteAccepted,
 }: HeaderProps) {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [notifications, setNotifications] =
-    useState<AppNotification[]>(MOCK_NOTIFICATIONS);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const loadNotifications = useCallback(async () => {
+    try {
+      const rows = await fetchNotifications();
+      setNotifications(rows.map(mapNotification));
+    } catch {
+      setNotifications([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadNotifications();
+  }, [loadNotifications]);
+
+  useEffect(() => {
+    if (!notificationsOpen) return;
+    void loadNotifications();
+  }, [notificationsOpen, loadNotifications]);
 
   const unreadCount = useMemo(
     () => notifications.filter((item) => item.unread).length,
@@ -42,14 +114,61 @@ export function Header({
     setNotifications((current) =>
       current.map((item) => ({ ...item, unread: false })),
     );
+    void markAllNotificationsRead().catch(() => {
+      void loadNotifications();
+    });
   };
 
-  const handleAction = (notification: AppNotification) => {
-    setNotifications((current) =>
-      current.map((item) =>
-        item.id === notification.id ? { ...item, unread: false } : item,
-      ),
-    );
+  const handleAccept = (notification: AppNotification) => {
+    if (busyId) return;
+    const id = Number(notification.id);
+    if (!Number.isFinite(id)) return;
+    setBusyId(notification.id);
+    void (async () => {
+      try {
+        if (notification.canRespond) {
+          const updated = await acceptNotification(id);
+          setNotifications((current) =>
+            current.map((item) =>
+              item.id === notification.id ? mapNotification(updated) : item,
+            ),
+          );
+          onInviteAccepted?.();
+        } else {
+          const updated = await markNotificationRead(id);
+          setNotifications((current) =>
+            current.map((item) =>
+              item.id === notification.id ? mapNotification(updated) : item,
+            ),
+          );
+        }
+      } catch {
+        void loadNotifications();
+      } finally {
+        setBusyId(null);
+      }
+    })();
+  };
+
+  const handleDecline = (notification: AppNotification) => {
+    if (busyId || !notification.canRespond) return;
+    const id = Number(notification.id);
+    if (!Number.isFinite(id)) return;
+    setBusyId(notification.id);
+    void (async () => {
+      try {
+        const updated = await declineNotification(id);
+        setNotifications((current) =>
+          current.map((item) =>
+            item.id === notification.id ? mapNotification(updated) : item,
+          ),
+        );
+      } catch {
+        void loadNotifications();
+      } finally {
+        setBusyId(null);
+      }
+    })();
   };
 
   return (
@@ -128,7 +247,8 @@ export function Header({
         open={notificationsOpen}
         notifications={notifications}
         onClose={() => setNotificationsOpen(false)}
-        onAction={handleAction}
+        onAction={handleAccept}
+        onDecline={handleDecline}
         onMarkAllRead={markAllRead}
       />
     </>

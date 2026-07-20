@@ -1,13 +1,16 @@
 [project]
 name = "transcription"
 version = "0.1.0"
-description = "Сервис транскрибации аудио/видео (stub)."
+description = "Сервис транскрибации аудио через RouterAI (RabbitMQ worker)."
 requires-python = ">=3.12"
 dependencies = [
     "aio-pika>=9.5.0",
     "fastapi>=0.115.0",
+    "httpx>=0.28.0",
     "logbook-common",
+    "prometheus-client>=0.21.0",
     "pydantic-settings>=2.7.0",
+    "pydub>=0.25.1",
     "redis>=5.2.0",
     "uvicorn[standard]>=0.34.0",
 ]

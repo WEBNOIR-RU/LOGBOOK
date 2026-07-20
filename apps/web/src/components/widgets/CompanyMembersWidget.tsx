@@ -35,7 +35,7 @@ interface CompanyMembersWidgetProps {
 
 export function CompanyMembersWidget({
   members,
-  pendingInvites = 1,
+  pendingInvites = 0,
 }: CompanyMembersWidgetProps) {
   const [isOpen, setIsOpen] = useState(false);
   const titleId = useId();

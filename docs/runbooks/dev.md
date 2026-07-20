@@ -46,9 +46,48 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml logs -f transcrip
 ## Пример команды через API
 
 ```bash
-curl -s -X POST http://localhost:8000/api/v1/commands/transcription \
+# ping (echo event)
+curl -s -X POST http://localhost:8080/api/v1/commands/transcription \
   -H 'content-type: application/json' \
   -d '{"action":"ping","payload":{"hello":true}}'
+
+# ASR (RouterAI) — результат в logbook.events: transcription.transcribe.done
+B64=$(base64 -w0 /path/to/meeting.m4a)
+curl -s -X POST http://localhost:8080/api/v1/commands/transcription \
+  -H 'content-type: application/json' \
+  -d "{\"action\":\"transcribe\",\"payload\":{\"filename\":\"meeting.m4a\",\"audio_base64\":\"$B64\",\"document_id\":1}}"
+
+# LLM report — результат: llm.generate_report.done
+curl -s -X POST http://localhost:8080/api/v1/commands/llm \
+  -H 'content-type: application/json' \
+  -d '{"action":"generate_report","payload":{"document_id":1,"transcript":"...","system_prompt":"Составь протокол"}}'
+```
+
+Логи воркеров / events:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml logs -f transcription llm
+```
+
+В `.env` нужны `ROUTERAI_API_KEY` (и при желании `ROUTERAI_MODEL` / `ROUTERAI_LLM_MODEL`). Без ключа health = `degraded`, команды вернут `ok: false` в event.
+
+### Очереди и DLQ
+
+Команды → durable `transcription.commands` / `llm.commands` (и т.д.).
+Результаты → durable `platform.events` (`*.done` / `*.failed`), даже если
+core-api ещё не слушает.
+
+При исчерпании retries (header `x-retry-count`, max 3) сообщение уходит в
+`*.commands.dlq` / `platform.events.dlq`.
+
+`BrokerSupervisor` в gateway и воркерах переподключается сам при обрыве.
+
+После смены аргументов очередей (DLX и т.п.) один раз сбросьте volume:
+
+```bash
+docker compose down
+docker volume rm logbook_rabbitmq_data
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 ```
 
 ## Lint / tests (хост + uv)

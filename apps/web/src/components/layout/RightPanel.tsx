@@ -43,7 +43,7 @@ export function RightPanel({
   promo,
   variant = "default",
   companyMembers = [],
-  pendingInvites = 1,
+  pendingInvites = 0,
   onCreateCalendarEvent,
   onDeleteCalendarEvent,
   onOpenDayRecord,

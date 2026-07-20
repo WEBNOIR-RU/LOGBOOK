@@ -1,11 +1,12 @@
 [project]
 name = "llm"
 version = "0.1.0"
-description = "Сервис LLM-инференса и промптов (stub)."
+description = "Сервис LLM-отчётов через RouterAI (RabbitMQ worker)."
 requires-python = ">=3.12"
 dependencies = [
     "aio-pika>=9.5.0",
     "fastapi>=0.115.0",
+    "httpx>=0.28.0",
     "logbook-common",
     "pydantic-settings>=2.7.0",
     "redis>=5.2.0",

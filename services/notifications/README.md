@@ -4,16 +4,19 @@
 
 ## Роль
 
-- Живёт на приватной сети `backend` (порты на хост **не** публикуются)
-- Consumer очереди команд, события в `logbook.events`
-- HTTP `/health` доступен только внутри Docker-сети
+- Consumer очереди `notifications.commands`
+- Action `deliver` — best-effort доставка (сейчас log + ack; inbox уже в Postgres от core-api)
+- Action `ping` — health echo
+- HTTP `/health` только внутри Docker-сети
 
 ## Доступ снаружи
 
-Нет. Вход только через `api-gateway`:
+Нет. Команды через `api-gateway` или publish из `core-api`:
 
 ```bash
-curl -s -X POST http://localhost:8000/api/v1/commands/notifications   -H 'content-type: application/json'   -d '{"action":"ping","payload":{}}'
+curl -s -X POST http://localhost:8080/api/v1/commands/notifications \
+  -H 'content-type: application/json' \
+  -d '{"action":"deliver","payload":{"notification_id":1,"user_id":2,"kind":"folder_invite"}}'
 ```
 
 ## Запуск

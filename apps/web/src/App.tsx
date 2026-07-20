@@ -59,17 +59,18 @@ import { VkCompletePage } from "./components/auth/VkCompletePage";
 import { useDragSession } from "./hooks/useDragSession";
 import { getAuthSnapshot, subscribeAuth } from "./lib/auth";
 import {
-  addFolderMember,
   createCalendarEventApi,
   createFolderApi,
   deleteCalendarEventApi,
   fetchCalendarEvents,
+  fetchCompanyPendingInviteCount,
   fetchDocumentDetail,
   fetchDocuments,
   fetchFolderDocuments,
   fetchFolders,
   fetchMe,
   fetchWorkspaces,
+  inviteFolderMember,
   removeFolderMember,
   updateCalendarEventApi,
 } from "./lib/api";
@@ -136,6 +137,8 @@ function AppLayout() {
     "pending",
   );
   const [workspaceId, setWorkspaceId] = useState<number | null>(null);
+  const [companyId, setCompanyId] = useState<number | null>(null);
+  const [pendingCompanyInvites, setPendingCompanyInvites] = useState(0);
   const [calendarEventList, setCalendarEventList] = useState<CalendarEvent[]>(
     [],
   );
@@ -214,16 +217,27 @@ function AppLayout() {
         ];
 
         setWorkspaceId(workspace.id);
+        setCompanyId(workspace.company_id);
         setUserProfile(mapMeToUser(me, seedUser));
         setAreasList(mapFoldersToAreas(folders, allDocs));
         setDocumentsList(allDocs.map(mapDocumentListItem));
         setCalendarEventList(personalEvents.map(mapApiCalendarEvent));
         setCompanyCalendarEventList(companyEvents.map(mapApiCalendarEvent));
         setArchiveSource("api");
+        try {
+          const pending = await fetchCompanyPendingInviteCount(
+            workspace.company_id,
+          );
+          if (!cancelled) setPendingCompanyInvites(pending.count);
+        } catch {
+          if (!cancelled) setPendingCompanyInvites(0);
+        }
       } catch {
         if (cancelled) return;
         const snapshot = loadArchive(seedAreas, seedDocuments);
         setWorkspaceId(null);
+        setCompanyId(null);
+        setPendingCompanyInvites(0);
         setAreasList(snapshot.areas);
         setDocumentsList(snapshot.documents);
         setCalendarEventList([]);
@@ -545,6 +559,39 @@ function AppLayout() {
     [workspaceId],
   );
 
+  const reloadFoldersAfterInvite = useCallback(async () => {
+    if (workspaceId == null) return;
+    try {
+      const folders = await fetchFolders(workspaceId);
+      const invitedFolders = folders.filter(
+        (folder) =>
+          folder.origin === "invited" && folder.workspace_id !== workspaceId,
+      );
+      const invitedDocLists = await Promise.all(
+        invitedFolders.map((folder) => fetchFolderDocuments(folder.id)),
+      );
+      const docs = await fetchDocuments(workspaceId);
+      const allDocs = [
+        ...docs,
+        ...invitedDocLists
+          .flat()
+          .filter((doc) => !docs.some((existing) => existing.id === doc.id)),
+      ];
+      setAreasList(mapFoldersToAreas(folders, allDocs));
+      setDocumentsList(allDocs.map(mapDocumentListItem));
+      if (companyId != null) {
+        try {
+          const pending = await fetchCompanyPendingInviteCount(companyId);
+          setPendingCompanyInvites(pending.count);
+        } catch {
+          /* keep */
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [companyId, workspaceId]);
+
   const handleShareFolder = useCallback(
     (shareAreaId: string, userId: number, displayName: string) => {
       if (workspaceId == null) {
@@ -564,9 +611,8 @@ function AppLayout() {
 
       void (async () => {
         try {
-          await addFolderMember(folderId, userId);
-          await refreshFolderFromApi(folderId);
-          setToastMessage(`Приглашён: ${displayName}`);
+          await inviteFolderMember(folderId, userId);
+          setToastMessage(`Приглашение отправлено: ${displayName}`);
         } catch (error) {
           const message =
             error instanceof Error ? error.message : "Не удалось пригласить";
@@ -574,7 +620,7 @@ function AppLayout() {
         }
       })();
     },
-    [refreshFolderFromApi, workspaceId],
+    [workspaceId],
   );
 
   const handleRemoveMember = useCallback(
@@ -1249,6 +1295,7 @@ function AppLayout() {
           <CompanyView
             companyName={companyName}
             memberCount={companyMembers.length}
+            pendingInvites={pendingCompanyInvites}
             folders={companyFolders}
             documents={companyDocumentsList}
             selectedFolderId={selectedCompanyFolderId}
@@ -1340,6 +1387,9 @@ function AppLayout() {
             }
             userPlan={userProfile.plan}
             onUpgradePro={() => navigate("/profile/plans")}
+            onInviteAccepted={() => {
+              void reloadFoldersAfterInvite();
+            }}
           />
           <div className="flex min-h-0 flex-grow overflow-hidden">
             <div className="relative h-full min-h-0 w-[72%] shrink-0 overflow-hidden min-[1800px]:w-[68%]">
@@ -1399,6 +1449,7 @@ function AppLayout() {
                       : "default"
               }
               companyMembers={companyMembers}
+              pendingInvites={pendingCompanyInvites}
               onCreateCalendarEvent={handleCreateCalendarEvent}
               onDeleteCalendarEvent={handleDeleteCalendarEvent}
               onOpenDayRecord={openCalendarDayRecord}
