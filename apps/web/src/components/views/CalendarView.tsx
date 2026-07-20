@@ -186,12 +186,12 @@ export function CalendarView({
 
   return (
     <div className="relative flex h-full min-h-0 w-[72%] flex-col overflow-hidden pt-[5px] pr-[5px] pb-4 pl-4 min-[1800px]:w-[68%]">
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="mr-auto flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1.5 min-[1920px]:gap-2">
+        <div className="mr-auto flex items-center gap-1.5 min-[1920px]:gap-2">
           <button
             type="button"
             onClick={goToday}
-            className="h-8 rounded-full border border-border-muted bg-white px-3 text-[11px] font-bold transition-colors hover:bg-surface-container min-[1800px]:h-9"
+            className="h-8 rounded-full border border-border-muted bg-white px-3 text-[11px] font-bold transition-colors hover:bg-surface-container min-[1920px]:h-9"
           >
             Сегодня
           </button>
@@ -199,7 +199,7 @@ export function CalendarView({
             <button
               type="button"
               onClick={goPrev}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-on-surface transition-colors hover:bg-black/5 min-[1800px]:h-9 min-[1800px]:w-9"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-on-surface transition-colors hover:bg-black/5 min-[1920px]:h-9 min-[1920px]:w-9"
               aria-label="Назад"
             >
               <Icon name="chevron_left" className="text-[16px]" />
@@ -207,13 +207,13 @@ export function CalendarView({
             <button
               type="button"
               onClick={goNext}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-on-surface transition-colors hover:bg-black/5 min-[1800px]:h-9 min-[1800px]:w-9"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-on-surface transition-colors hover:bg-black/5 min-[1920px]:h-9 min-[1920px]:w-9"
               aria-label="Вперёд"
             >
               <Icon name="chevron_right" className="text-[16px]" />
             </button>
           </div>
-          <h2 className="text-[15px] font-bold text-on-surface min-[1800px]:text-[17px]">
+          <h2 className="text-[15px] font-bold text-on-surface min-[1920px]:text-[17px]">
             {heading}
           </h2>
         </div>
@@ -230,7 +230,7 @@ export function CalendarView({
               type="button"
               onClick={() => setMode(value)}
               className={[
-                "h-7 rounded-full px-3 text-[11px] font-bold transition-colors min-[1800px]:h-8",
+                "h-7 rounded-full px-3 text-[11px] font-bold transition-colors min-[1920px]:h-8",
                 mode === value
                   ? "bg-primary text-on-primary"
                   : "text-on-surface-variant hover:bg-surface-container",
@@ -244,14 +244,14 @@ export function CalendarView({
         <button
           type="button"
           onClick={() => openCreate()}
-          className="flex h-8 items-center gap-1.5 rounded-full bg-primary px-3 text-[11px] font-bold text-on-primary transition-opacity hover:opacity-90 min-[1800px]:h-9"
+          className="flex h-8 items-center gap-1.5 rounded-full bg-primary px-3 text-[11px] font-bold text-on-primary transition-opacity hover:opacity-90 min-[1920px]:h-9 min-[1920px]:px-3.5"
         >
           <Icon name="add" className="text-[13px]" />
           Событие
         </button>
       </div>
 
-      <div className="flex min-h-0 flex-1 gap-3 overflow-hidden">
+      <div className="flex min-h-0 flex-1 gap-3 overflow-hidden pt-[5px]">
         <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border border-border-muted bg-white shadow-sm">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
