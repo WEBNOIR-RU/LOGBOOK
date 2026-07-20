@@ -294,47 +294,76 @@ export function CalendarView({
 
         <aside className="hidden w-[220px] shrink-0 flex-col overflow-hidden rounded-xl border border-border-muted bg-white shadow-sm min-[1400px]:flex">
           <div className="border-b border-border-muted px-3 py-2.5">
-            <p className="text-[11px] font-bold text-on-surface">
-              {selectedDate.getDate()}{" "}
-              {monthNominative(selectedDate.getMonth()).toLowerCase()}
-            </p>
-            <p className="text-[10px] text-on-surface-variant opacity-55">
-              {selectedEvents.length === 0
-                ? "Нет событий"
-                : `${selectedEvents.length} на этот день`}
-            </p>
-          </div>
-          <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2">
-            {selectedEvents.length === 0 ? (
-              <button
-                type="button"
-                onClick={() => openCreate(formatDateKey(selectedDate))}
-                className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-border-muted px-2 py-4 text-[11px] font-bold text-on-surface-variant transition-colors hover:border-accent-blue/40 hover:text-accent-blue"
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={formatDateKey(selectedDate)}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.18, ease: [0.2, 1, 0.2, 1] }}
               >
-                <Icon name="add" className="text-[12px]" />
-                Добавить
-              </button>
-            ) : (
-              selectedEvents.map((event) => (
-                <button
-                  key={event.id}
-                  type="button"
-                  onClick={() => openEdit(event)}
-                  className={[
-                    "flex w-full flex-col gap-0.5 rounded-lg border px-2.5 py-2 text-left transition-opacity hover:opacity-90",
-                    eventAccentClass(event.status),
-                  ].join(" ")}
-                >
-                  <span className="truncate text-[11px] font-bold">
-                    {event.title}
-                  </span>
-                  <span className="text-[10px] opacity-70">
-                    {event.time}
-                    {event.endTime ? `–${event.endTime}` : ""} · {event.status}
-                  </span>
-                </button>
-              ))
-            )}
+                <p className="text-[11px] font-bold text-on-surface">
+                  {selectedDate.getDate()}{" "}
+                  {monthNominative(selectedDate.getMonth()).toLowerCase()}
+                </p>
+                <p className="text-[10px] text-on-surface-variant opacity-55">
+                  {selectedEvents.length === 0
+                    ? "Нет событий"
+                    : `${selectedEvents.length} на этот день`}
+                </p>
+              </motion.div>
+            </AnimatePresence>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto p-2">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={formatDateKey(selectedDate)}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.2, ease: [0.2, 1, 0.2, 1] }}
+                className="space-y-1.5"
+              >
+                {selectedEvents.length === 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => openCreate(formatDateKey(selectedDate))}
+                    className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-border-muted px-2 py-4 text-[11px] font-bold text-on-surface-variant transition-colors hover:border-accent-blue/40 hover:text-accent-blue"
+                  >
+                    <Icon name="add" className="text-[12px]" />
+                    Добавить
+                  </button>
+                ) : (
+                  selectedEvents.map((event, index) => (
+                    <motion.button
+                      key={event.id}
+                      type="button"
+                      initial={{ opacity: 0, y: 10, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      transition={{
+                        duration: 0.22,
+                        delay: index * 0.045,
+                        ease: [0.2, 1, 0.2, 1],
+                      }}
+                      onClick={() => openEdit(event)}
+                      className={[
+                        "flex w-full flex-col gap-0.5 rounded-lg border px-2.5 py-2 text-left transition-opacity hover:opacity-90",
+                        eventAccentClass(event.status),
+                      ].join(" ")}
+                    >
+                      <span className="truncate text-[11px] font-bold">
+                        {event.title}
+                      </span>
+                      <span className="text-[10px] opacity-70">
+                        {event.time}
+                        {event.endTime ? `–${event.endTime}` : ""} ·{" "}
+                        {event.status}
+                      </span>
+                    </motion.button>
+                  ))
+                )}
+              </motion.div>
+            </AnimatePresence>
           </div>
         </aside>
       </div>
@@ -550,36 +579,53 @@ function MonthGrid({
           const dayEvents = eventsForDateKey(events, dateKey);
           const isToday = isSameDay(cell.date, today);
           const isSelected = isSameDay(cell.date, selectedDate);
-          const preview = dayEvents.slice(0, 3);
+          const hasExtra = dayEvents.length > 2;
+          const preview = dayEvents.slice(0, hasExtra ? 2 : 3);
           const extra = dayEvents.length - preview.length;
 
           return (
             <div
               key={dateKey}
+              role="button"
+              tabIndex={0}
+              onClick={() => onSelectDate(cell.date)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  onSelectDate(cell.date);
+                }
+              }}
               className={[
-                "group flex min-h-0 flex-col border-b border-l border-border-muted p-1.5 first:border-l-0",
-                cell.inMonth ? "bg-white" : "bg-surface-panel/80",
-                isSelected ? "bg-accent-blue/[0.04]" : "",
+                "group flex min-h-0 cursor-pointer flex-col border-b border-l border-border-muted p-1.5 first:border-l-0 transition-colors",
+                isSelected
+                  ? "bg-accent-blue/[0.08] ring-1 ring-inset ring-accent-blue/25"
+                  : cell.inMonth
+                    ? "bg-white hover:bg-black/[0.02]"
+                    : "bg-surface-panel/80 hover:bg-black/[0.02]",
               ].join(" ")}
             >
-              <div className="mb-1 flex items-center justify-between gap-1">
-                <button
-                  type="button"
-                  onClick={() => onSelectDate(cell.date)}
+              <div className="mb-1 flex shrink-0 items-center justify-between gap-1">
+                <span
                   className={[
-                    "flex h-7 w-7 items-center justify-center rounded-full text-[12px] font-bold transition-colors",
+                    "flex h-7 w-7 items-center justify-center rounded-full text-[12px] font-bold",
                     isToday
                       ? "bg-accent-blue text-white"
-                      : cell.inMonth
-                        ? "text-on-surface hover:bg-black/5"
-                        : "text-on-surface/30 hover:bg-black/5",
+                      : isSelected
+                        ? "bg-primary text-on-primary"
+                        : cell.inMonth
+                          ? "text-on-surface"
+                          : "text-on-surface/30",
                   ].join(" ")}
                 >
                   {cell.date.getDate()}
-                </button>
+                </span>
                 <button
                   type="button"
-                  onClick={() => onCreateAt(dateKey)}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onSelectDate(cell.date);
+                    onCreateAt(dateKey);
+                  }}
                   className="flex h-6 w-6 items-center justify-center rounded-full text-on-surface/30 opacity-0 transition-all hover:bg-accent-blue/10 hover:text-accent-blue group-hover:opacity-100"
                   aria-label="Добавить событие"
                 >
@@ -587,17 +633,18 @@ function MonthGrid({
                 </button>
               </div>
 
-              <div className="min-h-0 flex-1 space-y-0.5 overflow-hidden">
+              <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-hidden">
                 {preview.map((event) => (
                   <button
                     key={event.id}
                     type="button"
-                    onClick={() => {
+                    onClick={(clickEvent) => {
+                      clickEvent.stopPropagation();
                       onSelectDate(cell.date);
                       onEditEvent(event);
                     }}
                     className={[
-                      "flex w-full items-center gap-1 truncate rounded px-1 py-0.5 text-left text-[10px] font-bold",
+                      "flex w-full shrink-0 items-center gap-1 truncate rounded px-1 py-0.5 text-left text-[10px] font-bold",
                       eventAccentClass(event.status),
                     ].join(" ")}
                   >
@@ -606,9 +653,16 @@ function MonthGrid({
                   </button>
                 ))}
                 {extra > 0 && (
-                  <p className="px-1 text-[9px] font-bold text-on-surface/40">
+                  <button
+                    type="button"
+                    onClick={(clickEvent) => {
+                      clickEvent.stopPropagation();
+                      onSelectDate(cell.date);
+                    }}
+                    className="mt-auto shrink-0 px-1 py-0.5 text-left text-[10px] font-bold text-accent-blue hover:underline"
+                  >
                     ещё {extra}
-                  </p>
+                  </button>
                 )}
               </div>
             </div>

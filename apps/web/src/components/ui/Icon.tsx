@@ -57,6 +57,14 @@ const ICON_MAP: Record<string, string> = {
   apple: "apple",
   chat: "chat-dots",
   shuffle: "shuffle",
+  copy: "clipboard",
+  send: "send-fill",
+  more_vert: "three-dots-vertical",
+  more_horiz: "three-dots",
+  attach: "paperclip",
+  mic: "mic",
+  thumb_up: "hand-thumbs-up",
+  thumb_down: "hand-thumbs-down",
 };
 
 const FILLED_MAP: Record<string, string> = {

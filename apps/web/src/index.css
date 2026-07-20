@@ -430,3 +430,28 @@ aside[data-collapsed="true"] .group\/logo:hover .expand-arrow {
   color: #0b57d0 !important;
   transform: scale(1.05);
 }
+
+@keyframes logbook-typing {
+  0%,
+  80%,
+  100% {
+    transform: scale(0.55);
+    opacity: 0.35;
+  }
+  40% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.logbook-typing-dot {
+  animation: logbook-typing 1.35s infinite ease-in-out both;
+}
+
+.logbook-typing-dot:nth-child(1) {
+  animation-delay: -0.28s;
+}
+
+.logbook-typing-dot:nth-child(2) {
+  animation-delay: -0.14s;
+}
