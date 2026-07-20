@@ -47,23 +47,25 @@ export function CompanyMembersWidget({
       <button
         type="button"
         onClick={() => setIsOpen(true)}
-        className="w-full space-y-3 rounded-xl border border-border-muted bg-white p-4 text-left shadow-sm transition-colors hover:bg-surface-panel/60"
+        className="w-full space-y-3 rounded-lg border border-blue-100/70 bg-gradient-to-b from-blue-50/40 via-white to-white p-4 text-left shadow-sm transition-colors hover:from-blue-50/55 hover:to-white"
         aria-haspopup="dialog"
         aria-expanded={isOpen}
       >
         <div className="flex items-end justify-between gap-2">
-          <span className="text-[8px] font-bold uppercase tracking-widest opacity-50">
+          <span className="text-[8px] font-bold uppercase tracking-widest text-on-surface-variant opacity-50">
             Сотрудники
           </span>
-          <span className="text-[9px] font-bold">{formatMemberCount(members.length)}</span>
+          <span className="text-[9px] font-bold text-on-surface">
+            {formatMemberCount(members.length)}
+          </span>
         </div>
 
-        <div className="flex min-h-[72px] items-center justify-between gap-3 rounded-lg bg-surface-panel px-3 py-3">
+        <div className="flex min-h-[72px] items-center justify-between gap-3 rounded-lg border border-blue-50 bg-white/80 px-3 py-3">
           <div className="flex items-center">
             {preview.map((member, index) => (
               <div
                 key={member.id}
-                className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-white bg-gemini-bg text-[12px] font-bold text-gemini-muted shadow-sm"
+                className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-white bg-blue-50 text-[12px] font-bold text-on-surface shadow-sm"
                 style={{ marginLeft: index === 0 ? 0 : -12 }}
                 title={member.name}
               >
@@ -86,17 +88,21 @@ export function CompanyMembersWidget({
         </div>
 
         <div className="grid grid-cols-2 gap-1.5">
-          <div className="flex items-center justify-between gap-2 rounded-md border border-black/5 bg-surface-panel px-2.5 py-2">
-            <p className="text-[9px] font-bold uppercase tracking-wide opacity-40">
+          <div className="flex items-center justify-between gap-2 rounded-md border border-blue-50 bg-white/80 px-2.5 py-2">
+            <p className="text-[9px] font-bold uppercase tracking-wide text-on-surface-variant opacity-45">
               В компании
             </p>
-            <p className="text-[15px] font-bold leading-none">{members.length}</p>
+            <p className="text-[15px] font-bold leading-none text-on-surface">
+              {members.length}
+            </p>
           </div>
-          <div className="flex items-center justify-between gap-2 rounded-md border border-black/5 bg-surface-panel px-2.5 py-2">
-            <p className="text-[9px] font-bold uppercase tracking-wide opacity-40">
+          <div className="flex items-center justify-between gap-2 rounded-md border border-blue-50 bg-white/80 px-2.5 py-2">
+            <p className="text-[9px] font-bold uppercase tracking-wide text-on-surface-variant opacity-45">
               Приглашения
             </p>
-            <p className="text-[15px] font-bold leading-none">{pendingInvites}</p>
+            <p className="text-[15px] font-bold leading-none text-on-surface">
+              {pendingInvites}
+            </p>
           </div>
         </div>
       </button>

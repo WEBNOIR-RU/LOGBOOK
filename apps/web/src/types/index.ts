@@ -99,6 +99,8 @@ export interface Document {
   title: string;
   tag: DocumentTag;
   areaId?: string;
+  /** Папка компании (корпоративный архив) */
+  companyFolderId?: string;
   /** Закреплён в начале списка */
   pinned?: boolean;
   /** Отчёт в Markdown, сформированный ЛЛМ по транскрибации */

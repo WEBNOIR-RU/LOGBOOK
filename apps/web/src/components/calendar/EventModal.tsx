@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   createCalendarEventId,
   defaultEndTime,
@@ -47,9 +47,11 @@ export function EventModal({
   const [status, setStatus] = useState<string>("Запланировано");
   const [description, setDescription] = useState("");
   const [hasError, setHasError] = useState(false);
+  const editingIdRef = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     if (!open) return;
+    editingIdRef.current = mode === "edit" ? initial?.id : undefined;
     const start = initial?.time ?? defaultTime;
     setTitle(initial?.title ?? "");
     setDateKey(initial?.dateKey ?? defaultDateKey ?? formatDateKey(new Date()));
@@ -58,7 +60,7 @@ export function EventModal({
     setStatus(initial?.status ?? "Запланировано");
     setDescription(initial?.description ?? "");
     setHasError(false);
-  }, [open, initial, defaultDateKey, defaultTime]);
+  }, [open, mode, initial, defaultDateKey, defaultTime]);
 
   const handleSubmit = () => {
     const nextTitle = title.trim();
@@ -77,7 +79,7 @@ export function EventModal({
         status,
         description: description.trim(),
       },
-      mode === "edit" ? initial?.id : undefined,
+      editingIdRef.current,
     );
   };
 
@@ -234,10 +236,10 @@ export function EventModal({
 
 export function buildEventFromPayload(
   payload: EventFormPayload,
-  id = createCalendarEventId(),
+  id?: string,
 ): CalendarEvent {
   return {
-    id,
+    id: id ?? createCalendarEventId(),
     title: payload.title,
     dateKey: payload.dateKey,
     time: payload.time,

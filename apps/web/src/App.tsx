@@ -14,9 +14,12 @@ import {
   areas as seedAreas,
   breadcrumb,
   calendarEvents as seedCalendarEvents,
-  companyFolders,
+  companyCalendarEvents as seedCompanyCalendarEvents,
+  companyDocuments as seedCompanyDocuments,
+  companyFolders as seedCompanyFolders,
   companyMembers,
   companyName,
+  companyStorageStats,
   currentUser,
   documents as seedDocuments,
   promoCard,
@@ -38,6 +41,8 @@ import { Toast } from "./components/ui/Toast";
 import { useDragSession } from "./hooks/useDragSession";
 import { AnimatePresence, motion } from "motion/react";
 import {
+  createCompanyDocument,
+  createCompanyFolder,
   createDocument,
   createEmptyArea,
   moveDocument,
@@ -45,25 +50,36 @@ import {
   removeAreaMember,
   suggestMergedFolderTitle,
   syncAreaFileCounts,
+  syncCompanyFolderFileCounts,
 } from "./lib/archive";
 import { isProfileTab, navFromPathname, pathForNav } from "./lib/routes";
 import {
   loadArchive,
   loadCalendarEvents,
+  loadCompanyCalendarEvents,
+  loadCompanyDocuments,
+  loadCompanyFolders,
   saveArchive,
   saveCalendarEvents,
+  saveCompanyCalendarEvents,
+  saveCompanyDocuments,
+  saveCompanyFolders,
 } from "./lib/storage";
 
 function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { areaId, tab, documentId } = useParams();
+  const { areaId, tab, documentId, folderId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const activeNav = navFromPathname(location.pathname);
   const selectedAreaId = activeNav === "areas" && areaId ? areaId : null;
   const selectedDocumentId =
     activeNav === "areas" && documentId ? documentId : null;
+  const selectedCompanyFolderId =
+    activeNav === "folders" && folderId ? folderId : null;
+  const selectedCompanyDocumentId =
+    activeNav === "folders" && documentId ? documentId : null;
   const searchQuery = searchParams.get("q") ?? "";
   const folderFilter =
     activeNav === "areas" && searchParams.get("filter") === "shared"
@@ -80,6 +96,15 @@ function AppLayout() {
   const [calendarEventList, setCalendarEventList] = useState<CalendarEvent[]>(
     () => loadCalendarEvents(seedCalendarEvents),
   );
+  const [companyDocumentsList, setCompanyDocumentsList] = useState(() =>
+    loadCompanyDocuments(seedCompanyDocuments),
+  );
+  const [companyFoldersList, setCompanyFoldersList] = useState(() =>
+    loadCompanyFolders(seedCompanyFolders),
+  );
+  const [companyCalendarEventList, setCompanyCalendarEventList] = useState<
+    CalendarEvent[]
+  >(() => loadCompanyCalendarEvents(seedCompanyCalendarEvents));
   const [rootDropActive, setRootDropActive] = useState(false);
   const [folderDropId, setFolderDropId] = useState<string | null>(null);
   const [isEditFolderOpen, setIsEditFolderOpen] = useState(false);
@@ -93,6 +118,12 @@ function AppLayout() {
     [areasList, documentsList],
   );
 
+  const companyFolders = useMemo(
+    () =>
+      syncCompanyFolderFileCounts(companyFoldersList, companyDocumentsList),
+    [companyFoldersList, companyDocumentsList],
+  );
+
   useEffect(() => {
     saveArchive(areasList, documentsList);
   }, [areasList, documentsList]);
@@ -100,6 +131,18 @@ function AppLayout() {
   useEffect(() => {
     saveCalendarEvents(calendarEventList);
   }, [calendarEventList]);
+
+  useEffect(() => {
+    saveCompanyDocuments(companyDocumentsList);
+  }, [companyDocumentsList]);
+
+  useEffect(() => {
+    saveCompanyFolders(companyFoldersList);
+  }, [companyFoldersList]);
+
+  useEffect(() => {
+    saveCompanyCalendarEvents(companyCalendarEventList);
+  }, [companyCalendarEventList]);
 
   useEffect(() => {
     if (!selectedAreaId) {
@@ -130,6 +173,55 @@ function AppLayout() {
       navigate(`/folder/${doc.areaId}/doc/${doc.id}`, { replace: true });
     }
   }, [documentsList, navigate, selectedAreaId, selectedDocumentId]);
+
+  useEffect(() => {
+    if (!selectedCompanyFolderId) return;
+    const exists = companyFolders.some(
+      (folder) => folder.id === selectedCompanyFolderId,
+    );
+    if (!exists) {
+      navigate("/company", { replace: true });
+    }
+  }, [companyFolders, navigate, selectedCompanyFolderId]);
+
+  useEffect(() => {
+    if (!selectedCompanyDocumentId) return;
+    const doc = companyDocumentsList.find(
+      (item) => item.id === selectedCompanyDocumentId,
+    );
+    if (!doc) {
+      navigate(
+        selectedCompanyFolderId
+          ? `/company/folder/${selectedCompanyFolderId}`
+          : "/company",
+        { replace: true },
+      );
+      return;
+    }
+    if (
+      selectedCompanyFolderId &&
+      doc.companyFolderId !== selectedCompanyFolderId
+    ) {
+      if (doc.companyFolderId) {
+        navigate(`/company/folder/${doc.companyFolderId}/doc/${doc.id}`, {
+          replace: true,
+        });
+      } else {
+        navigate(`/company/doc/${doc.id}`, { replace: true });
+      }
+      return;
+    }
+    if (!selectedCompanyFolderId && doc.companyFolderId) {
+      navigate(`/company/folder/${doc.companyFolderId}/doc/${doc.id}`, {
+        replace: true,
+      });
+    }
+  }, [
+    companyDocumentsList,
+    navigate,
+    selectedCompanyDocumentId,
+    selectedCompanyFolderId,
+  ]);
 
   useEffect(() => {
     if (activeNav !== "profile") return;
@@ -267,9 +359,11 @@ function AppLayout() {
   }, []);
 
   const handleUpdateCalendarEvent = useCallback((event: CalendarEvent) => {
-    setCalendarEventList((current) =>
-      current.map((item) => (item.id === event.id ? event : item)),
-    );
+    setCalendarEventList((current) => {
+      const exists = current.some((item) => item.id === event.id);
+      if (!exists) return [...current, event];
+      return current.map((item) => (item.id === event.id ? event : item));
+    });
     setToastMessage("Событие обновлено");
   }, []);
 
@@ -390,6 +484,113 @@ function AppLayout() {
     },
     [],
   );
+
+  const handleCompanyFolderSelect = useCallback(
+    (openFolderId: string) => {
+      navigate(`/company/folder/${openFolderId}`);
+    },
+    [navigate],
+  );
+
+  const handleCompanyNavigateHome = useCallback(() => {
+    navigate("/company");
+  }, [navigate]);
+
+  const handleCreateCompanyFolder = useCallback(
+    (title: string, teamLabel: string, coverUrl?: string) => {
+      const folder = createCompanyFolder(title, teamLabel, coverUrl);
+      setCompanyFoldersList((current) => [...current, folder]);
+      setToastMessage("Папка компании создана");
+      navigate(`/company/folder/${folder.id}`);
+    },
+    [navigate],
+  );
+
+  const handleOpenCompanyDocument = useCallback(
+    (openDocumentId: string) => {
+      const doc = companyDocumentsList.find(
+        (item) => item.id === openDocumentId,
+      );
+      if (!doc) return;
+      if (doc.companyFolderId) {
+        navigate(`/company/folder/${doc.companyFolderId}/doc/${doc.id}`);
+        return;
+      }
+      navigate(`/company/doc/${doc.id}`);
+    },
+    [companyDocumentsList, navigate],
+  );
+
+  const handleCloseCompanyDocument = useCallback(() => {
+    if (selectedCompanyFolderId) {
+      navigate(`/company/folder/${selectedCompanyFolderId}`);
+      return;
+    }
+    navigate("/company");
+  }, [navigate, selectedCompanyFolderId]);
+
+  const handleAddCompanyFile = useCallback(
+    (title: string, targetFolderId: string | null, tag: DocumentTag) => {
+      setCompanyDocumentsList((current) => [
+        ...current,
+        createCompanyDocument(title, targetFolderId, tag),
+      ]);
+    },
+    [],
+  );
+
+  const handleDeleteCompanyFile = useCallback(
+    (deleteDocumentId: string) => {
+      setCompanyDocumentsList((current) =>
+        current.filter((doc) => doc.id !== deleteDocumentId),
+      );
+      if (selectedCompanyDocumentId === deleteDocumentId) {
+        navigate(
+          selectedCompanyFolderId
+            ? `/company/folder/${selectedCompanyFolderId}`
+            : "/company",
+        );
+      }
+    },
+    [navigate, selectedCompanyDocumentId, selectedCompanyFolderId],
+  );
+
+  const handleTogglePinCompanyDocument = useCallback(
+    (toggleDocumentId: string) => {
+      setCompanyDocumentsList((current) =>
+        current.map((doc) =>
+          doc.id === toggleDocumentId
+            ? { ...doc, pinned: !doc.pinned }
+            : doc,
+        ),
+      );
+    },
+    [],
+  );
+
+  const handleUpdateCompanyDocumentReport = useCallback(
+    (updateDocumentId: string, reportMarkdown: string) => {
+      setCompanyDocumentsList((current) =>
+        current.map((doc) =>
+          doc.id === updateDocumentId ? { ...doc, reportMarkdown } : doc,
+        ),
+      );
+      setToastMessage("Отчёт обновлён");
+    },
+    [],
+  );
+
+  const handleCompanyNavigateRoot = useCallback(() => {
+    if (selectedCompanyDocumentId && selectedCompanyFolderId) {
+      navigate(`/company/folder/${selectedCompanyFolderId}`);
+      return;
+    }
+    if (selectedCompanyDocumentId) {
+      navigate("/company");
+      return;
+    }
+    navigate("/company");
+  }, [navigate, selectedCompanyDocumentId, selectedCompanyFolderId]);
 
   const handleMoveFile = useCallback(
     (
@@ -513,6 +714,16 @@ function AppLayout() {
     [documentsList, selectedDocumentId],
   );
 
+  const selectedCompanyDocument = useMemo(
+    () =>
+      selectedCompanyDocumentId
+        ? (companyDocumentsList.find(
+            (doc) => doc.id === selectedCompanyDocumentId,
+          ) ?? null)
+        : null,
+    [companyDocumentsList, selectedCompanyDocumentId],
+  );
+
   const documentChatDocuments = useMemo(() => {
     if (selectedDocument) return [selectedDocument];
     if (selectedAreaId) {
@@ -521,7 +732,41 @@ function AppLayout() {
     return [];
   }, [documentsList, selectedAreaId, selectedDocument]);
 
+  const companyDocumentChatDocuments = useMemo(() => {
+    if (selectedCompanyDocument) return [selectedCompanyDocument];
+    if (selectedCompanyFolderId) {
+      return companyDocumentsList.filter(
+        (doc) => doc.companyFolderId === selectedCompanyFolderId,
+      );
+    }
+    return [];
+  }, [
+    companyDocumentsList,
+    selectedCompanyDocument,
+    selectedCompanyFolderId,
+  ]);
+
   const currentBreadcrumb = useMemo(() => {
+    if (activeNav === "folders" && selectedCompanyDocument) {
+      const folder = selectedCompanyDocument.companyFolderId
+        ? companyFolders.find(
+            (item) => item.id === selectedCompanyDocument.companyFolderId,
+          )
+        : null;
+      return {
+        parent: folder?.title ?? companyName,
+        current: selectedCompanyDocument.title,
+      };
+    }
+    if (activeNav === "folders" && selectedCompanyFolderId) {
+      const folder = companyFolders.find(
+        (item) => item.id === selectedCompanyFolderId,
+      );
+      return {
+        parent: companyName,
+        current: folder?.title ?? "Папка",
+      };
+    }
     if (activeNav === "areas" && selectedDocument) {
       const folder = selectedDocument.areaId
         ? areas.find((area) => area.id === selectedDocument.areaId)
@@ -555,7 +800,15 @@ function AppLayout() {
             : breadcrumb.parent,
       current: labels[activeNav],
     };
-  }, [activeNav, selectedAreaId, selectedDocument, areas]);
+  }, [
+    activeNav,
+    areas,
+    companyFolders,
+    selectedAreaId,
+    selectedCompanyDocument,
+    selectedCompanyFolderId,
+    selectedDocument,
+  ]);
 
   const mainContent = () => {
     switch (activeNav) {
@@ -605,11 +858,42 @@ function AppLayout() {
           />
         );
       case "folders":
+        if (selectedCompanyDocument) {
+          const folderTitle = selectedCompanyDocument.companyFolderId
+            ? (companyFolders.find(
+                (folder) =>
+                  folder.id === selectedCompanyDocument.companyFolderId,
+              )?.title ?? null)
+            : null;
+          return (
+            <DocumentView
+              document={selectedCompanyDocument}
+              folderTitle={folderTitle}
+              tone="company"
+              onBack={handleCloseCompanyDocument}
+              onUpdateReport={(reportMarkdown) =>
+                handleUpdateCompanyDocumentReport(
+                  selectedCompanyDocument.id,
+                  reportMarkdown,
+                )
+              }
+            />
+          );
+        }
         return (
           <CompanyView
             companyName={companyName}
             memberCount={companyMembers.length}
             folders={companyFolders}
+            documents={companyDocumentsList}
+            selectedFolderId={selectedCompanyFolderId}
+            onFolderSelect={handleCompanyFolderSelect}
+            onNavigateHome={handleCompanyNavigateHome}
+            onOpenDocument={handleOpenCompanyDocument}
+            onCreateFolder={handleCreateCompanyFolder}
+            onAddFile={handleAddCompanyFile}
+            onDeleteFile={handleDeleteCompanyFile}
+            onTogglePinDocument={handleTogglePinCompanyDocument}
           />
         );
       case "calendar":
@@ -661,7 +945,14 @@ function AppLayout() {
         <main className="relative flex h-full flex-grow flex-col overflow-hidden bg-transparent">
           <Header
             breadcrumb={currentBreadcrumb}
-            onNavigateRoot={activeNav === "areas" ? handleNavigateRoot : undefined}
+            onNavigateRoot={
+              activeNav === "areas"
+                ? handleNavigateRoot
+                : activeNav === "folders" &&
+                    (selectedCompanyFolderId || selectedCompanyDocumentId)
+                  ? handleCompanyNavigateRoot
+                  : undefined
+            }
             onEditFolder={
               activeNav === "areas" && selectedAreaId && !selectedDocumentId
                 ? () => setIsEditFolderOpen(true)
@@ -689,7 +980,9 @@ function AppLayout() {
                 key={
                   activeNav === "areas"
                     ? `areas-${selectedDocumentId ?? selectedAreaId ?? "home"}`
-                    : activeNav
+                    : activeNav === "folders"
+                      ? `company-${selectedCompanyDocumentId ?? selectedCompanyFolderId ?? "home"}`
+                      : activeNav
                 }
                 initial={{ opacity: 0, x: -16 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -701,12 +994,20 @@ function AppLayout() {
               </motion.div>
             </AnimatePresence>
             <RightPanel
-              events={calendarEventList}
-              storageStats={storageStats}
+              events={
+                activeNav === "folders"
+                  ? companyCalendarEventList
+                  : calendarEventList
+              }
+              storageStats={
+                activeNav === "folders" ? companyStorageStats : storageStats
+              }
               promo={promoCard}
               variant={
                 activeNav === "folders"
-                  ? "company"
+                  ? selectedCompanyFolderId || selectedCompanyDocumentId
+                    ? "document"
+                    : "company"
                   : activeNav === "calendar"
                     ? "calendar"
                     : activeNav === "areas" &&
@@ -717,18 +1018,39 @@ function AppLayout() {
               companyMembers={companyMembers}
               onCreateCalendarEvent={handleCreateCalendarEvent}
               onDeleteCalendarEvent={handleDeleteCalendarEvent}
-              documentChatDocuments={documentChatDocuments}
-              documentChatScope={selectedDocumentId ? "file" : "folder"}
-              documentChatFolderTitle={
-                selectedAreaId
-                  ? (areas.find((area) => area.id === selectedAreaId)?.title ??
-                    undefined)
-                  : undefined
+              documentChatDocuments={
+                activeNav === "folders"
+                  ? companyDocumentChatDocuments
+                  : documentChatDocuments
               }
-              onUpdateDocumentReport={handleUpdateDocumentReport}
+              documentChatScope={
+                activeNav === "folders"
+                  ? selectedCompanyDocumentId
+                    ? "file"
+                    : "folder"
+                  : selectedDocumentId
+                    ? "file"
+                    : "folder"
+              }
+              documentChatFolderTitle={
+                activeNav === "folders"
+                  ? selectedCompanyFolderId
+                    ? (companyFolders.find(
+                        (folder) => folder.id === selectedCompanyFolderId,
+                      )?.title ?? undefined)
+                    : undefined
+                  : selectedAreaId
+                    ? (areas.find((area) => area.id === selectedAreaId)?.title ??
+                      undefined)
+                    : undefined
+              }
+              onUpdateDocumentReport={
+                activeNav === "folders"
+                  ? handleUpdateCompanyDocumentReport
+                  : handleUpdateDocumentReport
+              }
             />
-          </div>
-        </main>
+          </div>        </main>
       </div>
       <EditFolderModal
         open={isEditFolderOpen}
@@ -758,6 +1080,12 @@ export default function App() {
         <Route path="folder/:areaId" element={<RouteSlot />} />
         <Route path="folder/:areaId/doc/:documentId" element={<RouteSlot />} />
         <Route path="company" element={<RouteSlot />} />
+        <Route path="company/doc/:documentId" element={<RouteSlot />} />
+        <Route path="company/folder/:folderId" element={<RouteSlot />} />
+        <Route
+          path="company/folder/:folderId/doc/:documentId"
+          element={<RouteSlot />}
+        />
         <Route path="calendar" element={<RouteSlot />} />
         <Route path="history" element={<RouteSlot />} />
         <Route path="support" element={<RouteSlot />} />

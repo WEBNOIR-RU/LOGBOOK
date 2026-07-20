@@ -49,6 +49,7 @@ export function RightPanel({
 }: RightPanelProps) {
   const isCalendar = variant === "calendar";
   const isDocument = variant === "document";
+  const isCompany = variant === "company";
   const panelKey = isDocument
     ? `document-${documentChatScope}-${documentChatDocuments.map((doc) => doc.id).join(",")}`
     : variant;
@@ -74,14 +75,14 @@ export function RightPanel({
               : "overflow-y-auto",
           ].join(" ")}
         >
-          {variant === "company" ? (
+          {isCompany ? (
             <>
-              <CalendarWidget events={events} />
+              <CalendarWidget events={events} variant="company" />
               <CompanyMembersWidget
                 members={companyMembers}
                 pendingInvites={pendingInvites}
               />
-              <StorageWidget stats={storageStats} />
+              <StorageWidget stats={storageStats} variant="company" />
             </>
           ) : isCalendar ? (
             <div className="min-h-0 flex-1">

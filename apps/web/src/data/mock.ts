@@ -193,6 +193,80 @@ export const companyFolders: CompanyFolder[] = [
   },
 ];
 
+export const companyDocuments: Document[] = [
+  {
+    id: "cdoc-root-1",
+    dateLabel: "20 Июл",
+    title: "All-hands · заметки",
+    tag: "Протокол",
+    pinned: true,
+  },
+  {
+    id: "cdoc-root-2",
+    dateLabel: "16 Июл",
+    title: "Политика доступа к архиву",
+    tag: "Документация",
+  },
+  {
+    id: "cdoc-1",
+    dateLabel: "19 Июл",
+    title: "Квартальный roadmap Product",
+    tag: "Протокол",
+    companyFolderId: "cf-product",
+    pinned: true,
+  },
+  {
+    id: "cdoc-2",
+    dateLabel: "15 Июл",
+    title: "Синк с продажами",
+    tag: "Заметка",
+    companyFolderId: "cf-product",
+  },
+  {
+    id: "cdoc-3",
+    dateLabel: "18 Июл",
+    title: "Дизайн-система v2",
+    tag: "Документация",
+    companyFolderId: "cf-design",
+  },
+  {
+    id: "cdoc-4",
+    dateLabel: "12 Июл",
+    title: "Critique лендинга",
+    tag: "Протокол",
+    companyFolderId: "cf-design",
+  },
+  {
+    id: "cdoc-5",
+    dateLabel: "17 Июл",
+    title: "Архитектура API gateway",
+    tag: "Схема",
+    companyFolderId: "cf-engineering",
+  },
+  {
+    id: "cdoc-6",
+    dateLabel: "11 Июл",
+    title: "Инцидент · latency",
+    tag: "Отчёт",
+    companyFolderId: "cf-engineering",
+    pinned: true,
+  },
+  {
+    id: "cdoc-7",
+    dateLabel: "10 Июл",
+    title: "Онбординг июля",
+    tag: "Заметка",
+    companyFolderId: "cf-hr",
+  },
+  {
+    id: "cdoc-8",
+    dateLabel: "08 Июл",
+    title: "Политика отпусков",
+    tag: "Документация",
+    companyFolderId: "cf-hr",
+  },
+];
+
 export const documents: Document[] = [
   {
     id: "doc-root-1",
@@ -347,6 +421,65 @@ export const storageStats: StorageStats = {
   hours: 1284,
   objects: 425,
 };
+
+export const companyStorageStats: StorageStats = {
+  usedGb: 412.8,
+  totalGb: 1024,
+  hours: 8640,
+  objects: 12840,
+};
+
+export const companyCalendarEvents: CalendarEvent[] = (() => {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const key = (day: number) =>
+    `${y}-${m}-${String(day).padStart(2, "0")}`;
+
+  return [
+    {
+      id: "cevt-1",
+      title: "All-hands",
+      time: "11:00",
+      endTime: "12:00",
+      status: "Активно",
+      dateKey: key(Math.min(now.getDate(), 28)),
+      description: "Общий созвон компании",
+    },
+    {
+      id: "cevt-2",
+      title: "Board sync",
+      time: "15:00",
+      endTime: "16:00",
+      status: "Запланировано",
+      dateKey: key(8),
+    },
+    {
+      id: "cevt-3",
+      title: "Hiring loop · Design",
+      time: "13:30",
+      endTime: "14:30",
+      status: "Запланировано",
+      dateKey: key(14),
+    },
+    {
+      id: "cevt-4",
+      title: "Security review",
+      time: "10:00",
+      endTime: "11:00",
+      status: "Запланировано",
+      dateKey: key(21),
+    },
+    {
+      id: "cevt-5",
+      title: "OKR check-in",
+      time: "16:30",
+      endTime: "17:15",
+      status: "Запланировано",
+      dateKey: key(25),
+    },
+  ];
+})();
 
 export const promoCard = {
   badge: "V3 BETA",

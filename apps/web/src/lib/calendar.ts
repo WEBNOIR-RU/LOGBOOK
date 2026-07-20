@@ -75,6 +75,50 @@ export function buildWeekDays(anchor: Date): Date[] {
   return Array.from({ length: 7 }, (_, index) => addDays(start, index));
 }
 
+function getDaysInMonth(year: number, month: number): number {
+  return new Date(year, month + 1, 0).getDate();
+}
+
+function getFirstDayOfMonth(year: number, month: number): number {
+  const day = new Date(year, month, 1).getDay();
+  return day === 0 ? 6 : day - 1;
+}
+
+export function buildMonthCells(
+  year: number,
+  month: number,
+): { date: Date; inMonth: boolean }[] {
+  const daysInMonth = getDaysInMonth(year, month);
+  const firstDay = getFirstDayOfMonth(year, month);
+  const prevMonthDays = getDaysInMonth(year, month - 1);
+  const cells: { date: Date; inMonth: boolean }[] = [];
+
+  for (let i = firstDay - 1; i >= 0; i -= 1) {
+    const day = prevMonthDays - i;
+    cells.push({
+      date: new Date(year, month - 1, day),
+      inMonth: false,
+    });
+  }
+
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    cells.push({
+      date: new Date(year, month, day),
+      inMonth: true,
+    });
+  }
+
+  const trailing = 42 - cells.length;
+  for (let day = 1; day <= trailing; day += 1) {
+    cells.push({
+      date: new Date(year, month + 1, day),
+      inMonth: false,
+    });
+  }
+
+  return cells;
+}
+
 export function weekdayShort(date: Date): string {
   const day = date.getDay();
   const index = day === 0 ? 6 : day - 1;
@@ -112,6 +156,37 @@ export function minutesToTime(total: number): string {
 
 export function defaultEndTime(start: string): string {
   return minutesToTime(Math.min(parseTimeToMinutes(start) + 60, 23 * 60 + 59));
+}
+
+/**
+ * Пересекается ли событие с часовым слотом (например `15:00` = 15:00–16:00).
+ */
+export function eventOverlapsHourSlot(
+  event: CalendarEvent,
+  dateKey: string,
+  hourTime: string,
+): boolean {
+  if (event.dateKey !== dateKey) return false;
+  const slotStart = parseTimeToMinutes(hourTime);
+  const slotEnd = slotStart + 60;
+  const start = parseTimeToMinutes(event.time);
+  const end = parseTimeToMinutes(event.endTime ?? defaultEndTime(event.time));
+  return start < slotEnd && end > slotStart;
+}
+
+/** Событие в этом слоте (предпочтительно с тем же временем начала). */
+export function findEventInHourSlot(
+  events: CalendarEvent[],
+  dateKey: string,
+  hourTime: string,
+): CalendarEvent | null {
+  const dayEvents = events.filter((event) =>
+    eventOverlapsHourSlot(event, dateKey, hourTime),
+  );
+  if (dayEvents.length === 0) return null;
+  return (
+    dayEvents.find((event) => event.time === hourTime) ?? dayEvents[0] ?? null
+  );
 }
 
 /** Позиция блока события в недельной сетке (часы CALENDAR_HOUR_START..END). */

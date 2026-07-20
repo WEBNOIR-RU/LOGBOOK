@@ -107,7 +107,7 @@ export function Header({
           <button
             type="button"
             onClick={() => setNotificationsOpen(true)}
-            className="relative rounded-full p-1 transition-colors hover:bg-black/5"
+            className="relative flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-black/5 min-[1920px]:h-9 min-[1920px]:w-9"
             aria-label={
               unreadCount > 0
                 ? `Уведомления, ${unreadCount} непрочитанных`
@@ -118,7 +118,7 @@ export function Header({
           >
             <Icon name="notifications" className="text-[16px]" />
             {unreadCount > 0 && (
-              <span className="absolute top-0.5 right-0.5 h-1.5 w-1.5 rounded-full bg-[#2563eb]" />
+              <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-[#2563eb]" />
             )}
           </button>
         </div>

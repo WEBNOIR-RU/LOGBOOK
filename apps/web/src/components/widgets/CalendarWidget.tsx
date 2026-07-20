@@ -10,6 +10,8 @@ import { Modal } from "../ui/Modal";
 
 interface CalendarWidgetProps {
   events: CalendarEvent[];
+  /** company — корпоративный календарь (другой акцент и подписи) */
+  variant?: "personal" | "company";
 }
 
 const WEEKDAYS = [
@@ -143,7 +145,11 @@ function buildMonthCells(year: number, month: number): CalendarCell[] {
   return cells;
 }
 
-export function CalendarWidget({ events }: CalendarWidgetProps) {
+export function CalendarWidget({
+  events,
+  variant = "personal",
+}: CalendarWidgetProps) {
+  const isCompany = variant === "company";
   const today = useMemo(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -194,10 +200,29 @@ export function CalendarWidget({ events }: CalendarWidgetProps) {
 
   return (
     <>
-      <div className="flex shrink-0 flex-col space-y-3 rounded-xl border border-border-muted bg-white p-3.5 shadow-sm min-[1800px]:space-y-4 min-[1800px]:p-4">
+      <div
+        className={[
+          "flex shrink-0 flex-col space-y-3 p-3.5 shadow-sm min-[1800px]:space-y-4 min-[1800px]:p-4",
+          isCompany
+            ? "rounded-lg border border-blue-100/70 bg-gradient-to-b from-blue-50/50 via-sky-50/20 to-white"
+            : "rounded-xl border border-border-muted bg-white",
+        ].join(" ")}
+      >
         <div className="flex items-end justify-between gap-2">
           <div className="leading-none">
-            <p className="text-[32px] font-bold tracking-tight text-on-surface min-[1800px]:text-[40px]">
+            {isCompany ? (
+              <p className="mb-1 text-[8px] font-bold uppercase tracking-[0.16em] text-on-surface-variant opacity-50">
+                Календарь компании
+              </p>
+            ) : null}
+            <p
+              className={[
+                "font-bold tracking-tight text-on-surface",
+                isCompany
+                  ? "text-[28px] min-[1800px]:text-[36px]"
+                  : "text-[32px] min-[1800px]:text-[40px]",
+              ].join(" ")}
+            >
               {selectedDate.getDate()}
             </p>
             <p className="mt-0.5 text-[12px] font-bold uppercase tracking-wide text-on-surface/70 min-[1800px]:text-[14px]">
@@ -231,7 +256,10 @@ export function CalendarWidget({ events }: CalendarWidgetProps) {
             {WEEKDAYS.map((day) => (
               <span
                 key={day.id}
-                className="pb-0.5 text-[10px] font-bold text-on-surface/55 min-[1800px]:text-[11px]"
+                className={[
+                  "pb-0.5 text-[10px] font-bold min-[1800px]:text-[11px]",
+                  isCompany ? "text-on-surface/55" : "text-on-surface/55",
+                ].join(" ")}
               >
                 {day.label}
               </span>
@@ -243,6 +271,8 @@ export function CalendarWidget({ events }: CalendarWidgetProps) {
               const hasEvent =
                 cell.isCurrentMonth && eventDates.has(formatDateKey(cell.date));
               const showRing = hasEvent || (isToday && !isSelected);
+              const selectedBg = "bg-accent-blue";
+              const ringColor = "inset 0 0 0 1.5px var(--color-accent-blue)";
 
               return (
                 <button
@@ -256,16 +286,23 @@ export function CalendarWidget({ events }: CalendarWidgetProps) {
                       ? "text-on-surface"
                       : "text-on-surface/25",
                     isSelected
-                      ? "bg-accent-blue font-bold text-white"
+                      ? [
+                          selectedBg,
+                          "font-bold text-white",
+                          isCompany ? "shadow-sm shadow-accent-blue/25" : "",
+                        ].join(" ")
                       : isToday
-                        ? "bg-[#ebe3d5] text-on-surface"
-                        : "hover:bg-black/5",
+                        ? isCompany
+                          ? "bg-blue-50 text-on-surface"
+                          : "bg-[#ebe3d5] text-on-surface"
+                        : isCompany
+                          ? "hover:bg-blue-50/70"
+                          : "hover:bg-black/5",
                   ].join(" ")}
                   style={
                     showRing && !isSelected
                       ? {
-                          boxShadow:
-                            "inset 0 0 0 1.5px var(--color-accent-blue)",
+                          boxShadow: ringColor,
                         }
                       : undefined
                   }
@@ -279,7 +316,12 @@ export function CalendarWidget({ events }: CalendarWidgetProps) {
           </div>
         </div>
 
-        <div className="flex min-h-[56px] flex-col justify-between border-t border-border-muted pt-2.5 min-[1800px]:min-h-[64px] min-[1800px]:pt-3">
+        <div
+          className={[
+            "flex min-h-[56px] flex-col justify-between border-t pt-2.5 min-[1800px]:min-h-[64px] min-[1800px]:pt-3",
+            isCompany ? "border-blue-50" : "border-border-muted",
+          ].join(" ")}
+        >
           {previewEvent ? (
             <>
               <div className="flex min-h-0 items-start gap-2">

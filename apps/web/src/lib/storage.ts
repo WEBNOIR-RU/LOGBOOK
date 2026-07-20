@@ -1,4 +1,4 @@
-import type { Area, CalendarEvent, Document } from "../types";
+import type { Area, CalendarEvent, CompanyFolder, Document } from "../types";
 import {
   ensureAreaCovers,
   ensureAreaSharing,
@@ -213,6 +213,101 @@ export function loadCalendarEvents(
 export function saveCalendarEvents(events: CalendarEvent[]): void {
   try {
     localStorage.setItem(CALENDAR_KEY, JSON.stringify(events));
+  } catch {
+    // Ignore quota / private mode errors.
+  }
+}
+
+const COMPANY_DOCUMENTS_KEY = "logbook.company.documents.v1";
+const COMPANY_FOLDERS_KEY = "logbook.company.folders.v1";
+const COMPANY_CALENDAR_KEY = "logbook.company.calendar.v1";
+
+function isValidCompanyFolder(value: unknown): value is CompanyFolder {
+  if (!value || typeof value !== "object") return false;
+  const folder = value as Partial<CompanyFolder>;
+  return (
+    typeof folder.id === "string" &&
+    typeof folder.title === "string" &&
+    typeof folder.role === "string" &&
+    typeof folder.fileCount === "number"
+  );
+}
+
+/**
+ * Загружает папки корпоративного архива.
+ */
+export function loadCompanyFolders(fallback: CompanyFolder[]): CompanyFolder[] {
+  try {
+    const raw = localStorage.getItem(COMPANY_FOLDERS_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return fallback;
+    const folders = parsed.filter(isValidCompanyFolder);
+    return folders.length > 0 ? folders : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveCompanyFolders(folders: CompanyFolder[]): void {
+  try {
+    localStorage.setItem(COMPANY_FOLDERS_KEY, JSON.stringify(folders));
+  } catch {
+    // Ignore quota / private mode errors.
+  }
+}
+
+/**
+ * Загружает документы корпоративного архива.
+ */
+export function loadCompanyDocuments(fallback: Document[]): Document[] {
+  try {
+    const raw = localStorage.getItem(COMPANY_DOCUMENTS_KEY);
+    if (!raw) return normalizeDocuments(fallback);
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return normalizeDocuments(fallback);
+    const stored = parsed.filter(
+      (item): item is Document =>
+        Boolean(item) &&
+        typeof item === "object" &&
+        typeof (item as Document).id === "string" &&
+        typeof (item as Document).title === "string",
+    );
+    if (stored.length === 0) return normalizeDocuments(fallback);
+    return normalizeDocuments(
+      hydrateDocumentContentFromSeed(stored, fallback),
+    );
+  } catch {
+    return normalizeDocuments(fallback);
+  }
+}
+
+export function saveCompanyDocuments(documents: Document[]): void {
+  try {
+    localStorage.setItem(COMPANY_DOCUMENTS_KEY, JSON.stringify(documents));
+  } catch {
+    // Ignore quota / private mode errors.
+  }
+}
+
+export function loadCompanyCalendarEvents(
+  fallback: CalendarEvent[],
+): CalendarEvent[] {
+  try {
+    const raw = localStorage.getItem(COMPANY_CALENDAR_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return fallback;
+    const events = parsed.filter(isValidEvent);
+    return events.length > 0 ? events : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveCompanyCalendarEvents(events: CalendarEvent[]): void {
+  try {
+    localStorage.setItem(COMPANY_CALENDAR_KEY, JSON.stringify(events));
   } catch {
     // Ignore quota / private mode errors.
   }

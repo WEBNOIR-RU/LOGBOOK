@@ -4,6 +4,8 @@ import { Icon } from "../ui/Icon";
 
 interface DocumentCardProps {
   document: Document;
+  /** company — более «корпоративная» карточка (холодный тон) */
+  tone?: "personal" | "company";
   isDragging?: boolean;
   isDropTarget?: boolean;
   onClick?: () => void;
@@ -20,6 +22,7 @@ interface DocumentCardProps {
 
 export function DocumentCard({
   document,
+  tone = "personal",
   isDragging,
   isDropTarget,
   onClick,
@@ -33,6 +36,7 @@ export function DocumentCard({
   onDragLeave,
   onDrop,
 }: DocumentCardProps) {
+  const isCompany = tone === "company";
   const canDrag = Boolean(onDragStart);
   const canReceiveDrop = Boolean(onDrop);
   const isPinned = Boolean(document.pinned);
@@ -114,30 +118,54 @@ export function DocumentCard({
               }
             : undefined
         }
-        className={`flex h-full w-full cursor-grab flex-col justify-between rounded-lg border bg-white p-2.5 text-left shadow-sm transition-shadow hover:shadow-md active:cursor-grabbing min-[1920px]:p-3 ${
+        className={`flex h-full w-full cursor-grab flex-col justify-between border p-2.5 text-left shadow-sm transition-shadow hover:shadow-md active:cursor-grabbing min-[1920px]:p-3 ${
+          isCompany
+            ? "rounded-md bg-gradient-to-b from-blue-50/40 to-white"
+            : "rounded-lg bg-white"
+        } ${
           isDropTarget
             ? "border-[#0b57d0]/50 ring-2 ring-[#0b57d0]/25"
             : isPinned
-              ? "border-primary/20"
-              : "border-black/10"
+              ? isCompany
+                ? "border-blue-200/70"
+                : "border-primary/20"
+              : isCompany
+                ? "border-blue-100/80"
+                : "border-black/10"
         }`}
       >
         <div className="pointer-events-none flex items-start justify-between gap-1">
-          <h4 className="min-w-0 truncate text-[15px] font-bold leading-none min-[1920px]:text-[17px]">
+          <h4
+            className={`min-w-0 truncate text-[15px] font-bold leading-none min-[1920px]:text-[17px] ${
+              isCompany ? "tracking-tight text-on-surface" : ""
+            }`}
+          >
             {document.dateLabel}
           </h4>
           {!isPinned && (
             <Icon
               name="north_east"
-              className="shrink-0 text-[15px] text-black min-[1920px]:text-[17px]"
+              className={`shrink-0 text-[15px] min-[1920px]:text-[17px] ${
+                isCompany ? "text-on-surface" : "text-black"
+              }`}
             />
           )}
         </div>
         <div className="pointer-events-none min-w-0 space-y-1">
-          <p className="line-clamp-2 break-words text-[12px] font-medium leading-snug min-[1920px]:text-[13px]">
+          <p
+            className={`line-clamp-2 break-words text-[12px] leading-snug min-[1920px]:text-[13px] ${
+              isCompany ? "font-semibold text-on-surface" : "font-medium"
+            }`}
+          >
             {document.title}
           </p>
-          <p className="truncate text-[9px] font-medium uppercase opacity-50 min-[1920px]:text-[10px]">
+          <p
+            className={`truncate text-[9px] font-medium uppercase min-[1920px]:text-[10px] ${
+              isCompany
+                ? "tracking-[0.08em] text-on-surface-variant opacity-50"
+                : "opacity-50"
+            }`}
+          >
             {isDropTarget ? "Создать папку" : document.tag}
           </p>
         </div>

@@ -28,6 +28,8 @@ const toolbarItemMotion = {
 interface DocumentViewProps {
   document: Document;
   folderTitle?: string | null;
+  /** company — корпоративный тон оформления */
+  tone?: "personal" | "company";
   onBack: () => void;
   onUpdateReport: (reportMarkdown: string) => void;
 }
@@ -324,9 +326,11 @@ function TranscriptionTimeline({ raw }: { raw: string }) {
 export function DocumentView({
   document,
   folderTitle,
+  tone = "personal",
   onBack,
   onUpdateReport,
 }: DocumentViewProps) {
+  const isCompany = tone === "company";
   const [tab, setTab] = useState<DocTab>("report");
   const [isEditing, setIsEditing] = useState(false);
   const [editorHtml, setEditorHtml] = useState("");
@@ -386,13 +390,23 @@ export function DocumentView({
   };
 
   return (
-    <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden pt-[5px] pr-[5px] pb-4 pl-4">
+    <div
+      className={[
+        "relative flex h-full min-h-0 w-full flex-col overflow-hidden pt-[5px] pr-[5px] pb-4 pl-4",
+        isCompany ? "border-r border-blue-50" : "",
+      ].join(" ")}
+    >
       <LayoutGroup id={`${tabsId}-toolbar`}>
         <div className="mb-3 flex shrink-0 flex-wrap items-center justify-end gap-1.5 min-[1920px]:gap-2">
           <button
             type="button"
             onClick={onBack}
-            className="flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border-muted bg-white px-2.5 transition-colors hover:bg-surface-container min-[1920px]:h-9 min-[1920px]:px-3"
+            className={[
+              "flex h-8 shrink-0 items-center gap-1.5 border bg-white px-2.5 transition-colors min-[1920px]:h-9 min-[1920px]:px-3",
+              isCompany
+                ? "rounded-md border-blue-100 hover:bg-blue-50/70"
+                : "rounded-full border-border-muted hover:bg-surface-container",
+            ].join(" ")}
             aria-label={folderTitle ? "К папке" : "Назад"}
             title={folderTitle ? "К папке" : "Назад"}
           >
@@ -436,7 +450,12 @@ export function DocumentView({
           <div
             role="tablist"
             aria-label="Разделы документа"
-            className="relative flex h-8 shrink-0 items-center rounded-full border border-border-muted bg-white p-0.5 min-[1920px]:h-9"
+            className={[
+              "relative flex h-8 shrink-0 items-center border bg-white p-0.5 min-[1920px]:h-9",
+              isCompany
+                ? "rounded-md border-blue-100"
+                : "rounded-full border-border-muted",
+            ].join(" ")}
           >
             {(
               [
@@ -455,7 +474,8 @@ export function DocumentView({
                   disabled={item.id === "transcription" && isEditing}
                   onClick={() => setTab(item.id)}
                   className={[
-                    "relative z-10 h-full rounded-full px-3 text-[10px] font-bold transition-colors min-[1920px]:text-[11px] disabled:opacity-40",
+                    "relative z-10 h-full px-3 text-[10px] font-bold transition-colors min-[1920px]:text-[11px] disabled:opacity-40",
+                    isCompany ? "rounded-md" : "rounded-full",
                     selected
                       ? "text-on-primary"
                       : "text-on-surface-variant hover:text-on-surface",
@@ -464,7 +484,12 @@ export function DocumentView({
                   {selected && (
                     <motion.span
                       layoutId="doc-tab-pill"
-                      className="absolute inset-0 -z-10 rounded-full bg-primary"
+                      className={[
+                        "absolute inset-0 -z-10",
+                        isCompany
+                          ? "rounded-md bg-accent-blue"
+                          : "rounded-full bg-primary",
+                      ].join(" ")}
                       transition={{ duration: 0.28, ease: toolbarEase }}
                     />
                   )}

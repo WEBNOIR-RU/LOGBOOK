@@ -57,6 +57,10 @@ interface CreateItemModalProps {
   open: boolean;
   mode: "folder" | "file";
   folderTitle?: string;
+  /** Выбор папки при создании файла с главной компании */
+  folderOptions?: { id: string; title: string }[];
+  selectedFolderId?: string;
+  onFolderChange?: (folderId: string) => void;
   onClose: () => void;
   onSubmit: (payload: {
     title: string;
@@ -70,6 +74,9 @@ export function CreateItemModal({
   open,
   mode,
   folderTitle,
+  folderOptions,
+  selectedFolderId,
+  onFolderChange,
   onClose,
   onSubmit,
 }: CreateItemModalProps) {
@@ -328,7 +335,7 @@ export function CreateItemModal({
     <Modal open={open} onClose={onClose} panelClassName="max-w-md">
       <h3 className="mb-5 text-lg font-semibold text-gray-800">
         Добавить новую запись
-        {folderTitle ? (
+        {folderTitle && !folderOptions?.length ? (
           <span className="mt-0.5 block text-sm font-normal text-gray-500">
             в «{folderTitle}»
           </span>
@@ -342,6 +349,31 @@ export function CreateItemModal({
           handleSubmit();
         }}
       >
+        {folderOptions && folderOptions.length > 0 && onFolderChange ? (
+          <label className="block space-y-1.5">
+            <span className="text-[12px] font-medium text-gray-700">
+              Папка компании
+            </span>
+            <div className="relative">
+              <select
+                value={selectedFolderId ?? ""}
+                onChange={(event) => onFolderChange(event.target.value)}
+                className="w-full appearance-none rounded-xl border border-gray-200 bg-white px-4 py-2.5 pr-10 text-sm transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              >
+                {folderOptions.map((folder) => (
+                  <option key={folder.id} value={folder.id}>
+                    {folder.title}
+                  </option>
+                ))}
+              </select>
+              <Icon
+                name="chevron_right"
+                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rotate-90 text-[14px] text-gray-400"
+              />
+            </div>
+          </label>
+        ) : null}
+
         <label className="block space-y-1.5">
           <span className="text-[12px] font-medium text-gray-700">
             Название встречи

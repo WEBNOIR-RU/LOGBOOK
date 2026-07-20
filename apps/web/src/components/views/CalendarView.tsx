@@ -5,11 +5,13 @@ import {
   CALENDAR_HOUR_START,
   CALENDAR_SLOT_PX,
   addDays,
+  buildMonthCells,
   buildWeekDays,
   eventAccentClass,
   eventBlockStyle,
   eventSolidClass,
   eventsForDateKey,
+  findEventInHourSlot,
   formatDateKey,
   formatWeekRange,
   isSameDay,
@@ -37,47 +39,6 @@ interface CalendarViewProps {
 interface DraftSlot {
   dateKey: string;
   time: string;
-}
-
-function getDaysInMonth(year: number, month: number) {
-  return new Date(year, month + 1, 0).getDate();
-}
-
-function getFirstDayOfMonth(year: number, month: number) {
-  const day = new Date(year, month, 1).getDay();
-  return day === 0 ? 6 : day - 1;
-}
-
-function buildMonthCells(year: number, month: number) {
-  const daysInMonth = getDaysInMonth(year, month);
-  const firstDay = getFirstDayOfMonth(year, month);
-  const prevMonthDays = getDaysInMonth(year, month - 1);
-  const cells: { date: Date; inMonth: boolean }[] = [];
-
-  for (let i = firstDay - 1; i >= 0; i--) {
-    const day = prevMonthDays - i;
-    cells.push({
-      date: new Date(year, month - 1, day),
-      inMonth: false,
-    });
-  }
-
-  for (let day = 1; day <= daysInMonth; day++) {
-    cells.push({
-      date: new Date(year, month, day),
-      inMonth: true,
-    });
-  }
-
-  const trailing = 42 - cells.length;
-  for (let day = 1; day <= trailing; day++) {
-    cells.push({
-      date: new Date(year, month + 1, day),
-      inMonth: false,
-    });
-  }
-
-  return cells;
 }
 
 const HOURS = Array.from(
@@ -136,6 +97,17 @@ export function CalendarView({
     setModalOpen(true);
   };
 
+  const openSlot = (dateKey: string, time?: string) => {
+    if (time) {
+      const existing = findEventInHourSlot(events, dateKey, time);
+      if (existing) {
+        openEdit(existing);
+        return;
+      }
+    }
+    openCreate(dateKey, time);
+  };
+
   const closeModal = () => {
     setModalOpen(false);
     setEditingEvent(null);
@@ -143,8 +115,9 @@ export function CalendarView({
   };
 
   const handleSave = (payload: EventFormPayload, eventId?: string) => {
-    if (eventId) {
-      onUpdateEvent(buildEventFromPayload(payload, eventId));
+    const id = eventId ?? editingEvent?.id;
+    if (id) {
+      onUpdateEvent(buildEventFromPayload(payload, id));
     } else {
       onCreateEvent(buildEventFromPayload(payload));
     }
@@ -269,7 +242,7 @@ export function CalendarView({
                   today={today}
                   selectedDate={selectedDate}
                   onSelectDate={setSelectedDate}
-                  onCreateAt={(dateKey, time) => openCreate(dateKey, time)}
+                  onCreateAt={(dateKey, time) => openSlot(dateKey, time)}
                   onEditEvent={openEdit}
                 />
               ) : (
@@ -284,7 +257,7 @@ export function CalendarView({
                       new Date(date.getFullYear(), date.getMonth(), 1),
                     );
                   }}
-                  onCreateAt={(dateKey) => openCreate(dateKey)}
+                  onCreateAt={(dateKey) => openSlot(dateKey)}
                   onEditEvent={openEdit}
                 />
               )}
@@ -450,7 +423,7 @@ function WeekGrid({
         })}
       </div>
 
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+      <div ref={scrollRef} className="calendar-scrollbar min-h-0 flex-1 overflow-y-auto">
         <div
           className="grid grid-cols-[56px_repeat(7,minmax(0,1fr))]"
           style={{ height: gridHeight }}

@@ -413,7 +413,7 @@ export function AreasView({
         data-workspace-scroll
         className="relative min-h-0 flex-1 overflow-y-auto"
       >
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(116px,140px))] content-start gap-3 pt-[5px] min-[1920px]:grid-cols-[repeat(auto-fill,minmax(140px,168px))] min-[1920px]:gap-4">
+        <div className="workspace-card-grid grid grid-cols-[repeat(auto-fill,minmax(116px,140px))] content-start gap-3 min-[1920px]:grid-cols-[repeat(auto-fill,minmax(140px,168px))] min-[1920px]:gap-4">
           <AnimatePresence mode="popLayout" initial={false}>
             {!isInsideFolder &&
               visibleAreas.map((area) => (
@@ -632,7 +632,7 @@ export function SearchView({
         data-workspace-scroll="true"
         className="min-h-0 flex-1 overflow-y-auto"
       >
-        <div className="grid grid-cols-4 gap-3 min-[1920px]:gap-4">
+        <div className="workspace-card-grid grid grid-cols-4 gap-3 min-[1920px]:gap-4">
           {results.length > 0 ? (
             results.map((doc) => (
               <DocumentCard

@@ -1,6 +1,7 @@
 import { pickFolderCover, pickRandomFolderCover } from "../data/folderCovers";
 import type {
   Area,
+  CompanyFolder,
   Document,
   DocumentTag,
   FolderMember,
@@ -47,6 +48,17 @@ export function syncAreaFileCounts(areas: Area[], documents: Document[]): Area[]
       })),
     };
   });
+}
+
+/** Обновляет счётчики файлов в папках компании по документам архива. */
+export function syncCompanyFolderFileCounts<
+  T extends { id: string; fileCount: number },
+>(folders: T[], documents: Document[]): T[] {
+  return folders.map((folder) => ({
+    ...folder,
+    fileCount: documents.filter((doc) => doc.companyFolderId === folder.id)
+      .length,
+  }));
 }
 
 export function createEmptyArea(
@@ -240,6 +252,40 @@ export function createDocument(
     reportMarkdown: defaultReportMarkdown(trimmed, tag),
     transcription: defaultTranscription(trimmed),
     ...(areaId ? { areaId } : {}),
+  };
+}
+
+/** Документ корпоративного архива (папка опциональна — без неё файл на главной). */
+export function createCompanyDocument(
+  title: string,
+  companyFolderId: string | null,
+  tag: DocumentTag,
+): Document {
+  const trimmed = title.trim();
+  return {
+    id: generateId("cdoc"),
+    dateLabel: formatDateLabel(),
+    title: trimmed,
+    tag,
+    reportMarkdown: defaultReportMarkdown(trimmed, tag),
+    transcription: defaultTranscription(trimmed),
+    ...(companyFolderId ? { companyFolderId } : {}),
+  };
+}
+
+/** Новая папка в корпоративном архиве. */
+export function createCompanyFolder(
+  title: string,
+  teamLabel?: string,
+  coverUrl?: string,
+): CompanyFolder {
+  return {
+    id: generateId("cf"),
+    title: title.trim() || "Новая папка",
+    teamLabel: teamLabel?.trim() || "Команда",
+    role: "admin",
+    fileCount: 0,
+    coverUrl: coverUrl ?? pickRandomFolderCover(),
   };
 }
 
