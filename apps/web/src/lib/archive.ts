@@ -173,6 +173,32 @@ export function shareArea(area: Area, inviteHandle: string): Area {
   };
 }
 
+/** Удаляет участника из общей папки. Владельца удалить нельзя. */
+export function removeAreaMember(area: Area, memberId: string): Area {
+  if (area.origin === "invited") {
+    return area;
+  }
+
+  const existingMembers = area.members ?? [];
+  const target = existingMembers.find((member) => member.id === memberId);
+  if (!target || target.role === "owner") {
+    return area;
+  }
+
+  const nextMembers = existingMembers.filter((member) => member.id !== memberId);
+  const nextCount = Math.max(nextMembers.length, 1);
+
+  return {
+    ...area,
+    members: nextMembers,
+    memberCount: nextCount,
+    subtitle:
+      area.origin === "invited" && area.ownerName
+        ? area.subtitle
+        : formatMemberSubtitle(nextCount),
+  };
+}
+
 export function formatMemberCount(count: number): string {
   const mod10 = count % 10;
   const mod100 = count % 100;

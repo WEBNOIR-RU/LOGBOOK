@@ -58,6 +58,7 @@ interface AreasViewProps {
   onCreateFolder: (title: string, subtitle: string, coverUrl?: string) => void;
   onDeleteFolder: (areaId: string) => void;
   onShareFolder: (areaId: string, inviteHandle: string) => void;
+  onRemoveMember: (areaId: string, memberId: string) => void;
   onAddFile: (title: string, areaId: string | null, tag: DocumentTag) => void;
   onDeleteFile: (documentId: string) => void;
   onMoveFile: (
@@ -88,6 +89,7 @@ export function AreasView({
   onCreateFolder,
   onDeleteFolder,
   onShareFolder,
+  onRemoveMember,
   onAddFile,
   onDeleteFile,
   onMoveFile,
@@ -385,6 +387,9 @@ export function AreasView({
         onAddFromHome={() => setIsAddFromHomeOpen(true)}
         onShareFolder={() => {
           if (selectedArea) setShareAreaId(selectedArea.id);
+        }}
+        onRemoveMember={(memberId) => {
+          if (selectedArea) onRemoveMember(selectedArea.id, memberId);
         }}
         onDeleteFolder={() => {
           if (selectedArea) {

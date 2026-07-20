@@ -11,6 +11,7 @@ interface AreasToolbarProps {
   onAddFile: () => void;
   onAddFromHome?: () => void;
   onShareFolder?: () => void;
+  onRemoveMember?: (memberId: string) => void;
   onDeleteFolder: () => void;
   onClearSelection: () => void;
 }
@@ -43,15 +44,19 @@ function MembersPopover({
   open,
   onToggle,
   onClose,
+  onRemoveMember,
 }: {
   area: Area;
   open: boolean;
   onToggle: () => void;
   onClose: () => void;
+  onRemoveMember?: (memberId: string) => void;
 }) {
   const panelId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const members = area.members ?? [];
+  const canManageMembers =
+    area.origin !== "invited" && typeof onRemoveMember === "function";
   const sharedMeta = formatMemberCount(
     area.memberCount ?? (members.length > 0 ? members.length : 1),
   );
@@ -104,7 +109,7 @@ function MembersPopover({
           id={panelId}
           role="dialog"
           aria-label={`Участники «${area.title}»`}
-          className="absolute left-0 top-[calc(100%+6px)] z-40 w-[240px] overflow-hidden rounded-xl border border-border-muted bg-white shadow-lg"
+          className="absolute left-0 top-[calc(100%+6px)] z-40 w-[260px] overflow-hidden rounded-xl border border-border-muted bg-white shadow-lg"
         >
           <div className="border-b border-border-muted px-3 py-2">
             <p className="text-[11px] font-bold text-on-surface">Участники</p>
@@ -115,22 +120,38 @@ function MembersPopover({
 
           {members.length > 0 ? (
             <ul className="max-h-[220px] overflow-y-auto py-1">
-              {members.map((member) => (
-                <li
-                  key={member.id}
-                  className="flex items-center gap-2.5 px-3 py-2"
-                >
-                  <MemberAvatar member={member} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[12px] font-bold text-on-surface">
-                      {member.name}
-                    </p>
-                    <p className="truncate text-[10px] text-on-surface-variant opacity-55">
-                      {member.role === "owner" ? "Владелец" : "Участник"}
-                    </p>
-                  </div>
-                </li>
-              ))}
+              {members.map((member) => {
+                const canRemove =
+                  canManageMembers && member.role !== "owner";
+
+                return (
+                  <li
+                    key={member.id}
+                    className="flex items-center gap-2.5 px-3 py-2"
+                  >
+                    <MemberAvatar member={member} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[12px] font-bold text-on-surface">
+                        {member.name}
+                      </p>
+                      <p className="truncate text-[10px] text-on-surface-variant opacity-55">
+                        {member.role === "owner" ? "Владелец" : "Участник"}
+                      </p>
+                    </div>
+                    {canRemove && (
+                      <button
+                        type="button"
+                        onClick={() => onRemoveMember?.(member.id)}
+                        title={`Удалить ${member.name}`}
+                        aria-label={`Удалить участника ${member.name}`}
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-error-container/50 hover:text-on-error-container"
+                      >
+                        <Icon name="close" className="text-[12px]" />
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           ) : (
             <p className="px-3 py-4 text-[11px] text-on-surface-variant opacity-60">
@@ -151,6 +172,7 @@ export function AreasToolbar({
   onAddFile,
   onAddFromHome,
   onShareFolder,
+  onRemoveMember,
   onDeleteFolder,
   onClearSelection,
 }: AreasToolbarProps) {
@@ -199,6 +221,7 @@ export function AreasToolbar({
               open={membersOpen}
               onToggle={() => setMembersOpen((current) => !current)}
               onClose={() => setMembersOpen(false)}
+              onRemoveMember={onRemoveMember}
             />
           )}
           {onShareFolder && (

@@ -39,6 +39,7 @@ import {
   createEmptyArea,
   moveDocument,
   shareArea,
+  removeAreaMember,
   suggestMergedFolderTitle,
   syncAreaFileCounts,
 } from "./lib/archive";
@@ -215,6 +216,15 @@ function AppLayout() {
     },
     [],
   );
+
+  const handleRemoveMember = useCallback((areaId: string, memberId: string) => {
+    setAreasList((current) =>
+      current.map((area) =>
+        area.id === areaId ? removeAreaMember(area, memberId) : area,
+      ),
+    );
+    setToastMessage("Участник удалён");
+  }, []);
 
   const handleUpdateFolder = useCallback(
     (payload: { title: string; subtitle: string; coverUrl: string }) => {
@@ -407,6 +417,7 @@ function AppLayout() {
             onCreateFolder={handleCreateFolder}
             onDeleteFolder={handleDeleteFolder}
             onShareFolder={handleShareFolder}
+            onRemoveMember={handleRemoveMember}
             onAddFile={handleAddFile}
             onDeleteFile={handleDeleteFile}
             onMoveFile={handleMoveFile}
