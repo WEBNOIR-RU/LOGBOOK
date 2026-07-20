@@ -265,57 +265,81 @@ export const documents: Document[] = [
   },
 ];
 
-export const calendarEvents: CalendarEvent[] = [
-  {
-    id: "evt-1",
-    title: "Sprint Review",
-    time: "14:00",
-    status: "Активно",
-    date: 6,
-  },
-  {
-    id: "evt-2",
-    title: "Sync с командой",
-    time: "10:30",
-    status: "Запланировано",
-    date: 4,
-  },
-  {
-    id: "evt-3",
-    title: "Design critique",
-    time: "16:00",
-    status: "Запланировано",
-    date: 9,
-  },
-  {
-    id: "evt-4",
-    title: "1:1 с менеджером",
-    time: "11:00",
-    status: "Запланировано",
-    date: 17,
-  },
-  {
-    id: "evt-5",
-    title: "Demo день",
-    time: "15:30",
-    status: "Запланировано",
-    date: 19,
-  },
-  {
-    id: "evt-6",
-    title: "Ретроспектива",
-    time: "11:00",
-    status: "Запланировано",
-    date: 19,
-  },
-  {
-    id: "evt-7",
-    title: "Планирование спринта",
-    time: "17:00",
-    status: "Активно",
-    date: 19,
-  },
-];
+export const calendarEvents: CalendarEvent[] = (() => {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const key = (day: number) =>
+    `${y}-${m}-${String(day).padStart(2, "0")}`;
+
+  return [
+    {
+      id: "evt-1",
+      title: "Sprint Review",
+      time: "14:00",
+      endTime: "15:00",
+      status: "Активно",
+      dateKey: key(6),
+    },
+    {
+      id: "evt-2",
+      title: "Sync с командой",
+      time: "10:30",
+      endTime: "11:00",
+      status: "Запланировано",
+      dateKey: key(4),
+    },
+    {
+      id: "evt-3",
+      title: "Design critique",
+      time: "16:00",
+      endTime: "17:00",
+      status: "Запланировано",
+      dateKey: key(9),
+    },
+    {
+      id: "evt-4",
+      title: "1:1 с менеджером",
+      time: "11:00",
+      endTime: "11:30",
+      status: "Запланировано",
+      dateKey: key(17),
+    },
+    {
+      id: "evt-5",
+      title: "Demo день",
+      time: "15:30",
+      endTime: "16:30",
+      status: "Запланировано",
+      dateKey: key(19),
+    },
+    {
+      id: "evt-6",
+      title: "Ретроспектива",
+      time: "11:00",
+      endTime: "12:00",
+      status: "Запланировано",
+      dateKey: key(19),
+    },
+    {
+      id: "evt-7",
+      title: "Планирование спринта",
+      time: "17:00",
+      endTime: "18:00",
+      status: "Активно",
+      dateKey: key(19),
+    },
+    {
+      id: "evt-8",
+      title: "Запись встречи · брифинг",
+      time: "09:30",
+      endTime: "10:15",
+      status: "Завершено",
+      dateKey: key(now.getDate()),
+      description: "Автоматически добавлено из рабочей области",
+    },
+  ];
+})();
 
 export const storageStats: StorageStats = {
   usedGb: 128.4,

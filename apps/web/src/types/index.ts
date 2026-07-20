@@ -106,9 +106,14 @@ export interface Document {
 export interface CalendarEvent {
   id: string;
   title: string;
+  /** Время начала HH:mm */
   time: string;
+  /** Время окончания HH:mm */
+  endTime?: string;
   status: string;
-  date: number;
+  /** Дата события YYYY-MM-DD */
+  dateKey: string;
+  description?: string;
 }
 
 export interface StorageStats {

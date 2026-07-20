@@ -1,4 +1,8 @@
 import { useMemo, useState } from "react";
+import {
+  formatDateKey,
+  eventsForDateKey,
+} from "../../lib/calendar";
 import type { CalendarEvent, Document, DocumentTag } from "../../types";
 import { DocumentCard } from "../areas/DocumentCard";
 import { Icon } from "../ui/Icon";
@@ -156,16 +160,13 @@ export function CalendarWidget({ events }: CalendarWidgetProps) {
   const cells = useMemo(() => buildMonthCells(year, month), [year, month]);
 
   const eventDates = useMemo(
-    () => new Set(events.map((event) => event.date)),
+    () => new Set(events.map((event) => event.dateKey)),
     [events],
   );
 
   const selectedDayEvents = useMemo(
-    () =>
-      selectedDate.getMonth() === month && selectedDate.getFullYear() === year
-        ? events.filter((event) => event.date === selectedDate.getDate())
-        : [],
-    [events, month, selectedDate, year],
+    () => eventsForDateKey(events, formatDateKey(selectedDate)),
+    [events, selectedDate],
   );
 
   const previewEvent = selectedDayEvents[0] ?? null;
@@ -239,7 +240,8 @@ export function CalendarWidget({ events }: CalendarWidgetProps) {
             {cells.map((cell, idx) => {
               const isSelected = isSameDay(cell.date, selectedDate);
               const isToday = isSameDay(cell.date, today);
-              const hasEvent = cell.isCurrentMonth && eventDates.has(cell.day);
+              const hasEvent =
+                cell.isCurrentMonth && eventDates.has(formatDateKey(cell.date));
               const showRing = hasEvent || (isToday && !isSelected);
 
               return (

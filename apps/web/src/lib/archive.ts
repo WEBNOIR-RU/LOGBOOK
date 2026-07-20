@@ -192,10 +192,7 @@ export function removeAreaMember(area: Area, memberId: string): Area {
     ...area,
     members: nextMembers,
     memberCount: nextCount,
-    subtitle:
-      area.origin === "invited" && area.ownerName
-        ? area.subtitle
-        : formatMemberSubtitle(nextCount),
+    subtitle: formatMemberSubtitle(nextCount),
   };
 }
 

@@ -1,4 +1,4 @@
-import type { Area, Document } from "../types";
+import type { Area, CalendarEvent, Document } from "../types";
 import {
   ensureAreaCovers,
   ensureAreaSharing,
@@ -153,6 +153,43 @@ export function saveArchive(areas: Area[], documents: Document[]): void {
   try {
     const snapshot: ArchiveSnapshot = { areas, documents };
     localStorage.setItem(ARCHIVE_KEY, JSON.stringify(snapshot));
+  } catch {
+    // Ignore quota / private mode errors.
+  }
+}
+
+const CALENDAR_KEY = "logbook.calendar.v1";
+
+function isValidEvent(value: unknown): value is CalendarEvent {
+  if (!value || typeof value !== "object") return false;
+  const event = value as Partial<CalendarEvent>;
+  return (
+    typeof event.id === "string" &&
+    typeof event.title === "string" &&
+    typeof event.time === "string" &&
+    typeof event.status === "string" &&
+    typeof event.dateKey === "string"
+  );
+}
+
+export function loadCalendarEvents(
+  fallback: CalendarEvent[],
+): CalendarEvent[] {
+  try {
+    const raw = localStorage.getItem(CALENDAR_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return fallback;
+    const events = parsed.filter(isValidEvent);
+    return events.length > 0 ? events : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveCalendarEvents(events: CalendarEvent[]): void {
+  try {
+    localStorage.setItem(CALENDAR_KEY, JSON.stringify(events));
   } catch {
     // Ignore quota / private mode errors.
   }

@@ -9,11 +9,11 @@ import {
   useParams,
   useSearchParams,
 } from "react-router-dom";
-import type { DocumentTag, NavItem } from "./types";
+import type { CalendarEvent, DocumentTag, NavItem } from "./types";
 import {
   areas as seedAreas,
   breadcrumb,
-  calendarEvents,
+  calendarEvents as seedCalendarEvents,
   companyFolders,
   companyMembers,
   companyName,
@@ -28,7 +28,8 @@ import { Sidebar } from "./components/layout/Sidebar";
 import { EditFolderModal } from "./components/areas/EditFolderModal";
 import { TopRootDropOverlay } from "./components/areas/TopRootDropOverlay";
 import { CompanyView } from "./components/views/CompanyView";
-import { AreasView, PlaceholderView, SearchView } from "./components/views/MainViews";
+import { CalendarView } from "./components/views/CalendarView";
+import { AreasView, SearchView } from "./components/views/MainViews";
 import { ProfileView } from "./components/views/ProfileView";
 import { SupportView } from "./components/views/SupportView";
 import { CookieConsent } from "./components/ui/CookieConsent";
@@ -44,7 +45,12 @@ import {
   syncAreaFileCounts,
 } from "./lib/archive";
 import { isProfileTab, navFromPathname, pathForNav } from "./lib/routes";
-import { loadArchive, saveArchive } from "./lib/storage";
+import {
+  loadArchive,
+  loadCalendarEvents,
+  saveArchive,
+  saveCalendarEvents,
+} from "./lib/storage";
 
 function AppLayout() {
   const navigate = useNavigate();
@@ -67,6 +73,9 @@ function AppLayout() {
     // Reuse the same localStorage snapshot as areas on first paint.
     return loadArchive(seedAreas, seedDocuments).documents;
   });
+  const [calendarEventList, setCalendarEventList] = useState<CalendarEvent[]>(
+    () => loadCalendarEvents(seedCalendarEvents),
+  );
   const [rootDropActive, setRootDropActive] = useState(false);
   const [folderDropId, setFolderDropId] = useState<string | null>(null);
   const [isEditFolderOpen, setIsEditFolderOpen] = useState(false);
@@ -83,6 +92,10 @@ function AppLayout() {
   useEffect(() => {
     saveArchive(areasList, documentsList);
   }, [areasList, documentsList]);
+
+  useEffect(() => {
+    saveCalendarEvents(calendarEventList);
+  }, [calendarEventList]);
 
   useEffect(() => {
     if (!selectedAreaId) {
@@ -224,6 +237,25 @@ function AppLayout() {
       ),
     );
     setToastMessage("Участник удалён");
+  }, []);
+
+  const handleCreateCalendarEvent = useCallback((event: CalendarEvent) => {
+    setCalendarEventList((current) => [...current, event]);
+    setToastMessage("Событие создано");
+  }, []);
+
+  const handleUpdateCalendarEvent = useCallback((event: CalendarEvent) => {
+    setCalendarEventList((current) =>
+      current.map((item) => (item.id === event.id ? event : item)),
+    );
+    setToastMessage("Событие обновлено");
+  }, []);
+
+  const handleDeleteCalendarEvent = useCallback((eventId: string) => {
+    setCalendarEventList((current) =>
+      current.filter((item) => item.id !== eventId),
+    );
+    setToastMessage("Событие удалено");
   }, []);
 
   const handleUpdateFolder = useCallback(
@@ -441,9 +473,11 @@ function AppLayout() {
         );
       case "calendar":
         return (
-          <PlaceholderView
-            title="Календарь"
-            description="Раздел в разработке. Здесь будет полноэкранный календарь событий."
+          <CalendarView
+            events={calendarEventList}
+            onCreateEvent={handleCreateCalendarEvent}
+            onUpdateEvent={handleUpdateCalendarEvent}
+            onDeleteEvent={handleDeleteCalendarEvent}
           />
         );
       case "search":
@@ -503,11 +537,19 @@ function AppLayout() {
           <div className="flex min-h-0 flex-grow overflow-hidden">
             {mainContent()}
             <RightPanel
-              events={calendarEvents}
+              events={calendarEventList}
               storageStats={storageStats}
               promo={promoCard}
-              variant={activeNav === "folders" ? "company" : "default"}
+              variant={
+                activeNav === "folders"
+                  ? "company"
+                  : activeNav === "calendar"
+                    ? "calendar"
+                    : "default"
+              }
               companyMembers={companyMembers}
+              onCreateCalendarEvent={handleCreateCalendarEvent}
+              onDeleteCalendarEvent={handleDeleteCalendarEvent}
             />
           </div>
         </main>

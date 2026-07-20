@@ -49,6 +49,7 @@ const ICON_MAP: Record<string, string> = {
   pin: "pin-angle",
   pin_fill: "pin-angle-fill",
   speedometer: "speedometer2",
+  add: "plus-lg",
   pencil: "pencil",
   envelope: "envelope",
   telegram: "telegram",
