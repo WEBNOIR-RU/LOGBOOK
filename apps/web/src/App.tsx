@@ -56,6 +56,7 @@ import { useDragSession } from "./hooks/useDragSession";
 import { getAuthSnapshot, subscribeAuth } from "./lib/auth";
 import {
   createCalendarEventApi,
+  createDocumentApi,
   createFolderApi,
   createTeamCompany,
   deleteCalendarEventApi,
@@ -95,7 +96,6 @@ import { AnimatePresence, motion } from "motion/react";
 import {
   createCompanyDocument,
   createCompanyFolder,
-  createDocument,
   createEmptyArea,
   moveDocument,
   shareArea,
@@ -374,33 +374,50 @@ function AppLayout() {
     if (!Number.isFinite(numericId)) return;
 
     let cancelled = false;
-    void (async () => {
+    let timer: number | null = null;
+
+    const applyDetail = (mapped: Document) => {
+      setDocumentsList((current) =>
+        current.map((doc) =>
+          doc.id === mapped.id
+            ? {
+                ...doc,
+                transcription: mapped.transcription,
+                reportMarkdown: mapped.reportMarkdown,
+                title: mapped.title,
+                tag: mapped.tag,
+                dateLabel: mapped.dateLabel,
+                areaId: mapped.areaId,
+                hasReport: mapped.hasReport,
+                apiStatus: mapped.apiStatus,
+              }
+            : doc,
+        ),
+      );
+      return mapped.apiStatus === "processing" || mapped.apiStatus === "uploaded";
+    };
+
+    const loadDetail = async () => {
       try {
         const detail = await fetchDocumentDetail(numericId);
         if (cancelled) return;
         const mapped = mapDocumentDetail(detail);
-        setDocumentsList((current) =>
-          current.map((doc) =>
-            doc.id === mapped.id
-              ? {
-                  ...doc,
-                  transcription: mapped.transcription,
-                  reportMarkdown: mapped.reportMarkdown,
-                  title: mapped.title,
-                  tag: mapped.tag,
-                  dateLabel: mapped.dateLabel,
-                  areaId: mapped.areaId,
-                }
-              : doc,
-          ),
-        );
+        const shouldPoll = applyDetail(mapped);
+        if (shouldPoll && !cancelled) {
+          timer = window.setTimeout(() => {
+            void loadDetail();
+          }, 3000);
+        }
       } catch {
         /* keep list item without content */
       }
-    })();
+    };
+
+    void loadDetail();
 
     return () => {
       cancelled = true;
+      if (timer != null) window.clearTimeout(timer);
     };
   }, [archiveLoadState, selectedDocumentId]);
 
@@ -935,13 +952,41 @@ function AppLayout() {
   );
 
   const handleAddFile = useCallback(
-    (title: string, targetAreaId: string | null, tag: DocumentTag) => {
-      setDocumentsList((current) => [
-        ...current,
-        createDocument(title, targetAreaId, tag),
-      ]);
+    async (
+      title: string,
+      targetAreaId: string | null,
+      _tag: DocumentTag,
+      file?: File,
+    ) => {
+      if (workspaceId == null) {
+        setToastMessage("Нет рабочего пространства");
+        throw new Error("Нет рабочего пространства");
+      }
+      if (!file) {
+        setToastMessage("Добавьте аудио или видео файл");
+        throw new Error("Нужен файл");
+      }
+      const folderId =
+        targetAreaId != null && Number.isFinite(Number(targetAreaId))
+          ? Number(targetAreaId)
+          : null;
+      try {
+        const created = await createDocumentApi(workspaceId, {
+          title,
+          audio: file,
+          folderId,
+        });
+        const mapped = mapDocumentDetail(created);
+        setDocumentsList((current) => [mapped, ...current]);
+        setToastMessage("Файл загружен, идёт обработка");
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : "Не удалось загрузить файл";
+        setToastMessage(message);
+        throw error instanceof Error ? error : new Error(message);
+      }
     },
-    [],
+    [workspaceId],
   );
 
   const handleDeleteFile = useCallback(
@@ -1045,13 +1090,49 @@ function AppLayout() {
   }, [navigate, selectedCompanyFolderId]);
 
   const handleAddCompanyFile = useCallback(
-    (title: string, targetFolderId: string | null, tag: DocumentTag) => {
-      setCompanyDocumentsList((current) => [
-        ...current,
-        createCompanyDocument(title, targetFolderId, tag),
-      ]);
+    async (
+      title: string,
+      targetFolderId: string | null,
+      _tag: DocumentTag,
+      file?: File,
+    ) => {
+      const companyWorkspaceId = teamCompany?.workspace_id ?? null;
+      if (companyWorkspaceId == null || !file) {
+        // Fallback: local-only company archive when no API workspace / file.
+        setCompanyDocumentsList((current) => [
+          ...current,
+          createCompanyDocument(title, targetFolderId, _tag),
+        ]);
+        return;
+      }
+      const folderId =
+        targetFolderId != null && Number.isFinite(Number(targetFolderId))
+          ? Number(targetFolderId)
+          : null;
+      try {
+        const created = await createDocumentApi(companyWorkspaceId, {
+          title,
+          audio: file,
+          folderId,
+        });
+        const mapped = mapDocumentDetail(created);
+        setCompanyDocumentsList((current) => [
+          {
+            ...mapped,
+            companyFolderId: targetFolderId ?? undefined,
+            areaId: undefined,
+          },
+          ...current,
+        ]);
+        setToastMessage("Файл загружен, идёт обработка");
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : "Не удалось загрузить файл";
+        setToastMessage(message);
+        throw error instanceof Error ? error : new Error(message);
+      }
     },
-    [],
+    [teamCompany],
   );
 
   const handleDeleteCompanyFile = useCallback(
