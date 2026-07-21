@@ -23,7 +23,7 @@ export function MobileChatFab({
       style={{
         right: "max(1rem, env(safe-area-inset-right))",
         bottom:
-          "calc(3rem + env(safe-area-inset-bottom) + 0.75rem)",
+          "calc(5rem + env(safe-area-inset-bottom) + 0.75rem)",
       }}
     >
       <Icon name="chat" className="text-[26px] leading-none" />

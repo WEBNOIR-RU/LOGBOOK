@@ -532,19 +532,19 @@ function AppLayout() {
     return folderFilter === "shared" ? "/?filter=shared" : "/";
   }, [folderFilter]);
 
+  const folderFilterQuery = useCallback(() => {
+    return folderFilter === "shared" ? "?filter=shared" : "";
+  }, [folderFilter]);
+
   const handleAreaSelect = useCallback(
     (nextAreaId: string | null) => {
       if (!nextAreaId) {
         navigate(areasHomePath());
         return;
       }
-      navigate(
-        folderFilter === "shared"
-          ? `/folder/${nextAreaId}?filter=shared`
-          : `/folder/${nextAreaId}`,
-      );
+      navigate(`/folder/${nextAreaId}${folderFilterQuery()}`);
     },
-    [areasHomePath, folderFilter, navigate],
+    [areasHomePath, folderFilterQuery, navigate],
   );
 
   const handleCreateFolder = useCallback(
@@ -951,11 +951,7 @@ function AppLayout() {
       );
       if (selectedDocumentId === deleteDocumentId) {
         if (selectedAreaId) {
-          navigate(
-            folderFilter === "shared"
-              ? `/folder/${selectedAreaId}?filter=shared`
-              : `/folder/${selectedAreaId}`,
-          );
+          navigate(`/folder/${selectedAreaId}${folderFilterQuery()}`);
         } else {
           navigate(areasHomePath());
         }
@@ -963,7 +959,7 @@ function AppLayout() {
     },
     [
       areasHomePath,
-      folderFilter,
+      folderFilterQuery,
       navigate,
       selectedAreaId,
       selectedDocumentId,
@@ -974,27 +970,23 @@ function AppLayout() {
     (openDocumentId: string) => {
       const doc = documentsList.find((item) => item.id === openDocumentId);
       if (!doc) return;
-      const qs = folderFilter === "shared" ? "?filter=shared" : "";
+      const qs = folderFilterQuery();
       if (doc.areaId) {
         navigate(`/folder/${doc.areaId}/doc/${doc.id}${qs}`);
         return;
       }
       navigate(`/doc/${doc.id}${qs}`);
     },
-    [documentsList, folderFilter, navigate],
+    [documentsList, folderFilterQuery, navigate],
   );
 
   const handleCloseDocument = useCallback(() => {
     if (selectedAreaId) {
-      navigate(
-        folderFilter === "shared"
-          ? `/folder/${selectedAreaId}?filter=shared`
-          : `/folder/${selectedAreaId}`,
-      );
+      navigate(`/folder/${selectedAreaId}${folderFilterQuery()}`);
       return;
     }
     navigate(areasHomePath());
-  }, [areasHomePath, folderFilter, navigate, selectedAreaId]);
+  }, [areasHomePath, folderFilterQuery, navigate, selectedAreaId]);
 
   const handleUpdateDocumentReport = useCallback(
     (updateDocumentId: string, reportMarkdown: string) => {
@@ -1486,7 +1478,7 @@ function AppLayout() {
             onNavChange={handleNavChange}
           />
         </div>
-        <main className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-transparent pb-[calc(3rem+env(safe-area-inset-bottom))] md:pb-0">
+        <main className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-transparent pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0">
           <Header
             onNavigateHome={handleNavigateHome}
             userPlan={userProfile.plan}

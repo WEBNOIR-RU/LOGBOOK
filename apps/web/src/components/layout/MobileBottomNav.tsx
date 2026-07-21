@@ -1,8 +1,12 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { NavItem, User } from "../../types";
 import { useScrollLock } from "../../hooks/useScrollLock";
 import { Icon } from "../ui/Icon";
+import {
+  LiquidGlassSwitcher,
+  type GlassNavItem,
+} from "../ui/LiquidGlassSwitcher";
 
 interface MobileBottomNavProps {
   user: User;
@@ -12,58 +16,6 @@ interface MobileBottomNavProps {
   createMode?: boolean;
   onCreateFolder?: () => void;
   onAddFile?: () => void;
-}
-
-const navIconMap: Record<Exclude<NavItem, "profile" | "support">, string> = {
-  areas: "grid_view",
-  folders: "domain",
-  calendar: "calendar_today",
-  search: "history",
-};
-
-function userInitials(name: string) {
-  return name
-    .split(/[\s.]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
-}
-
-function SideNavButton({
-  itemId,
-  label,
-  isActive,
-  onSelect,
-}: {
-  itemId: Exclude<NavItem, "profile" | "support">;
-  label: string;
-  isActive: boolean;
-  onSelect: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onSelect}
-      aria-label={label}
-      aria-current={isActive ? "page" : undefined}
-      title={label}
-      className={`flex h-full min-h-0 flex-1 items-center justify-center transition-colors touch-manipulation ${
-        isActive ? "text-primary" : "text-gemini-muted"
-      }`}
-    >
-      <span
-        className={`relative flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
-          isActive ? "bg-gemini-hover" : ""
-        }`}
-      >
-        <Icon name={navIconMap[itemId]} className="text-[18px]" />
-        {itemId === "calendar" && (
-          <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-blue-500" />
-        )}
-      </span>
-    </button>
-  );
 }
 
 function CreateActionSheet({
@@ -133,11 +85,11 @@ function CreateActionSheet({
         </div>
         <h2
           id={titleId}
-          className="px-5 pb-2 pt-1 text-[15px] font-bold text-on-surface"
+          className="px-4 pb-2 text-center text-[15px] font-bold text-on-surface"
         >
           Создать
         </h2>
-        <div className="space-y-1 px-3 pb-4">
+        <div className="flex flex-col gap-1 px-3 pb-4">
           <button
             type="button"
             onClick={() => {
@@ -146,7 +98,7 @@ function CreateActionSheet({
             }}
             className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left transition-colors active:bg-surface-container"
           >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-container text-on-surface">
               <Icon name="create_new_folder" className="text-[18px]" />
             </span>
             <span>
@@ -185,6 +137,19 @@ function CreateActionSheet({
   );
 }
 
+function toGlassNav(activeNav: NavItem): GlassNavItem {
+  if (
+    activeNav === "calendar" ||
+    activeNav === "search" ||
+    activeNav === "areas" ||
+    activeNav === "folders" ||
+    activeNav === "profile"
+  ) {
+    return activeNav;
+  }
+  return "areas";
+}
+
 export function MobileBottomNav({
   user,
   activeNav,
@@ -193,95 +158,47 @@ export function MobileBottomNav({
   onCreateFolder,
   onAddFile,
 }: MobileBottomNavProps) {
-  const displayName = user.name || user.fullName;
-  const initials = userInitials(user.fullName || user.name);
-  const isAreasActive = activeNav === "areas";
-  const isProfileActive = activeNav === "profile";
   const [createOpen, setCreateOpen] = useState(false);
+  const prevNavRef = useRef(activeNav);
 
   useEffect(() => {
     if (!createMode) setCreateOpen(false);
   }, [createMode]);
 
-  const handleCenterClick = () => {
-    if (createMode && onCreateFolder && onAddFile) {
+  useEffect(() => {
+    prevNavRef.current = activeNav;
+  }, [activeNav]);
+
+  const handleChange = (next: GlassNavItem) => {
+    if (
+      createMode &&
+      next === "areas" &&
+      prevNavRef.current === "areas" &&
+      onCreateFolder &&
+      onAddFile
+    ) {
       setCreateOpen(true);
       return;
     }
-    onNavChange("areas");
+    onNavChange(next);
   };
 
   return (
     <>
       <nav
         aria-label="Основная навигация"
-        className="safe-x fixed inset-x-0 bottom-0 z-50 flex h-12 items-center border-t border-border-muted bg-white/40 backdrop-blur-xl md:hidden"
-        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+        className="safe-x pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center px-3 pt-2 md:hidden"
+        style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
       >
-        <SideNavButton
-          itemId="calendar"
-          label="Календарь"
-          isActive={activeNav === "calendar"}
-          onSelect={() => onNavChange("calendar")}
-        />
-        <SideNavButton
-          itemId="search"
-          label="История"
-          isActive={activeNav === "search"}
-          onSelect={() => onNavChange("search")}
-        />
-
-        <button
-          type="button"
-          onClick={handleCenterClick}
-          aria-label={createMode ? "Создать" : "Рабочая область"}
-          title={createMode ? "Создать" : "Рабочая область"}
-          aria-current={!createMode && isAreasActive ? "page" : undefined}
-          aria-haspopup={createMode ? "dialog" : undefined}
-          aria-expanded={createMode ? createOpen : undefined}
-          className={`flex h-full min-h-0 flex-[1.15] items-center justify-center transition-colors touch-manipulation ${
-            createMode || isAreasActive ? "text-primary" : "text-gemini-muted"
-          }`}
-        >
-          <span
-            className={`flex h-9 w-9 items-center justify-center rounded-full border shadow-sm transition-colors ${
-              createMode || isAreasActive
-                ? "border-primary bg-primary text-on-primary"
-                : "border-border-muted bg-white text-on-surface"
-            }`}
-          >
-            <Icon
-              name={createMode ? "add" : "grid_view"}
-              className="text-[18px]"
-            />
-          </span>
-        </button>
-
-        <SideNavButton
-          itemId="folders"
-          label="Компания"
-          isActive={activeNav === "folders"}
-          onSelect={() => onNavChange("folders")}
-        />
-
-        <button
-          type="button"
-          onClick={() => onNavChange("profile")}
-          aria-label="Профиль"
-          title={displayName}
-          aria-current={isProfileActive ? "page" : undefined}
-          className={`flex h-full min-h-0 flex-1 items-center justify-center transition-colors touch-manipulation ${
-            isProfileActive ? "text-primary" : "text-gemini-muted"
-          }`}
-        >
-          <span
-            className={`flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-gradient-to-tr from-purple-500 to-indigo-500 text-white shadow-sm ${
-              isProfileActive ? "ring-2 ring-primary/20" : ""
-            }`}
-          >
-            <span className="text-[10px] font-bold">{initials}</span>
-          </span>
-        </button>
+        <div className="pointer-events-auto w-full max-w-[360px]">
+          <LiquidGlassSwitcher
+            value={toGlassNav(activeNav)}
+            onChange={handleChange}
+            user={user}
+            createMode={createMode}
+            className="lg-switcher--dock"
+          />
+        </div>
       </nav>
 
       {onCreateFolder && onAddFile ? (
