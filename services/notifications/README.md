@@ -5,25 +5,30 @@
 ## Что делает сервис
 
 - Читает очередь `notifications.commands`
-- `deliver` — side-channel доставка (email / Telegram / push в будущем)
-- Сейчас: логирует и отвечает `delivered_channels: ["in_app"]` (inbox уже создан в Postgres сервисом `core-api`)
+- `deliver` — inbox уже создан в `core-api`; дополнительно отправляет **email** (приглашения в папку / компанию)
+- `send_otp` — письмо с кодом регистрации / смены email
 - `ping` — health echo
-- Публикует `notifications.deliver.done` в `logbook.events`
+- HTML-письма в стиле LOGBOOK (Cousine, монохром)
 - HTTP `/health` только на `backend`
 
-Источник команд: `core-api` (`enqueue_notification_deliver` после инвайтов) или debug API gateway.
+## Env
+
+| Переменная | Назначение |
+|------------|------------|
+| `PUBLIC_APP_URL` | Базовый URL UI для кнопок «Принять» / «Отклонить» |
+| `SMTP_HOST` | SMTP-сервер (пустой = email не отправляется) |
+| `SMTP_PORT` | Обычно `587` (STARTTLS) или `465` (SSL) |
+| `SMTP_USER` / `SMTP_PASSWORD` | Учётка SMTP |
+| `SMTP_FROM` | From, напр. `LOGBOOK <noreply@domain>` |
+| `SMTP_USE_TLS` / `SMTP_USE_SSL` | TLS mode |
+
+Источник команд: outbox `core-api` после инвайтов / OTP.
 
 ```bash
 curl -s -X POST http://localhost:8080/api/v1/commands/notifications \
   -H 'content-type: application/json' \
-  -d '{"action":"deliver","payload":{"notification_id":1,"user_id":2,"kind":"folder_invite"}}'
+  -d '{"action":"deliver","payload":{"notification_id":1,"user_id":2,"kind":"folder_invite","email":"u@example.com","folder_id":3,"folder_title":"Demo","inviter_name":"Ann"}}'
 ```
-
-## Чего не хватает
-
-- Реальные каналы: email, Telegram (через `telegram-bot`), push
-- Идемпотентность доставки и статусы в БД
-- На стороне `core-api`: transactional outbox — сейчас publish best-effort, при недоступности брокера команда после commit может не уйти
 
 ## Запуск
 

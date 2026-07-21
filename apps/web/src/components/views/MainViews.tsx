@@ -60,6 +60,7 @@ interface AreasViewProps {
   onDeleteFolder: (areaId: string) => void;
   onShareFolder: (areaId: string, userId: number, displayName: string) => void;
   onRemoveMember: (areaId: string, memberId: string) => void;
+  onEditFolder?: (areaId: string) => void;
   onAddFile: (
     title: string,
     areaId: string | null,
@@ -99,6 +100,7 @@ export function AreasView({
   onDeleteFolder,
   onShareFolder,
   onRemoveMember,
+  onEditFolder,
   onAddFile,
   onDeleteFile,
   onMoveFile,
@@ -431,6 +433,16 @@ export function AreasView({
             onRemoveMember={(memberId) => {
               if (selectedArea) onRemoveMember(selectedArea.id, memberId);
             }}
+            onEditFolder={
+              onEditFolder && selectedArea
+                ? () => onEditFolder(selectedArea.id)
+                : undefined
+            }
+            onTogglePinFolder={
+              selectedArea
+                ? () => onTogglePinFolder(selectedArea.id)
+                : undefined
+            }
             onDeleteFolder={() => {
               if (selectedArea) {
                 promptDeleteFolder(selectedArea.id, selectedArea.title);

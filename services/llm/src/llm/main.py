@@ -35,7 +35,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         "%s_ready transport=rabbitmq provider=%s api_key_set=%s connected=%s",
         settings.service_name,
         PROVIDER,
-        bool(settings.routerai_api_key),
+        bool(settings.deepseek_api_key),
         supervisor.connected,
     )
     yield
@@ -55,14 +55,14 @@ async def health() -> dict[str, Any]:
         None,
     )
     connected = supervisor.connected if supervisor is not None else False
-    api_key_set = bool(settings.routerai_api_key)
+    api_key_set = bool(settings.deepseek_api_key)
     ready = connected and api_key_set
     return {
         "status": "ok" if ready else "degraded",
         "service": settings.service_name,
         "rabbitmq": connected,
         "provider": PROVIDER,
-        "model": settings.routerai_llm_model,
-        "routerai_configured": api_key_set,
+        "model": settings.deepseek_model,
+        "deepseek_configured": api_key_set,
         "transport": "rabbitmq",
     }

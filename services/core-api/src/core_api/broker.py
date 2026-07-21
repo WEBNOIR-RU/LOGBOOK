@@ -40,6 +40,28 @@ async def enqueue_notification_deliver(
     )
 
 
+async def enqueue_send_otp(
+    db: AsyncSession,
+    *,
+    email: str,
+    code: str,
+    purpose: str,
+    expires_minutes: int = 15,
+) -> None:
+    """Queue ``notifications.send_otp`` for registration / email-change mail."""
+    await queue_command(
+        db,
+        routing_key="notifications.send_otp",
+        action="send_otp",
+        payload={
+            "email": email,
+            "code": code,
+            "purpose": purpose,
+            "expires_minutes": expires_minutes,
+        },
+    )
+
+
 async def enqueue_transcribe(
     db: AsyncSession,
     *,

@@ -1,15 +1,15 @@
-"""llm settings."""
+"""llm settings — DeepSeek official API for report generation."""
 
 from logbook_common.settings import BaseServiceSettings
 
 
 class Settings(BaseServiceSettings):
-    """Service configuration for RouterAI chat completions."""
+    """Service configuration for DeepSeek chat completions."""
 
     service_name: str = "llm"
-    routerai_api_key: str = ""
-    routerai_base_url: str = "https://routerai.ru/api/v1"
-    routerai_llm_model: str = "openai/gpt-4o-mini"
+    deepseek_api_key: str = ""
+    deepseek_base_url: str = "https://api.deepseek.com"
+    deepseek_model: str = "deepseek-chat"
     temperature: float = 0.1
 
 

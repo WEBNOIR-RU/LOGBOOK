@@ -13,9 +13,121 @@ from logbook_common.worker import (
     publish_action_failed,
 )
 
+from notifications.links import (
+    company_invite_accept_url,
+    company_invite_decline_url,
+    folder_invite_accept_url,
+    folder_invite_decline_url,
+)
+from notifications.mailer import send_email
 from notifications.settings import Settings
+from notifications.templates import (
+    render_company_invite_email,
+    render_folder_invite_email,
+    render_otp_email,
+)
 
 logger = logging.getLogger("notifications.handler")
+
+
+async def _deliver_invite_email(
+    settings: Settings,
+    payload: dict[str, Any],
+) -> bool:
+    """Send invite email when recipient address is present. Returns sent flag."""
+    email = str(payload.get("email") or "").strip()
+    if not email:
+        logger.info("invite_email_skipped reason=no_email")
+        return False
+
+    kind = str(payload.get("kind") or "")
+    notification_id = int(payload.get("notification_id") or 0)
+    inviter_name = str(payload.get("inviter_name") or "Участник LOGBOOK")
+
+    if kind == "folder_invite":
+        folder_id = int(payload.get("folder_id") or 0)
+        folder_title = str(payload.get("folder_title") or "Папка")
+        accept_url = str(
+            payload.get("accept_url")
+            or folder_invite_accept_url(
+                settings.public_app_url,
+                folder_id=folder_id,
+                notification_id=notification_id,
+            )
+        )
+        decline_url = str(
+            payload.get("decline_url")
+            or folder_invite_decline_url(
+                settings.public_app_url,
+                notification_id=notification_id,
+            )
+        )
+        subject, text, html = render_folder_invite_email(
+            inviter_name=inviter_name,
+            folder_title=folder_title,
+            accept_url=accept_url,
+            decline_url=decline_url,
+        )
+    elif kind == "company_invite":
+        company_name = str(payload.get("company_name") or "Компания")
+        accept_url = str(
+            payload.get("accept_url")
+            or company_invite_accept_url(
+                settings.public_app_url,
+                notification_id=notification_id,
+            )
+        )
+        decline_url = str(
+            payload.get("decline_url")
+            or company_invite_decline_url(
+                settings.public_app_url,
+                notification_id=notification_id,
+            )
+        )
+        subject, text, html = render_company_invite_email(
+            inviter_name=inviter_name,
+            company_name=company_name,
+            accept_url=accept_url,
+            decline_url=decline_url,
+        )
+    else:
+        logger.info("invite_email_skipped reason=unsupported_kind kind=%s", kind)
+        return False
+
+    return await send_email(
+        settings,
+        to=email,
+        subject=subject,
+        text_body=text,
+        html_body=html,
+    )
+
+
+async def _deliver_otp_email(
+    settings: Settings,
+    payload: dict[str, Any],
+) -> bool:
+    """Send registration / email-change OTP. Returns sent flag."""
+    email = str(payload.get("email") or "").strip()
+    code = str(payload.get("code") or "").strip()
+    purpose = str(payload.get("purpose") or "registration")
+    if not email or not code:
+        logger.warning("otp_email_skipped reason=missing_email_or_code")
+        return False
+
+    expires_minutes = int(payload.get("expires_minutes") or 15)
+    subject, text, html = render_otp_email(
+        code=code,
+        purpose=purpose,
+        expires_minutes=expires_minutes,
+    )
+    return await send_email(
+        settings,
+        to=email,
+        subject=subject,
+        text_body=text,
+        html_body=html,
+    )
 
 
 def make_handler(
@@ -52,8 +164,7 @@ def make_handler(
             return
 
         if action == "deliver":
-            # Inbox row is already persisted by core-api.
-            # Hook for email / Telegram / push later.
+            # Inbox row is already persisted by core-api (in_app).
             notification_id = payload.get("notification_id")
             user_id = payload.get("user_id")
             kind = payload.get("kind")
@@ -63,6 +174,31 @@ def make_handler(
                 user_id,
                 kind,
             )
+            channels: list[str] = ["in_app"]
+            try:
+                emailed = await _deliver_invite_email(settings, payload)
+            except Exception:  # noqa: BLE001
+                logger.exception(
+                    "notification_email_failed notification_id=%s",
+                    notification_id,
+                )
+                await publish_action_failed(
+                    topology,
+                    service_name=settings.service_name,
+                    action=action,
+                    payload={
+                        "ok": False,
+                        "notification_id": notification_id,
+                        "error": "email_delivery_failed",
+                        "delivered_channels": channels,
+                    },
+                    correlation_id=corr,
+                )
+                return
+
+            if emailed:
+                channels.append("email")
+
             await publish_action_done(
                 topology,
                 service_name=settings.service_name,
@@ -70,7 +206,46 @@ def make_handler(
                 payload={
                     "ok": True,
                     "notification_id": notification_id,
-                    "delivered_channels": ["in_app"],
+                    "delivered_channels": channels,
+                },
+                correlation_id=corr,
+            )
+            return
+
+        if action == "send_otp":
+            try:
+                emailed = await _deliver_otp_email(settings, payload)
+            except Exception:  # noqa: BLE001
+                logger.exception(
+                    "otp_email_failed email=%s",
+                    payload.get("email"),
+                )
+                await publish_action_failed(
+                    topology,
+                    service_name=settings.service_name,
+                    action=action,
+                    payload={
+                        "ok": False,
+                        "error": "email_delivery_failed",
+                    },
+                    correlation_id=corr,
+                )
+                return
+
+            channels = ["email"] if emailed else []
+            if not emailed:
+                logger.info(
+                    "otp_email_not_sent smtp_configured=%s",
+                    settings.smtp_configured,
+                )
+            await publish_action_done(
+                topology,
+                service_name=settings.service_name,
+                action=action,
+                payload={
+                    "ok": True,
+                    "delivered_channels": channels,
+                    "smtp_configured": settings.smtp_configured,
                 },
                 correlation_id=corr,
             )

@@ -21,6 +21,7 @@ from core_api.auth.registration import (
     otp_expires_at,
     verify_otp_code,
 )
+from core_api.broker import enqueue_send_otp
 from core_api.db import get_db
 from core_api.models import EmailChangeChallenge, User
 from core_api.schemas import (
@@ -116,8 +117,15 @@ async def email_change_start(
         challenge.verify_attempts = 0
         challenge.last_sent_at = now
 
-    await db.commit()
     log_otp_delivery(email=new_email, code=code)
+    await enqueue_send_otp(
+        db,
+        email=new_email,
+        code=code,
+        purpose="email_change",
+        expires_minutes=int(OTP_TTL.total_seconds() // 60),
+    )
+    await db.commit()
     return RegisterStartResponse(
         email=new_email,
         expires_in_seconds=int(OTP_TTL.total_seconds()),
@@ -157,8 +165,15 @@ async def email_change_resend(
     challenge.expires_at = otp_expires_at(now=now)
     challenge.verify_attempts = 0
     challenge.last_sent_at = now
-    await db.commit()
     log_otp_delivery(email=new_email, code=code)
+    await enqueue_send_otp(
+        db,
+        email=new_email,
+        code=code,
+        purpose="email_change",
+        expires_minutes=int(OTP_TTL.total_seconds() // 60),
+    )
+    await db.commit()
     return RegisterStartResponse(
         email=new_email,
         expires_in_seconds=int(OTP_TTL.total_seconds()),

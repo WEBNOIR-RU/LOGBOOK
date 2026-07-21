@@ -63,7 +63,7 @@ class RegisterStartResponse(BaseModel):
     email: str
     expires_in_seconds: int
     message: str = "Verification code sent"
-    # Plain OTP only outside production (SMTP not wired yet).
+    # Plain OTP outside production (email still sent when SMTP is configured).
     dev_code: str | None = None
 
 

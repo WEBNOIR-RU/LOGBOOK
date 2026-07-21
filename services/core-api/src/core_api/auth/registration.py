@@ -102,5 +102,5 @@ def is_resend_allowed(
 
 
 def log_otp_delivery(*, email: str, code: str) -> None:
-    """Log OTP for local/dev delivery until SMTP is wired."""
+    """Log OTP for local/dev visibility (email is delivered via notifications)."""
     logger.info("registration_otp_issued email=%s code=%s", email, code)

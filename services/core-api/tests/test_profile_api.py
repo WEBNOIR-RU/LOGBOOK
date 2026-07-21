@@ -68,6 +68,7 @@ def _mock_db(*, execute_values: list[Any] | None = None) -> MagicMock:
     values = execute_values or []
     db.execute = AsyncMock(side_effect=[_FakeResult(v) for v in values])
     db.commit = AsyncMock()
+    db.flush = AsyncMock()
     db.refresh = AsyncMock()
     db.delete = AsyncMock()
     db.add = MagicMock()

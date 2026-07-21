@@ -2,6 +2,8 @@
 
 Production через Docker Compose (без bind-mount исходников).
 
+Автодеплой из GitHub Actions (CI/CD, SSH, выборочный rebuild, rollback): [cicd.md](cicd.md).
+
 ## Периметр
 
 Наружу публикуются **только**:
@@ -25,9 +27,11 @@ cp .env.example .env
 ## Поднять стек
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile web up -d --build
 # или
 make up-prod
+# выборочный деплой / откат образов:
+./deploy/scripts/deploy-prod.sh ALL
 ```
 
 ## Health

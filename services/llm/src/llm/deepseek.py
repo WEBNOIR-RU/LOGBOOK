@@ -1,4 +1,4 @@
-"""RouterAI chat completions client."""
+"""DeepSeek official chat completions client (OpenAI-compatible)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import httpx
 
 from llm.settings import Settings
 
-logger = logging.getLogger("llm.routerai")
+logger = logging.getLogger("llm.deepseek")
 
 
 async def chat_completion(
@@ -18,9 +18,12 @@ async def chat_completion(
     system_prompt: str,
     user_content: str,
 ) -> str:
-    """Call RouterAI OpenAI-compatible chat/completions and return assistant text."""
+    """Call DeepSeek ``/chat/completions`` and return assistant text.
+
+    Docs: https://api-docs.deepseek.com/
+    """
     payload: dict[str, Any] = {
-        "model": settings.routerai_llm_model,
+        "model": settings.deepseek_model,
         "temperature": settings.temperature,
         "messages": [
             {"role": "system", "content": system_prompt},
@@ -30,9 +33,9 @@ async def chat_completion(
 
     async with httpx.AsyncClient(timeout=300) as client:
         response = await client.post(
-            f"{settings.routerai_base_url.rstrip('/')}/chat/completions",
+            f"{settings.deepseek_base_url.rstrip('/')}/chat/completions",
             headers={
-                "Authorization": f"Bearer {settings.routerai_api_key}",
+                "Authorization": f"Bearer {settings.deepseek_api_key}",
                 "Content-Type": "application/json",
             },
             json=payload,
@@ -41,27 +44,27 @@ async def chat_completion(
         body = response.json()
 
     if not isinstance(body, dict):
-        msg = "RouterAI returned non-object JSON"
+        msg = "DeepSeek returned non-object JSON"
         raise TypeError(msg)
 
     choices = body.get("choices")
     if not isinstance(choices, list) or not choices:
-        msg = "RouterAI response has no choices"
+        msg = "DeepSeek response has no choices"
         raise ValueError(msg)
 
     message = choices[0].get("message") if isinstance(choices[0], dict) else None
     if not isinstance(message, dict):
-        msg = "RouterAI choice has no message"
+        msg = "DeepSeek choice has no message"
         raise ValueError(msg)
 
     content = message.get("content")
     if not isinstance(content, str):
-        msg = "RouterAI message content is not a string"
+        msg = "DeepSeek message content is not a string"
         raise TypeError(msg)
 
     logger.info(
         "chat_completion done model=%s len=%d",
-        settings.routerai_llm_model,
+        settings.deepseek_model,
         len(content),
     )
     return content

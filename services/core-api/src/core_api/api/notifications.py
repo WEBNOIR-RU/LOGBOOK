@@ -336,15 +336,18 @@ async def create_folder_invite_notification(
         "folder_title": folder.title,
         "inviter_id": inviter.id,
         "inviter_name": inviter_name,
+        "email": invitee.email,
+        "title": f"{inviter_name} пригласил(а) вас",
+        "body": (
+            f"Вас пригласили в папку «{folder.title}». "
+            "Примите приглашение, чтобы получить доступ."
+        ),
     }
     notification = Notification(
         user_id=invitee.id,
         kind="folder_invite",
-        title=f"{inviter_name} пригласил(а) вас",
-        body=(
-            f"Вас пригласили в папку «{folder.title}». "
-            "Примите приглашение, чтобы получить доступ."
-        ),
+        title=str(payload["title"]),
+        body=str(payload["body"]),
         invite_id=invite.id,
         payload=payload,
         is_read=False,
@@ -418,15 +421,18 @@ async def create_company_invite_notification(
         "company_name": company.name,
         "inviter_id": inviter.id,
         "inviter_name": inviter_name,
+        "email": invitee.email,
+        "title": "Приглашение в компанию",
+        "body": (
+            f"{inviter_name} приглашает вас в «{company.name}». "
+            "Примите приглашение, чтобы присоединиться."
+        ),
     }
     notification = Notification(
         user_id=invitee.id,
         kind="company_invite",
-        title="Приглашение в компанию",
-        body=(
-            f"{inviter_name} приглашает вас в «{company.name}». "
-            "Примите приглашение, чтобы присоединиться."
-        ),
+        title=str(payload["title"]),
+        body=str(payload["body"]),
         invite_id=invite.id,
         payload=payload,
         is_read=False,

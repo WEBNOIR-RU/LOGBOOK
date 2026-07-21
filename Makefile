@@ -1,7 +1,7 @@
 COMPOSE_DEV = docker compose -f docker-compose.yml -f docker-compose.dev.yml
-COMPOSE_PROD = docker compose -f docker-compose.yml -f docker-compose.prod.yml
+COMPOSE_PROD = docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile web
 
-.PHONY: up-dev down-dev logs-dev up-prod down-prod logs-prod lint test sync env db-migrate db-migrate-prod
+.PHONY: up-dev down-dev logs-dev up-prod down-prod logs-prod lint test sync env db-migrate db-migrate-prod ci deploy-prod
 
 env:
 	@test -f .env || cp .env.example .env
@@ -29,12 +29,12 @@ db-migrate:
 	$(COMPOSE_DEV) exec -T core-api alembic upgrade head
 
 db-migrate-prod:
-	docker compose exec -T core-api alembic upgrade head
+	$(COMPOSE_PROD) exec -T core-api alembic upgrade head
 
 sync:
 	@for d in libs/common services/*; do \
 		echo "==> uv sync $$d"; \
-		(cd $$d && uv sync --all-extras); \
+		(cd $$d && uv sync --all-extras --all-groups); \
 	done
 
 lint:
@@ -48,3 +48,10 @@ test:
 		echo "==> pytest $$d"; \
 		(cd $$d && uv run pytest); \
 	done
+
+ci: sync lint test
+	@echo "==> web build"
+	@(cd apps/web && npm ci && npm run build)
+
+deploy-prod:
+	./deploy/scripts/deploy-prod.sh $(ARGS)

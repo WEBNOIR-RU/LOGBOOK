@@ -34,25 +34,25 @@ def test_health(client: TestClient) -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["service"] == "llm"
-    assert body["provider"] == "routerai"
+    assert body["provider"] == "deepseek"
     assert "model" in body
-    assert "routerai_configured" in body
+    assert "deepseek_configured" in body
 
 
 @pytest.mark.asyncio
 async def test_generate_report_missing_key() -> None:
-    settings = Settings(routerai_api_key="")
+    settings = Settings(deepseek_api_key="")
     result = await _handle_generate_report(
         settings,
         {"transcript": "hello", "system_prompt": "Write a report"},
     )
     assert result["ok"] is False
-    assert "ROUTERAI_API_KEY" in result["error"]
+    assert "DEEPSEEK_API_KEY" in result["error"]
 
 
 @pytest.mark.asyncio
 async def test_generate_report_missing_transcript() -> None:
-    settings = Settings(routerai_api_key="sk-test")
+    settings = Settings(deepseek_api_key="sk-test")
     result = await _handle_generate_report(
         settings,
         {"system_prompt": "Write a report"},
@@ -64,8 +64,8 @@ async def test_generate_report_missing_transcript() -> None:
 @pytest.mark.asyncio
 async def test_generate_report_success() -> None:
     settings = Settings(
-        routerai_api_key="sk-test",
-        routerai_llm_model="openai/gpt-4o-mini",
+        deepseek_api_key="sk-test",
+        deepseek_model="deepseek-chat",
     )
     mock_chat = AsyncMock(return_value="## Summary\n\nAll good.")
     with patch("llm.handler.chat_completion", new=mock_chat):
@@ -84,8 +84,8 @@ async def test_generate_report_success() -> None:
     assert result["content_markdown"] == "## Summary\n\nAll good."
     assert result["document_id"] == 7
     assert result["sections"] == {}
-    assert result["provider"] == "routerai"
-    assert result["model"] == "openai/gpt-4o-mini"
+    assert result["provider"] == "deepseek"
+    assert result["model"] == "deepseek-chat"
     mock_chat.assert_awaited_once()
     assert mock_chat.await_args is not None
     call_kwargs = mock_chat.await_args.kwargs
@@ -96,7 +96,7 @@ async def test_generate_report_success() -> None:
 
 @pytest.mark.asyncio
 async def test_generate_report_transient() -> None:
-    settings = Settings(routerai_api_key="sk-test")
+    settings = Settings(deepseek_api_key="sk-test")
     with (
         patch(
             "llm.handler.chat_completion",
@@ -113,7 +113,7 @@ async def test_generate_report_transient() -> None:
 @pytest.mark.asyncio
 async def test_handler_ping_and_unknown() -> None:
     topology = MagicMock()
-    settings = Settings(routerai_api_key="sk-test", service_name="llm")
+    settings = Settings(deepseek_api_key="sk-test", service_name="llm")
     handler = make_handler(topology, settings)
     message = MagicMock()
     message.routing_key = "llm.ping"

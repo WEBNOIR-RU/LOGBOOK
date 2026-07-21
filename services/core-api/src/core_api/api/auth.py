@@ -39,6 +39,7 @@ from core_api.auth.sessions import (
     format_device_label,
     session_id_from_payload,
 )
+from core_api.broker import enqueue_send_otp
 from core_api.db import get_db
 from core_api.models import RegistrationChallenge, RevokedAccessJti, User, UserSession
 from core_api.schemas import (
@@ -164,8 +165,15 @@ async def register_start(
         challenge.verify_attempts = 0
         challenge.last_sent_at = now
 
-    await db.commit()
     log_otp_delivery(email=email, code=code)
+    await enqueue_send_otp(
+        db,
+        email=email,
+        code=code,
+        purpose="registration",
+        expires_minutes=int(OTP_TTL.total_seconds() // 60),
+    )
+    await db.commit()
     return RegisterStartResponse(
         email=email,
         expires_in_seconds=int(OTP_TTL.total_seconds()),
@@ -204,8 +212,15 @@ async def register_resend(
     challenge.expires_at = otp_expires_at(now=now)
     challenge.verify_attempts = 0
     challenge.last_sent_at = now
-    await db.commit()
     log_otp_delivery(email=email, code=code)
+    await enqueue_send_otp(
+        db,
+        email=email,
+        code=code,
+        purpose="registration",
+        expires_minutes=int(OTP_TTL.total_seconds() // 60),
+    )
+    await db.commit()
     return RegisterStartResponse(
         email=email,
         expires_in_seconds=int(OTP_TTL.total_seconds()),

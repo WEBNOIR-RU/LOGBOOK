@@ -89,32 +89,33 @@ export function AppShellSkeleton({
           <div className="relative flex min-h-0 flex-1 overflow-hidden">
             <div className="relative h-full min-h-0 w-full min-w-0 overflow-hidden lg:w-[72%] lg:shrink-0 min-[1800px]:lg:w-[68%]">
               <WorkspaceGridSkeleton />
-              {errorMessage && (
-                <div className="absolute inset-0 flex items-center justify-center bg-white/55 p-6 backdrop-blur-[1px]">
-                  <div className="max-w-sm rounded-2xl border border-border-muted bg-white px-6 py-5 text-center shadow-sm">
-                    <p className="text-[13px] font-bold text-on-surface">
-                      Не удалось загрузить данные
-                    </p>
-                    <p className="mt-2 text-[12px] leading-relaxed text-on-surface-variant opacity-70">
-                      {errorMessage}
-                    </p>
-                    {onRetry && (
-                      <button
-                        type="button"
-                        onClick={onRetry}
-                        className="mt-4 rounded-full bg-primary px-5 py-2.5 text-[12px] font-bold text-on-primary transition-opacity hover:opacity-90"
-                      >
-                        Повторить
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
             </div>
             <RightPanelSkeleton />
           </div>
         </main>
       </div>
+
+      {errorMessage && (
+        <div className="pointer-events-none fixed inset-0 z-[60] flex items-center justify-center p-6">
+          <div className="pointer-events-auto max-w-sm rounded-2xl border border-border-muted bg-white/95 px-6 py-5 text-center shadow-lg backdrop-blur-sm">
+            <p className="text-[13px] font-bold text-on-surface">
+              Не удалось загрузить данные
+            </p>
+            <p className="mt-2 text-[12px] leading-relaxed text-on-surface-variant opacity-70">
+              {errorMessage}
+            </p>
+            {onRetry && (
+              <button
+                type="button"
+                onClick={onRetry}
+                className="mt-4 rounded-full bg-primary px-5 py-2.5 text-[12px] font-bold text-on-primary transition-opacity hover:opacity-90"
+              >
+                Повторить
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       <nav
         aria-hidden="true"

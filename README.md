@@ -141,7 +141,11 @@ make down-prod
 make sync
 make lint
 make test
+make ci
+make deploy-prod          # на сервере; ARGS='web' — только выбранные
 ```
+
+CI/CD (GitHub Actions → SSH → Compose): [docs/runbooks/cicd.md](docs/runbooks/cicd.md).
 
 ## Python-стандарт
 

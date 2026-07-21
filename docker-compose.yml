@@ -168,9 +168,9 @@ services:
     environment:
       <<: *python-env
       SERVICE_NAME: llm
-      ROUTERAI_API_KEY: ${ROUTERAI_API_KEY:-}
-      ROUTERAI_BASE_URL: ${ROUTERAI_BASE_URL:-https://routerai.ru/api/v1}
-      ROUTERAI_LLM_MODEL: ${ROUTERAI_LLM_MODEL:-openai/gpt-4o-mini}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-chat}
       TEMPERATURE: ${TEMPERATURE:-0.1}
 
   telegram-bot:
@@ -197,6 +197,14 @@ services:
     environment:
       <<: *python-env
       SERVICE_NAME: notifications
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:5173}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-LOGBOOK <noreply@logbook.local>}
+      SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
+      SMTP_USE_SSL: ${SMTP_USE_SSL:-false}
 
   # Needs node/nginx from Docker Hub — enable when Hub is reachable:
   #   docker compose --profile web up --build -d

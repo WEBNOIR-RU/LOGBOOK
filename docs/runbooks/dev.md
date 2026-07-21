@@ -69,7 +69,9 @@ curl -s -X POST http://localhost:8080/api/v1/commands/llm \
 docker compose -f docker-compose.yml -f docker-compose.dev.yml logs -f transcription llm
 ```
 
-В `.env` нужны `ROUTERAI_API_KEY` (и при желании `ROUTERAI_MODEL` / `ROUTERAI_LLM_MODEL`). Без ключа health = `degraded`, команды вернут `ok: false` в event.
+В `.env` для ASR нужен `ROUTERAI_API_KEY` (и при желании `ROUTERAI_MODEL`).  
+Для отчётов LLM — `DEEPSEEK_API_KEY` (официальный [platform.deepseek.com](https://platform.deepseek.com/)).  
+Без ключа health = `degraded`, команды вернут `ok: false` в event.
 
 ### Очереди и DLQ
 

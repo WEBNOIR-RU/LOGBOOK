@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type DragEvent,
@@ -59,6 +60,8 @@ import {
   createDocumentApi,
   createFolderApi,
   createTeamCompany,
+  acceptNotification,
+  declineNotification,
   deleteCalendarEventApi,
   fetchCalendarEvents,
   fetchCompanyMembers,
@@ -720,6 +723,48 @@ function AppLayout() {
       /* ignore */
     }
   }, [teamCompany, workspaceId]);
+
+  const inviteDeepLinkKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (archiveLoadState !== "ready") return;
+    const inviteRaw = searchParams.get("invite");
+    const action = searchParams.get("action");
+    if (!inviteRaw || (action !== "accept" && action !== "decline")) return;
+
+    const key = `${inviteRaw}:${action}`;
+    if (inviteDeepLinkKey.current === key) return;
+    inviteDeepLinkKey.current = key;
+
+    const notificationId = Number(inviteRaw);
+    if (!Number.isFinite(notificationId)) return;
+
+    void (async () => {
+      try {
+        if (action === "accept") {
+          await acceptNotification(notificationId);
+          setToastMessage("Приглашение принято");
+          await reloadFoldersAfterInvite();
+          await reloadTeamCompany();
+        } else {
+          await declineNotification(notificationId);
+          setToastMessage("Приглашение отклонено");
+        }
+      } catch {
+        setToastMessage("Не удалось обработать приглашение");
+      } finally {
+        const next = new URLSearchParams(searchParams);
+        next.delete("invite");
+        next.delete("action");
+        setSearchParams(next, { replace: true });
+      }
+    })();
+  }, [
+    archiveLoadState,
+    reloadFoldersAfterInvite,
+    reloadTeamCompany,
+    searchParams,
+    setSearchParams,
+  ]);
 
   const handleShareFolder = useCallback(
     (shareAreaId: string, userId: number, displayName: string) => {
@@ -1419,6 +1464,7 @@ function AppLayout() {
             onDeleteFolder={handleDeleteFolder}
             onShareFolder={handleShareFolder}
             onRemoveMember={handleRemoveMember}
+            onEditFolder={() => setIsEditFolderOpen(true)}
             onAddFile={handleAddFile}
             onDeleteFile={handleDeleteFile}
             onMoveFile={handleMoveFile}

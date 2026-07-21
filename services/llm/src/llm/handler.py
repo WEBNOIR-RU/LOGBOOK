@@ -16,12 +16,12 @@ from logbook_common.worker import (
     publish_action_failed,
 )
 
-from llm.routerai import chat_completion
+from llm.deepseek import chat_completion
 from llm.settings import Settings
 
 logger = logging.getLogger("llm.handler")
 
-PROVIDER = "routerai"
+PROVIDER = "deepseek"
 
 
 def make_handler(
@@ -112,13 +112,13 @@ async def _handle_generate_report(
     document_id = payload.get("document_id")
     transcript = payload.get("transcript")
 
-    if not settings.routerai_api_key:
+    if not settings.deepseek_api_key:
         return {
             "ok": False,
             "document_id": document_id,
-            "error": "ROUTERAI_API_KEY is not set",
+            "error": "DEEPSEEK_API_KEY is not set",
             "provider": PROVIDER,
-            "model": settings.routerai_llm_model,
+            "model": settings.deepseek_model,
         }
 
     if not isinstance(transcript, str) or not transcript.strip():
@@ -127,7 +127,7 @@ async def _handle_generate_report(
             "document_id": document_id,
             "error": "transcript is required",
             "provider": PROVIDER,
-            "model": settings.routerai_llm_model,
+            "model": settings.deepseek_model,
         }
 
     system_prompt = _build_system_prompt(payload)
@@ -141,7 +141,7 @@ async def _handle_generate_report(
         )
     except httpx.HTTPStatusError as exc:
         status = exc.response.status_code
-        detail = f"RouterAI HTTP {status}: {exc.response.text[:300]}"
+        detail = f"DeepSeek HTTP {status}: {exc.response.text[:300]}"
         if status == 429 or status >= 500:
             raise TransientBrokerError(detail) from exc
         return {
@@ -149,10 +149,10 @@ async def _handle_generate_report(
             "document_id": document_id,
             "error": detail,
             "provider": PROVIDER,
-            "model": settings.routerai_llm_model,
+            "model": settings.deepseek_model,
         }
     except httpx.RequestError as exc:
-        raise TransientBrokerError(f"RouterAI request error: {exc}") from exc
+        raise TransientBrokerError(f"DeepSeek request error: {exc}") from exc
     except TransientBrokerError:
         raise
     except Exception as exc:  # noqa: BLE001
@@ -162,7 +162,7 @@ async def _handle_generate_report(
             "document_id": document_id,
             "error": str(exc),
             "provider": PROVIDER,
-            "model": settings.routerai_llm_model,
+            "model": settings.deepseek_model,
         }
 
     elapsed = round(time.monotonic() - started, 3)
@@ -179,5 +179,5 @@ async def _handle_generate_report(
         "sections": {},
         "elapsed": elapsed,
         "provider": PROVIDER,
-        "model": settings.routerai_llm_model,
+        "model": settings.deepseek_model,
     }
