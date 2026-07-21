@@ -23,6 +23,9 @@ import { dayRecordsForDateKey } from "../../lib/mapCalendar";
 import type { CalendarDayRecord, CalendarEvent } from "../../types";
 import { Icon } from "../ui/Icon";
 import {
+  DayDetailModal,
+} from "../calendar/DayDetailModal";
+import {
   EventModal,
   buildEventFromPayload,
   type EventFormPayload,
@@ -78,6 +81,7 @@ export function CalendarView({
   const [anchorDate, setAnchorDate] = useState(() => today);
   const [selectedDate, setSelectedDate] = useState(() => today);
   const [modalOpen, setModalOpen] = useState(false);
+  const [dayDetailOpen, setDayDetailOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<CalendarEvent | null>(null);
   const [draftSlot, setDraftSlot] = useState<DraftSlot | null>(null);
 
@@ -179,9 +183,85 @@ export function CalendarView({
     setSelectedDate(today);
   };
 
+  const handleSelectDate = (date: Date, options?: { syncMonthAnchor?: boolean }) => {
+    setSelectedDate(date);
+    if (options?.syncMonthAnchor) {
+      setAnchorDate(new Date(date.getFullYear(), date.getMonth(), 1));
+    }
+    if (window.matchMedia("(max-width: 1399px)").matches) {
+      setDayDetailOpen(true);
+    }
+  };
+
   return (
-    <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden pt-[5px] pr-[5px] pb-4 pl-4">
-      <div className="flex flex-wrap items-center gap-1.5 min-[1920px]:gap-2">
+    <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden px-2 pt-[5px] pb-2 md:pl-4 md:pr-[5px] md:pb-4">
+      <div className="flex flex-col gap-2 md:hidden">
+        <div className="flex items-center justify-end gap-1.5">
+          <div className="flex items-center rounded-full border border-border-muted bg-white p-0.5">
+            {(
+              [
+                ["week", "Неделя"],
+                ["month", "Месяц"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setMode(value)}
+                className={[
+                  "h-7 rounded-full px-3 text-[11px] font-bold transition-colors",
+                  mode === value
+                    ? "bg-primary text-on-primary"
+                    : "text-on-surface-variant hover:bg-surface-container",
+                ].join(" ")}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => openCreate()}
+            className="flex h-8 items-center gap-1 rounded-full bg-primary px-3 text-[11px] font-bold text-on-primary transition-opacity hover:opacity-90"
+          >
+            <Icon name="add" className="text-[13px]" />
+            Событие
+          </button>
+        </div>
+
+        <div className="relative flex items-center justify-center py-0.5">
+          <button
+            type="button"
+            onClick={goToday}
+            className="absolute left-0 h-8 rounded-full border border-border-muted bg-white px-3 text-[11px] font-bold transition-colors hover:bg-surface-container"
+          >
+            Сегодня
+          </button>
+          <h2 className="px-20 text-center text-[15px] font-bold text-on-surface">
+            {heading}
+          </h2>
+          <div className="absolute right-0 flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={goPrev}
+              className="flex h-8 w-8 items-center justify-center rounded-full text-on-surface transition-colors hover:bg-black/5"
+              aria-label="Назад"
+            >
+              <Icon name="chevron_left" className="text-[16px]" />
+            </button>
+            <button
+              type="button"
+              onClick={goNext}
+              className="flex h-8 w-8 items-center justify-center rounded-full text-on-surface transition-colors hover:bg-black/5"
+              aria-label="Вперёд"
+            >
+              <Icon name="chevron_right" className="text-[16px]" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="hidden flex-wrap items-center gap-1.5 md:flex min-[1920px]:gap-2">
         <div className="mr-auto flex items-center gap-1.5 min-[1920px]:gap-2">
           <button
             type="button"
@@ -194,7 +274,7 @@ export function CalendarView({
             <button
               type="button"
               onClick={goPrev}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-on-surface transition-colors hover:bg-black/5 min-[1920px]:h-9 min-[1920px]:w-9"
+              className="touch-target flex h-8 w-8 items-center justify-center rounded-full text-on-surface transition-colors hover:bg-black/5 min-[1920px]:h-9 min-[1920px]:w-9 min-[1920px]:min-h-0 min-[1920px]:min-w-0"
               aria-label="Назад"
             >
               <Icon name="chevron_left" className="text-[16px]" />
@@ -202,7 +282,7 @@ export function CalendarView({
             <button
               type="button"
               onClick={goNext}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-on-surface transition-colors hover:bg-black/5 min-[1920px]:h-9 min-[1920px]:w-9"
+              className="touch-target flex h-8 w-8 items-center justify-center rounded-full text-on-surface transition-colors hover:bg-black/5 min-[1920px]:h-9 min-[1920px]:w-9 min-[1920px]:min-h-0 min-[1920px]:min-w-0"
               aria-label="Вперёд"
             >
               <Icon name="chevron_right" className="text-[16px]" />
@@ -264,7 +344,7 @@ export function CalendarView({
                   dayRecords={dayRecords}
                   today={today}
                   selectedDate={selectedDate}
-                  onSelectDate={setSelectedDate}
+                  onSelectDate={(date) => handleSelectDate(date)}
                   onCreateAt={(dateKey, time) => openSlot(dateKey, time)}
                   onEditEvent={openEdit}
                 />
@@ -275,12 +355,9 @@ export function CalendarView({
                   dayRecords={dayRecords}
                   today={today}
                   selectedDate={selectedDate}
-                  onSelectDate={(date) => {
-                    setSelectedDate(date);
-                    setAnchorDate(
-                      new Date(date.getFullYear(), date.getMonth(), 1),
-                    );
-                  }}
+                  onSelectDate={(date) =>
+                    handleSelectDate(date, { syncMonthAnchor: true })
+                  }
                   onCreateAt={(dateKey) => openSlot(dateKey)}
                   onEditEvent={openEdit}
                 />
@@ -421,6 +498,17 @@ export function CalendarView({
         </aside>
       </div>
 
+      <DayDetailModal
+        open={dayDetailOpen}
+        date={selectedDate}
+        events={selectedEvents}
+        dayRecords={selectedDayRecords}
+        onClose={() => setDayDetailOpen(false)}
+        onEditEvent={openEdit}
+        onOpenDayRecord={onOpenDayRecord}
+        onCreateEvent={() => openCreate(selectedKey)}
+      />
+
       <EventModal
         open={modalOpen}
         mode={editingEvent ? "edit" : "create"}
@@ -469,12 +557,12 @@ function WeekGrid({
   }, []);
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 flex-col overflow-x-auto">
       {/* Sticky header inside the same scroller keeps day columns aligned
           with the body when a vertical scrollbar is present. */}
       <div
         ref={scrollRef}
-        className="calendar-scrollbar min-h-0 flex-1 overflow-y-auto"
+        className="calendar-scrollbar min-h-0 min-w-[640px] flex-1 overflow-y-auto"
       >
         <div className="sticky top-0 z-20 grid grid-cols-[56px_repeat(7,minmax(0,1fr))] border-b border-border-muted bg-white">
           <div />

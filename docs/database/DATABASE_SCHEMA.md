@@ -196,12 +196,13 @@ Soft-delete: `documents.deleted_at` (`timestamp`, nullable). В ORM-модели
 
 | limit_key | смысл |
 |-----------|--------|
-| `max_audio_hours_month` | часы аудио / месяц |
+| `max_audio_hours_month` | часы аудио / месяц (основная метрика тарифа) |
 | `max_chat_requests_month` | запросы чата / месяц |
-| `max_documents_per_folder` | документов в папке |
-| `max_meetings_month` | встреч / месяц |
+| `max_documents_per_folder` | документов в папке (Free/Start; у Профи и выше — без практического лимита) |
+| `max_folder_chat_requests_month` | вопросы по папке / месяц |
 
-Значения на момент бэкапа: free(2/5/3/2), start(10/30/5/10), profi(30/90/10/30), business(100/300/20/100), owner(10000/100000/1000/100000).
+Значения на момент бэкапа (аудио / чат / файлы в папке / чат по папке): free(2/5/3/3), start(10/30/5/10), profi(30/90/∞/20), business(100/300/∞/50), owner(10000/100000/∞/1000).
+Лимит `max_meetings_month` (встреч/отчётов) снят — учитывается только загруженное аудио-время.
 
 ### `report_types` (глобальные, `company_id IS NULL`)
 

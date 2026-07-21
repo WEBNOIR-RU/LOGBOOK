@@ -11,7 +11,7 @@ interface DocumentCardProps {
   onClick?: () => void;
   onTogglePin?: () => void;
   onDelete?: () => void;
-  onContextMenu?: (event: MouseEvent<HTMLDivElement>) => void;
+  onContextMenu?: (event: MouseEvent<HTMLElement>) => void;
   onDragStart?: (documentId: string) => void;
   onDragEnd?: () => void;
   onDragOver?: (event: DragEvent<HTMLDivElement>) => void;
@@ -151,7 +151,7 @@ export function DocumentCard({
             />
           )}
         </div>
-        <div className="pointer-events-none min-w-0 space-y-1">
+        <div className={`pointer-events-none min-w-0 space-y-1 ${onContextMenu ? "pr-9 md:pr-0" : ""}`}>
           <p
             className={`line-clamp-2 break-words text-[12px] leading-snug min-[1920px]:text-[13px] ${
               isCompany ? "font-semibold text-on-surface" : "font-medium"
@@ -172,7 +172,7 @@ export function DocumentCard({
       </div>
 
       {(onTogglePin || onDelete) && (
-        <div className="absolute right-1 top-1 z-10 flex items-center gap-1">
+        <div className="absolute right-1 top-1 z-10 hidden items-center gap-1 md:flex">
           {onTogglePin && (
             <button
               type="button"
@@ -184,7 +184,7 @@ export function DocumentCard({
                 onTogglePin();
               }}
               className={[
-                "flex h-6 w-6 items-center justify-center rounded-full transition-colors",
+                "card-action-reveal flex h-8 w-8 items-center justify-center rounded-full transition-colors md:h-6 md:w-6",
                 isPinned
                   ? isHovered
                     ? "bg-black/50 text-white opacity-100"
@@ -217,7 +217,7 @@ export function DocumentCard({
                 onDelete();
               }}
               className={[
-                "flex h-6 w-6 items-center justify-center rounded-full bg-black/50 text-white transition-opacity hover:bg-error",
+                "card-action-reveal flex h-8 w-8 items-center justify-center rounded-full bg-black/50 text-white transition-opacity hover:bg-error md:h-6 md:w-6",
                 isHovered ? "opacity-100" : "opacity-0",
               ].join(" ")}
               aria-label={`Удалить файл ${document.title}`}
@@ -227,6 +227,25 @@ export function DocumentCard({
             </button>
           )}
         </div>
+      )}
+
+      {onContextMenu && (
+        <button
+          type="button"
+          draggable={false}
+          onDragStart={(event) => event.preventDefault()}
+          onMouseDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            onContextMenu(event);
+          }}
+          className="absolute bottom-1.5 right-1.5 z-20 flex h-8 w-8 items-center justify-center text-black transition-colors active:text-black/40 md:hidden"
+          aria-label={`Меню файла ${document.title}`}
+          title="Меню"
+        >
+          <Icon name="settings" className="text-[16px]" />
+        </button>
       )}
     </div>
   );

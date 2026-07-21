@@ -28,7 +28,7 @@ interface FolderCardProps {
   onClick?: () => void;
   onTogglePin?: () => void;
   onDelete?: () => void;
-  onContextMenu?: (event: MouseEvent<HTMLDivElement>) => void;
+  onContextMenu?: (event: MouseEvent<HTMLElement>) => void;
   onDragOver?: (event: DragEvent<HTMLDivElement>) => void;
   onDragEnter?: (event: DragEvent<HTMLDivElement>) => void;
   onDragLeave?: (event: DragEvent<HTMLDivElement>) => void;
@@ -148,7 +148,7 @@ export function FolderCard({
                 {displaySubtitle}
               </p>
             </div>
-            <div className="flex items-baseline space-x-1">
+            <div className={`flex items-baseline space-x-1 ${onContextMenu ? "pr-9 md:pr-0" : ""}`}>
               <span className="text-xl font-bold leading-none text-white drop-shadow-sm min-[1920px]:text-2xl">
                 {area.fileCount}
               </span>
@@ -167,7 +167,7 @@ export function FolderCard({
             event.stopPropagation();
             onTogglePin();
           }}
-          className={`absolute left-1 top-1 z-30 flex h-6 w-6 items-center justify-center rounded-full text-white transition-all ${
+          className={`card-action-reveal absolute left-1 top-1 z-30 hidden h-8 w-8 items-center justify-center rounded-full text-white transition-all md:flex md:h-6 md:w-6 ${
             isPinned
               ? "opacity-100 group-hover:bg-black/50"
               : "opacity-0 group-hover:bg-black/50 group-hover:opacity-100"
@@ -192,11 +192,29 @@ export function FolderCard({
             event.stopPropagation();
             onDelete();
           }}
-          className="absolute right-1 top-1 z-30 flex h-6 w-6 items-center justify-center rounded-full bg-black/50 text-white opacity-0 transition-opacity hover:bg-error group-hover:opacity-100"
+          className="card-action-reveal absolute right-1 top-1 z-30 hidden h-8 w-8 items-center justify-center rounded-full bg-black/50 text-white opacity-0 transition-opacity hover:bg-error group-hover:opacity-100 md:flex md:h-6 md:w-6"
           aria-label={`Удалить папку ${area.title}`}
           title="Удалить папку"
         >
           <Icon name="delete" className="text-[14px]" />
+        </button>
+      )}
+
+      {onContextMenu && (
+        <button
+          type="button"
+          draggable={false}
+          onDragStart={(event) => event.preventDefault()}
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            onContextMenu(event);
+          }}
+          className="absolute bottom-1.5 right-1.5 z-30 flex h-8 w-8 items-center justify-center text-white transition-colors active:text-black md:hidden"
+          aria-label={`Меню папки ${area.title}`}
+          title="Меню"
+        >
+          <Icon name="settings" className="text-[16px] drop-shadow-sm" />
         </button>
       )}
     </div>

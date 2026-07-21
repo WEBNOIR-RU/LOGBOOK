@@ -392,7 +392,7 @@ export function AreasView({
   ]);
 
   return (
-    <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden pt-[5px] pr-[5px] pb-4 pl-4">
+    <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden px-1 pt-[5px] pb-2 md:pl-4 md:pr-[5px] md:pb-4">
       <AreasToolbar
         selectedArea={selectedArea}
         folderFilter={folderFilter}
@@ -418,7 +418,7 @@ export function AreasView({
         data-workspace-scroll
         className="relative min-h-0 flex-1 overflow-y-auto"
       >
-        <div className="workspace-card-grid grid grid-cols-[repeat(auto-fill,minmax(116px,140px))] content-start gap-3 min-[1920px]:grid-cols-[repeat(auto-fill,minmax(140px,168px))] min-[1920px]:gap-4">
+        <div className="workspace-card-grid grid grid-cols-2 gap-2 content-start sm:grid-cols-[repeat(auto-fill,minmax(116px,1fr))] sm:gap-3 md:grid-cols-[repeat(auto-fill,minmax(116px,140px))] min-[1920px]:grid-cols-[repeat(auto-fill,minmax(140px,168px))] min-[1920px]:gap-4">
           <AnimatePresence mode="popLayout" initial={false}>
             {!isInsideFolder &&
               visibleAreas.map((area) => (
@@ -619,7 +619,7 @@ export function SearchView({
   }, [documents, query]);
 
   return (
-    <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden pt-[5px] pr-[5px] pb-4 pl-4">
+    <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden px-4 pt-[5px] pb-4">
       <div className="relative mb-3 max-w-md shrink-0">
         <Icon
           name="search"
@@ -630,14 +630,14 @@ export function SearchView({
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
           placeholder="Поиск документов..."
-          className="w-full rounded-full border border-border-muted bg-white py-2 pr-4 pl-9 text-[12px] outline-none transition-shadow focus:border-accent-blue/35 focus:ring-2 focus:ring-primary/20"
+          className="w-full rounded-full border border-border-muted bg-white py-2.5 pr-4 pl-9 text-base outline-none transition-shadow focus:border-accent-blue/35 focus:ring-2 focus:ring-primary/20 md:py-2 md:text-[12px]"
         />
       </div>
       <div
         data-workspace-scroll="true"
         className="min-h-0 flex-1 overflow-y-auto"
       >
-        <div className="workspace-card-grid grid grid-cols-4 gap-3 min-[1920px]:gap-4">
+        <div className="workspace-card-grid grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 min-[1920px]:gap-4">
           {results.length > 0 ? (
             results.map((doc) => (
               <DocumentCard
@@ -649,7 +649,7 @@ export function SearchView({
               />
             ))
           ) : (
-            <p className="col-span-4 text-[12px] opacity-50">Ничего не найдено</p>
+            <p className="col-span-full text-[13px] opacity-50 sm:col-span-3 lg:col-span-4">Ничего не найдено</p>
           )}
         </div>
       </div>

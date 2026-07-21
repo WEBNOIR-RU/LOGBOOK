@@ -432,12 +432,12 @@ export function DocumentView({
       ].join(" ")}
     >
       <LayoutGroup id={`${tabsId}-toolbar`}>
-        <div className="mb-3 flex shrink-0 flex-wrap items-center justify-end gap-1.5 min-[1920px]:gap-2">
+        <div className="mb-3 flex shrink-0 flex-wrap items-center justify-end gap-1.5 overflow-x-auto min-[1920px]:gap-2">
           <button
             type="button"
             onClick={handleBack}
             className={[
-              "flex h-8 shrink-0 items-center gap-1.5 border bg-white px-2.5 transition-colors min-[1920px]:h-9 min-[1920px]:px-3",
+              "touch-target flex h-8 shrink-0 items-center gap-1.5 border bg-white px-2.5 transition-colors min-[1920px]:h-9 min-[1920px]:px-3",
               isCompany
                 ? "rounded-md border-blue-100 hover:bg-blue-50/70"
                 : "rounded-full border-border-muted hover:bg-surface-container",
@@ -539,7 +539,7 @@ export function DocumentView({
             layout
             onClick={downloadCurrent}
             disabled={isEditing}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border-muted bg-white transition-colors hover:bg-surface-container disabled:opacity-40 min-[1920px]:h-9 min-[1920px]:w-9"
+            className="touch-target flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border-muted bg-white transition-colors hover:bg-surface-container disabled:opacity-40 min-[1920px]:h-9 min-[1920px]:w-9 min-[1920px]:min-h-0 min-[1920px]:min-w-0"
             aria-label={
               tab === "report" ? "Скачать отчёт" : "Скачать транскрибацию"
             }

@@ -6,13 +6,12 @@ export type PlanTier = "FREE" | "START" | "PROFI";
 
 export interface PlanLimits {
   audioHours: number;
-  meetings: number;
 }
 
 const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
-  FREE: { audioHours: 2, meetings: 2 },
-  START: { audioHours: 10, meetings: 10 },
-  PROFI: { audioHours: 30, meetings: 30 },
+  FREE: { audioHours: 2 },
+  START: { audioHours: 10 },
+  PROFI: { audioHours: 30 },
 };
 
 export function normalizePlanTier(plan: string): PlanTier {
@@ -58,7 +57,6 @@ export function buildStorageStats(
   documents: Document[],
 ): StorageStats {
   const limits = getPlanLimits(plan);
-  const meetings = documents.filter((doc) => doc.hasReport).length;
   const objects = documents.reduce(
     (sum, doc) => sum + 1 + (doc.assetCount ?? 0),
     0,
@@ -67,8 +65,6 @@ export function buildStorageStats(
   return {
     usedHours: 0,
     limitHours: limits.audioHours,
-    meetings,
-    meetingsLimit: limits.meetings,
     objects,
     usedHoursLabel: formatUsageHours(0),
     limitHoursLabel: formatUsageHours(limits.audioHours),

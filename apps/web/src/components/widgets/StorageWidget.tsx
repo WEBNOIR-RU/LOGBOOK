@@ -58,41 +58,20 @@ export function StorageWidget({
           />
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        <div
-          className={[
-            "rounded-lg border p-2.5",
-            isCompany
-              ? "border-blue-50 bg-white/80"
-              : "border-black/5 bg-surface-panel",
-          ].join(" ")}
-        >
-          <p className="text-[7px] font-bold uppercase tracking-widest text-on-surface-variant opacity-40">
-            Встреч
-          </p>
-          <p className="text-base font-bold leading-tight text-on-surface">
-            {formatNumber(stats.meetings)}
-            <span className="text-[11px] font-semibold text-on-surface-variant opacity-50">
-              {" "}
-              / {formatNumber(stats.meetingsLimit)}
-            </span>
-          </p>
-        </div>
-        <div
-          className={[
-            "rounded-lg border p-2.5",
-            isCompany
-              ? "border-blue-50 bg-white/80"
-              : "border-black/5 bg-surface-panel",
-          ].join(" ")}
-        >
-          <p className="text-[7px] font-bold uppercase tracking-widest text-on-surface-variant opacity-40">
-            Объектов
-          </p>
-          <p className="text-base font-bold leading-tight text-on-surface">
-            {formatNumber(stats.objects)}
-          </p>
-        </div>
+      <div
+        className={[
+          "rounded-lg border p-2.5",
+          isCompany
+            ? "border-blue-50 bg-white/80"
+            : "border-black/5 bg-surface-panel",
+        ].join(" ")}
+      >
+        <p className="text-[7px] font-bold uppercase tracking-widest text-on-surface-variant opacity-40">
+          Объектов
+        </p>
+        <p className="text-base font-bold leading-tight text-on-surface">
+          {formatNumber(stats.objects)}
+        </p>
       </div>
     </div>
   );

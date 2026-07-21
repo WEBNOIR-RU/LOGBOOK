@@ -43,13 +43,32 @@ const ITEM_TRANSITION = {
   damping: 32,
 };
 
+function useIsMobileMenu() {
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== "undefined"
+      ? window.matchMedia("(max-width: 767px)").matches
+      : false,
+  );
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 767px)");
+    const onChange = () => setIsMobile(media.matches);
+    onChange();
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, []);
+
+  return isMobile;
+}
+
 export function ContextMenu({ open, x, y, items, onClose }: ContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ left: x, top: y });
   const [openSubmenuId, setOpenSubmenuId] = useState<string | null>(null);
+  const isMobile = useIsMobileMenu();
 
   useLayoutEffect(() => {
-    if (!open || !menuRef.current) return;
+    if (!open || !menuRef.current || isMobile) return;
 
     const rect = menuRef.current.getBoundingClientRect();
     const padding = 8;
@@ -60,7 +79,7 @@ export function ContextMenu({ open, x, y, items, onClose }: ContextMenuProps) {
       left: Math.max(padding, left),
       top: Math.max(padding, top),
     });
-  }, [open, x, y, items]);
+  }, [open, x, y, items, isMobile]);
 
   useEffect(() => {
     if (!open) {
@@ -77,7 +96,9 @@ export function ContextMenu({ open, x, y, items, onClose }: ContextMenuProps) {
       if (event.key === "Escape") onClose();
     };
 
-    const handleScroll = () => onClose();
+    const handleScroll = () => {
+      if (!isMobile) onClose();
+    };
 
     document.addEventListener("pointerdown", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown);
@@ -90,7 +111,7 @@ export function ContextMenu({ open, x, y, items, onClose }: ContextMenuProps) {
       window.removeEventListener("resize", onClose);
       window.removeEventListener("scroll", handleScroll, true);
     };
-  }, [open, onClose]);
+  }, [open, onClose, isMobile]);
 
   if (typeof document === "undefined") return null;
 
@@ -113,6 +134,142 @@ export function ContextMenu({ open, x, y, items, onClose }: ContextMenuProps) {
 
   const itemShellClass =
     "rounded-lg bg-white shadow-[0_2px_3px_-1px_rgba(0,0,0,0.08)]";
+
+  if (isMobile) {
+    return createPortal(
+      <AnimatePresence>
+        {open ? (
+          <div className="fixed inset-0 z-[160]" role="presentation">
+            <motion.button
+              type="button"
+              aria-label="Закрыть меню"
+              className="absolute inset-0 bg-gray-900/40 backdrop-blur-[2px]"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              onClick={onClose}
+            />
+            <motion.div
+              ref={menuRef}
+              role="menu"
+              aria-label="Действия"
+              className="absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto overscroll-contain rounded-t-2xl border border-border-muted bg-white"
+              style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+              onContextMenu={(event) => event.preventDefault()}
+              initial={{ y: "100%" }}
+              animate={{ y: 0 }}
+              exit={{ y: "100%" }}
+              transition={{ type: "spring", stiffness: 420, damping: 38 }}
+            >
+              <div className="flex justify-center pt-2.5 pb-1">
+                <div
+                  className="h-1 w-10 rounded-full bg-black/10"
+                  aria-hidden="true"
+                />
+              </div>
+
+              <div className="space-y-1 px-3 pb-3 pt-1">
+                {items.map((item) => (
+                  <div key={item.id}>
+                    {item.separatorBefore ? (
+                      <div
+                        className="my-2 h-px bg-black/[0.06]"
+                        role="separator"
+                      />
+                    ) : null}
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={item.disabled}
+                      onClick={(event) => handleItemClick(event, item)}
+                      className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left text-[15px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                        item.danger
+                          ? "text-red-600 active:bg-red-50"
+                          : "text-on-surface active:bg-surface-container"
+                      }`}
+                    >
+                      {item.icon ? (
+                        <span
+                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+                            item.danger
+                              ? "bg-red-50 text-red-500"
+                              : "bg-surface-container text-on-surface-variant"
+                          }`}
+                        >
+                          <Icon name={item.icon} className="text-[16px]" />
+                        </span>
+                      ) : null}
+                      <span className="flex-1 truncate">{item.label}</span>
+                      {item.children?.length ? (
+                        <Icon
+                          name={
+                            openSubmenuId === item.id
+                              ? "expand_less"
+                              : "expand_more"
+                          }
+                          className="text-[16px] text-on-surface-variant opacity-50"
+                        />
+                      ) : null}
+                    </button>
+
+                    <AnimatePresence>
+                      {item.children?.length && openSubmenuId === item.id ? (
+                        <motion.div
+                          key={`${item.id}-submenu`}
+                          role="menu"
+                          className="mb-1 ml-3 space-y-0.5 border-l-2 border-border-muted pl-3"
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: "auto" }}
+                          exit={{ opacity: 0, height: 0 }}
+                          transition={{ duration: 0.2 }}
+                        >
+                          {item.children.map((child) => (
+                            <button
+                              key={child.id}
+                              type="button"
+                              role="menuitem"
+                              disabled={child.disabled}
+                              onClick={(event) => {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                if (child.disabled) return;
+                                child.onSelect?.();
+                                onClose();
+                              }}
+                              className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[14px] transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                                child.danger
+                                  ? "text-red-600 active:bg-red-50"
+                                  : "text-on-surface active:bg-surface-container"
+                              }`}
+                            >
+                              {child.icon ? (
+                                <Icon
+                                  name={child.icon}
+                                  className={`text-[15px] ${
+                                    child.danger
+                                      ? "text-red-500"
+                                      : "text-on-surface-variant"
+                                  }`}
+                                />
+                              ) : null}
+                              <span className="truncate">{child.label}</span>
+                            </button>
+                          ))}
+                        </motion.div>
+                      ) : null}
+                    </AnimatePresence>
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+          </div>
+        ) : null}
+      </AnimatePresence>,
+      document.body,
+    );
+  }
 
   return createPortal(
     <AnimatePresence>

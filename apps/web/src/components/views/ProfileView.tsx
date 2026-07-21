@@ -87,8 +87,8 @@ const PLANS: {
   priceLabel: string;
   priceRubMonth: number;
   audioHours: number;
-  meetings: number;
-  protocolsPerFolder: number;
+  /** null = без ограничений */
+  protocolsPerFolder: number | null;
   questionsPerMeeting: number;
   questionsPerFolder: number;
   description: string;
@@ -99,7 +99,6 @@ const PLANS: {
     priceLabel: "0 ₽",
     priceRubMonth: 0,
     audioHours: 2,
-    meetings: 2,
     protocolsPerFolder: 3,
     questionsPerMeeting: 5,
     questionsPerFolder: 3,
@@ -111,7 +110,6 @@ const PLANS: {
     priceLabel: "990 ₽/мес",
     priceRubMonth: 990,
     audioHours: 10,
-    meetings: 10,
     protocolsPerFolder: 5,
     questionsPerMeeting: 30,
     questionsPerFolder: 10,
@@ -123,11 +121,10 @@ const PLANS: {
     priceLabel: "2 990 ₽/мес",
     priceRubMonth: 2990,
     audioHours: 30,
-    meetings: 30,
-    protocolsPerFolder: 10,
+    protocolsPerFolder: null,
     questionsPerMeeting: 90,
     questionsPerFolder: 20,
-    description: "Расширенные лимиты для активной работы",
+    description: "Оплата только за часы аудио, без лимита файлов в папках",
   },
 ];
 
@@ -140,12 +137,11 @@ const PLAN_FEATURES: {
     format: (plan) => String(plan.audioHours),
   },
   {
-    label: "Встреч (отчётов)",
-    format: (plan) => String(plan.meetings),
-  },
-  {
-    label: "Протоколов в папке (макс.)",
-    format: (plan) => String(plan.protocolsPerFolder),
+    label: "Файлов в папке (макс.)",
+    format: (plan) =>
+      plan.protocolsPerFolder == null
+        ? "без ограничений"
+        : String(plan.protocolsPerFolder),
   },
   {
     label: "Вопросов по встрече",
@@ -417,7 +413,7 @@ function PlansTab({
         <ProfileRow
           icon="note_add"
           title="Лимиты месяца"
-          subtitle={`${currentPlan.audioHours} ч аудио · ${currentPlan.meetings} встреч`}
+          subtitle={`${currentPlan.audioHours} ч аудио`}
           readOnly
         />
         <ProfileRow
@@ -463,8 +459,11 @@ function PlansTab({
                     {item.description}
                   </p>
                   <p className="mt-1 text-[11px] text-gemini-muted">
-                    {item.audioHours} ч · {item.meetings} встреч ·{" "}
+                    {item.audioHours} ч аудио ·{" "}
                     {item.questionsPerMeeting} вопросов / встречу
+                    {item.protocolsPerFolder == null
+                      ? " · файлы в папках без ограничений"
+                      : ""}
                   </p>
                 </div>
                 {!isActive && (
@@ -898,7 +897,7 @@ export function ProfileView({
   }, [toast]);
 
   return (
-    <div className="custom-scrollbar relative h-full w-full overflow-y-auto p-6">
+    <div className="custom-scrollbar relative h-full w-full overflow-y-auto px-4 py-4 md:p-6">
       <div className="mx-auto max-w-2xl space-y-6">
         <div className="flex items-center gap-4">
           <button

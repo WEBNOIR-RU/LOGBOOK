@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type {
   CompanyFolder,
@@ -10,6 +10,10 @@ import { sortByPinned } from "../../lib/archive";
 import { CreateItemModal } from "../areas/CreateItemModal";
 import { DeleteConfirmModal } from "../areas/DeleteConfirmModal";
 import { DocumentCard } from "../areas/DocumentCard";
+import {
+  ContextMenu,
+  type ContextMenuAction,
+} from "../ui/ContextMenu";
 import { Icon } from "../ui/Icon";
 import { Toast } from "../ui/Toast";
 
@@ -133,6 +137,11 @@ export function CompanyView({
   const [fileTargetFolderId, setFileTargetFolderId] = useState<string>("");
   const [deleteTarget, setDeleteTarget] = useState<Document | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [contextMenu, setContextMenu] = useState<{
+    x: number;
+    y: number;
+    document: Document;
+  } | null>(null);
 
   const selectedFolder = useMemo(
     () => folders.find((folder) => folder.id === selectedFolderId) ?? null,
@@ -179,6 +188,37 @@ export function CompanyView({
 
   const closeCreateModal = () => setFormMode(null);
 
+  const openDocMenu = (event: MouseEvent, doc: Document) => {
+    setContextMenu({ x: event.clientX, y: event.clientY, document: doc });
+  };
+
+  const contextMenuItems = useMemo<ContextMenuAction[]>(() => {
+    if (!contextMenu) return [];
+    const doc = contextMenu.document;
+    return [
+      {
+        id: "open",
+        label: "Открыть",
+        icon: "folder_open",
+        onSelect: () => onOpenDocument(doc.id),
+      },
+      {
+        id: "pin",
+        label: doc.pinned ? "Открепить" : "Закрепить",
+        icon: doc.pinned ? "pin_fill" : "pin",
+        onSelect: () => onTogglePinDocument(doc.id),
+      },
+      {
+        id: "delete",
+        label: "Удалить",
+        icon: "delete",
+        danger: true,
+        separatorBefore: true,
+        onSelect: () => setDeleteTarget(doc),
+      },
+    ];
+  }, [contextMenu, onOpenDocument, onTogglePinDocument]);
+
   return (
     <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden border-r border-blue-50 pt-[5px] pr-[5px] pb-4 pl-4">
       {!isInsideFolder ? (
@@ -224,7 +264,7 @@ export function CompanyView({
             data-workspace-scroll
             className="min-h-0 flex-1 overflow-y-auto"
           >
-            <div className="workspace-card-grid workspace-card-grid--airy grid grid-cols-[repeat(auto-fill,minmax(116px,140px))] content-start gap-3 min-[1920px]:grid-cols-[repeat(auto-fill,minmax(140px,168px))] min-[1920px]:gap-4">
+            <div className="workspace-card-grid workspace-card-grid--airy grid grid-cols-2 gap-2 content-start sm:grid-cols-[repeat(auto-fill,minmax(116px,1fr))] sm:gap-3 md:grid-cols-[repeat(auto-fill,minmax(116px,140px))] min-[1920px]:grid-cols-[repeat(auto-fill,minmax(140px,168px))] min-[1920px]:gap-4">
               <AnimatePresence initial={false}>
                 {folders.map((folder) => (
                   <motion.div
@@ -257,6 +297,7 @@ export function CompanyView({
                       onClick={() => onOpenDocument(doc.id)}
                       onTogglePin={() => onTogglePinDocument(doc.id)}
                       onDelete={() => setDeleteTarget(doc)}
+                      onContextMenu={(event) => openDocMenu(event, doc)}
                     />
                   </motion.div>
                 ))}
@@ -317,7 +358,7 @@ export function CompanyView({
             data-workspace-scroll
             className="min-h-0 flex-1 overflow-y-auto"
           >
-            <div className="workspace-card-grid grid grid-cols-[repeat(auto-fill,minmax(116px,140px))] content-start gap-3 min-[1920px]:grid-cols-[repeat(auto-fill,minmax(140px,168px))] min-[1920px]:gap-4">
+            <div className="workspace-card-grid grid grid-cols-2 gap-2 content-start sm:grid-cols-[repeat(auto-fill,minmax(116px,1fr))] sm:gap-3 md:grid-cols-[repeat(auto-fill,minmax(116px,140px))] min-[1920px]:grid-cols-[repeat(auto-fill,minmax(140px,168px))] min-[1920px]:gap-4">
               <AnimatePresence initial={false}>
                 {folderDocuments.map((doc) => (
                   <motion.div
@@ -335,6 +376,7 @@ export function CompanyView({
                       onClick={() => onOpenDocument(doc.id)}
                       onTogglePin={() => onTogglePinDocument(doc.id)}
                       onDelete={() => setDeleteTarget(doc)}
+                      onContextMenu={(event) => openDocMenu(event, doc)}
                     />
                   </motion.div>
                 ))}
@@ -415,6 +457,14 @@ export function CompanyView({
       {toastMessage ? (
         <Toast message={toastMessage} onClose={() => setToastMessage(null)} />
       ) : null}
+
+      <ContextMenu
+        open={contextMenu !== null}
+        x={contextMenu?.x ?? 0}
+        y={contextMenu?.y ?? 0}
+        items={contextMenuItems}
+        onClose={() => setContextMenu(null)}
+      />
     </div>
   );
 }

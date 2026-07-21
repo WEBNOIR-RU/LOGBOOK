@@ -77,7 +77,7 @@ export function Modal({
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-[100] flex items-center justify-center bg-gray-900/40 p-4 backdrop-blur-sm transition-all duration-300 ease-gemini ${
+      className={`fixed inset-0 z-[100] flex items-center justify-center bg-gray-900/40 p-4 backdrop-blur-sm transition-all duration-300 ease-gemini max-md:items-end max-md:p-0 ${
         isActive ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"
       }`}
       onClick={handleBackdropClick}
@@ -88,7 +88,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy ?? titleId}
-        className={`w-full rounded-3xl bg-white p-6 shadow-2xl transition-all duration-300 ease-gemini ${panelClassName} ${
+        className={`w-full rounded-3xl bg-white p-6 shadow-2xl transition-all duration-300 ease-gemini max-md:max-h-[90dvh] max-md:overflow-y-auto max-md:rounded-b-none max-md:rounded-t-2xl max-md:p-5 ${panelClassName} ${
           isActive
             ? "translate-y-0 scale-100 opacity-100"
             : "translate-y-3 scale-95 opacity-0"

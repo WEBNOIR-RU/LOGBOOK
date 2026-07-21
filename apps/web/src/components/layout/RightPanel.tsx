@@ -33,6 +33,8 @@ interface RightPanelProps {
   documentChatScope?: "file" | "folder";
   documentChatFolderTitle?: string;
   onUpdateDocumentReport?: (documentId: string, reportMarkdown: string) => void;
+  /** inline — desktop sidebar column; sheet — full-width mobile bottom sheet */
+  layout?: "inline" | "sheet";
 }
 
 const panelTransition = {
@@ -59,18 +61,82 @@ export function RightPanel({
   documentChatScope = "folder",
   documentChatFolderTitle,
   onUpdateDocumentReport,
+  layout = "inline",
 }: RightPanelProps) {
   const isCalendar = variant === "calendar";
   const isDocument = variant === "document";
   const isCompany = variant === "company";
+  const isSheet = layout === "sheet";
   const panelKey = isDocument
     ? `document-${documentChatScope}-${documentChatDocuments.map((doc) => doc.id).join(",")}`
     : variant;
 
+  const panelContent = (
+    <>
+      {isCompany ? (
+        hasTeamCompany ? (
+          <>
+            <CalendarWidget
+              events={events}
+              dayRecords={dayRecords}
+              variant="company"
+              onOpenDayRecord={onOpenDayRecord}
+            />
+            <CompanyMembersWidget
+              members={companyMembers}
+              companyId={companyId}
+              canManage={canManageCompany}
+              pendingInvites={pendingInvites}
+              onInviteSent={onCompanyInviteSent}
+            />
+            <StorageWidget stats={storageStats} variant="company" />
+          </>
+        ) : (
+          <CompanyPanelEmptyState />
+        )
+      ) : isCalendar ? (
+        <div className={isSheet ? "flex min-h-[60dvh] flex-col" : "min-h-0 flex-1"}>
+          <CalendarAiChat
+            events={events}
+            onCreateEvent={onCreateCalendarEvent ?? (() => undefined)}
+            onDeleteEvent={onDeleteCalendarEvent ?? (() => undefined)}
+          />
+        </div>
+      ) : isDocument ? (
+        <div className={isSheet ? "flex min-h-[60dvh] flex-col" : "min-h-0 flex-1"}>
+          <DocumentAiChat
+            key={`${documentChatScope}-${documentChatDocuments.map((doc) => doc.id).join(",")}`}
+            documents={documentChatDocuments}
+            scope={documentChatScope}
+            folderTitle={documentChatFolderTitle}
+            onUpdateReport={onUpdateDocumentReport}
+          />
+        </div>
+      ) : (
+        <>
+          <CalendarWidget
+            events={events}
+            dayRecords={dayRecords}
+            onOpenDayRecord={onOpenDayRecord}
+          />
+          <StorageWidget stats={storageStats} />
+        </>
+      )}
+    </>
+  );
+
+  if (isSheet) {
+    return (
+      <div className="flex flex-col gap-3">
+        {panelContent}
+      </div>
+    );
+  }
+
   return (
     <aside
       className={[
-        "relative flex h-full w-[28%] shrink-0 flex-col pl-[5px] pr-4 pt-[5px] pb-4 min-[1800px]:w-[32%]",
+        "relative flex h-full w-full flex-col pl-[5px] pr-4 pt-[5px] pb-4",
         "min-h-0 overflow-hidden",
       ].join(" ")}
     >
@@ -88,55 +154,7 @@ export function RightPanel({
               : "overflow-y-auto",
           ].join(" ")}
         >
-          {isCompany ? (
-            hasTeamCompany ? (
-              <>
-                <CalendarWidget
-                  events={events}
-                  dayRecords={dayRecords}
-                  variant="company"
-                  onOpenDayRecord={onOpenDayRecord}
-                />
-                <CompanyMembersWidget
-                  members={companyMembers}
-                  companyId={companyId}
-                  canManage={canManageCompany}
-                  pendingInvites={pendingInvites}
-                  onInviteSent={onCompanyInviteSent}
-                />
-                <StorageWidget stats={storageStats} variant="company" />
-              </>
-            ) : (
-              <CompanyPanelEmptyState />
-            )
-          ) : isCalendar ? (
-            <div className="min-h-0 flex-1">
-              <CalendarAiChat
-                events={events}
-                onCreateEvent={onCreateCalendarEvent ?? (() => undefined)}
-                onDeleteEvent={onDeleteCalendarEvent ?? (() => undefined)}
-              />
-            </div>
-          ) : isDocument ? (
-            <div className="min-h-0 flex-1">
-              <DocumentAiChat
-                key={`${documentChatScope}-${documentChatDocuments.map((doc) => doc.id).join(",")}`}
-                documents={documentChatDocuments}
-                scope={documentChatScope}
-                folderTitle={documentChatFolderTitle}
-                onUpdateReport={onUpdateDocumentReport}
-              />
-            </div>
-          ) : (
-            <>
-              <CalendarWidget
-                events={events}
-                dayRecords={dayRecords}
-                onOpenDayRecord={onOpenDayRecord}
-              />
-              <StorageWidget stats={storageStats} />
-            </>
-          )}
+          {panelContent}
         </motion.div>
       </AnimatePresence>
     </aside>

@@ -32,6 +32,8 @@ import {
 } from "./data/mock";
 import { AppShellSkeleton } from "./components/layout/AppShellSkeleton";
 import { Header } from "./components/layout/Header";
+import { MobileBottomNav } from "./components/layout/MobileBottomNav";
+import { MobilePanelSheet } from "./components/layout/MobilePanelSheet";
 import { RightPanel } from "./components/layout/RightPanel";
 import { Sidebar } from "./components/layout/Sidebar";
 import { EditFolderModal } from "./components/areas/EditFolderModal";
@@ -165,6 +167,7 @@ function AppLayout() {
   const [folderDropId, setFolderDropId] = useState<string | null>(null);
   const [isEditFolderOpen, setIsEditFolderOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
 
   const { draggedId, draggedIdRef, isDragging, startDrag, clearDrag } =
     useDragSession();
@@ -1289,6 +1292,56 @@ function AppLayout() {
     selectedCompanyFolderId,
   ]);
 
+  const rightPanelVariant = useMemo<
+    "default" | "company" | "calendar" | "document"
+  >(() => {
+    if (activeNav === "folders") {
+      return selectedCompanyFolderId || selectedCompanyDocumentId
+        ? "document"
+        : "company";
+    }
+    if (activeNav === "calendar") return "calendar";
+    if (
+      activeNav === "areas" &&
+      (selectedDocumentId || selectedAreaId)
+    ) {
+      return "document";
+    }
+    return "default";
+  }, [
+    activeNav,
+    selectedAreaId,
+    selectedDocumentId,
+    selectedCompanyFolderId,
+    selectedCompanyDocumentId,
+  ]);
+
+  const mobilePanelTitle = useMemo(() => {
+    switch (rightPanelVariant) {
+      case "calendar":
+        return "ИИ-календарь";
+      case "document":
+        return "ИИ-чат";
+      case "company":
+        return "Компания";
+      default:
+        return "Обзор";
+    }
+  }, [rightPanelVariant]);
+
+  const showMobilePanelTrigger =
+    activeNav !== "profile" && activeNav !== "support";
+
+  useEffect(() => {
+    setMobilePanelOpen(false);
+  }, [
+    activeNav,
+    selectedAreaId,
+    selectedDocumentId,
+    selectedCompanyFolderId,
+    selectedCompanyDocumentId,
+  ]);
+
   const handleCreateTeamCompany = useCallback(
     async (payload: {
       name: string;
@@ -1542,17 +1595,20 @@ function AppLayout() {
   return (
     <>
       <div className="mesh-gradient" aria-hidden="true" />
-      <div className="relative z-10 flex h-screen w-screen overflow-hidden">
-        <Sidebar
-          user={userProfile}
-          activeNav={activeNav}
-          onNavChange={handleNavChange}
-        />
-        <main className="relative flex h-full flex-grow flex-col overflow-hidden bg-transparent">
+      <div className="app-shell relative z-10 flex w-screen overflow-hidden">
+        <div className="hidden h-full shrink-0 md:flex">
+          <Sidebar
+            user={userProfile}
+            activeNav={activeNav}
+            onNavChange={handleNavChange}
+          />
+        </div>
+        <main className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-transparent pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
           <Header
             breadcrumb={currentBreadcrumb}
             onNavigateRoot={
-              activeNav === "areas"
+              activeNav === "areas" &&
+              (selectedAreaId || selectedDocumentId)
                 ? handleNavigateRoot
                 : activeNav === "folders" &&
                     (selectedCompanyFolderId || selectedCompanyDocumentId)
@@ -1577,9 +1633,12 @@ function AppLayout() {
               void reloadFoldersAfterInvite();
               void reloadTeamCompany();
             }}
+            onOpenMobilePanel={() => setMobilePanelOpen(true)}
+            showMobilePanelTrigger={showMobilePanelTrigger}
+            mobilePanelVariant={rightPanelVariant}
           />
-          <div className="flex min-h-0 flex-grow overflow-hidden">
-            <div className="relative h-full min-h-0 w-[72%] shrink-0 overflow-hidden min-[1800px]:w-[68%]">
+          <div className="flex min-h-0 flex-1 overflow-hidden">
+            <div className="relative h-full min-h-0 w-full min-w-0 overflow-hidden lg:w-[72%] lg:shrink-0 min-[1800px]:lg:w-[68%]">
               <TopRootDropOverlay
                 active={
                   activeNav === "areas" &&
@@ -1612,72 +1671,134 @@ function AppLayout() {
                 </motion.div>
               </AnimatePresence>
             </div>
-            <RightPanel
-              events={
-                activeNav === "folders"
-                  ? companyCalendarEventList
-                  : calendarEventList
-              }
-              dayRecords={calendarDayRecords}
-              storageStats={
-                activeNav === "folders" ? teamStorageStats : personalStorageStats
-              }
-              promo={promoCard}
-              variant={
-                activeNav === "folders"
-                  ? selectedCompanyFolderId || selectedCompanyDocumentId
-                    ? "document"
-                    : "company"
-                  : activeNav === "calendar"
-                    ? "calendar"
-                    : activeNav === "areas" &&
-                        (selectedDocumentId || selectedAreaId)
-                      ? "document"
-                      : "default"
-              }
-              companyMembers={companyMembersList}
-              companyId={teamCompany?.id ?? null}
-              hasTeamCompany={teamCompany != null}
-              canManageCompany={teamCompany?.can_manage ?? false}
-              pendingInvites={pendingCompanyInvites}
-              onCompanyInviteSent={handleCompanyInviteSent}
-              onCreateCalendarEvent={handleCreateCalendarEvent}
-              onDeleteCalendarEvent={handleDeleteCalendarEvent}
-              onOpenDayRecord={openCalendarDayRecord}
-              documentChatDocuments={
-                activeNav === "folders"
-                  ? companyDocumentChatDocuments
-                  : documentChatDocuments
-              }
-              documentChatScope={
-                activeNav === "folders"
-                  ? selectedCompanyDocumentId
-                    ? "file"
-                    : "folder"
-                  : selectedDocumentId
-                    ? "file"
-                    : "folder"
-              }
-              documentChatFolderTitle={
-                activeNav === "folders"
-                  ? selectedCompanyFolderId
-                    ? (companyFolders.find(
-                        (folder) => folder.id === selectedCompanyFolderId,
-                      )?.title ?? undefined)
-                    : undefined
-                  : selectedAreaId
-                    ? (areas.find((area) => area.id === selectedAreaId)?.title ??
-                      undefined)
-                    : undefined
-              }
-              onUpdateDocumentReport={
-                activeNav === "folders"
-                  ? handleUpdateCompanyDocumentReport
-                  : handleUpdateDocumentReport
-              }
-            />
-          </div>        </main>
+            <div className="hidden h-full min-h-0 w-[28%] shrink-0 lg:block min-[1800px]:w-[32%]">
+              <RightPanel
+                events={
+                  activeNav === "folders"
+                    ? companyCalendarEventList
+                    : calendarEventList
+                }
+                dayRecords={calendarDayRecords}
+                storageStats={
+                  activeNav === "folders"
+                    ? teamStorageStats
+                    : personalStorageStats
+                }
+                promo={promoCard}
+                variant={rightPanelVariant}
+                companyMembers={companyMembersList}
+                companyId={teamCompany?.id ?? null}
+                hasTeamCompany={teamCompany != null}
+                canManageCompany={teamCompany?.can_manage ?? false}
+                pendingInvites={pendingCompanyInvites}
+                onCompanyInviteSent={handleCompanyInviteSent}
+                onCreateCalendarEvent={handleCreateCalendarEvent}
+                onDeleteCalendarEvent={handleDeleteCalendarEvent}
+                onOpenDayRecord={openCalendarDayRecord}
+                documentChatDocuments={
+                  activeNav === "folders"
+                    ? companyDocumentChatDocuments
+                    : documentChatDocuments
+                }
+                documentChatScope={
+                  activeNav === "folders"
+                    ? selectedCompanyDocumentId
+                      ? "file"
+                      : "folder"
+                    : selectedDocumentId
+                      ? "file"
+                      : "folder"
+                }
+                documentChatFolderTitle={
+                  activeNav === "folders"
+                    ? selectedCompanyFolderId
+                      ? (companyFolders.find(
+                          (folder) => folder.id === selectedCompanyFolderId,
+                        )?.title ?? undefined)
+                      : undefined
+                    : selectedAreaId
+                      ? (areas.find((area) => area.id === selectedAreaId)
+                          ?.title ?? undefined)
+                      : undefined
+                }
+                onUpdateDocumentReport={
+                  activeNav === "folders"
+                    ? handleUpdateCompanyDocumentReport
+                    : handleUpdateDocumentReport
+                }
+              />
+            </div>
+          </div>
+        </main>
       </div>
+
+      <MobileBottomNav
+        user={userProfile}
+        activeNav={activeNav}
+        onNavChange={handleNavChange}
+      />
+
+      <MobilePanelSheet
+        open={mobilePanelOpen}
+        onClose={() => setMobilePanelOpen(false)}
+        title={mobilePanelTitle}
+      >
+        <RightPanel
+          layout="sheet"
+          events={
+            activeNav === "folders"
+              ? companyCalendarEventList
+              : calendarEventList
+          }
+          dayRecords={calendarDayRecords}
+          storageStats={
+            activeNav === "folders" ? teamStorageStats : personalStorageStats
+          }
+          promo={promoCard}
+          variant={rightPanelVariant}
+          companyMembers={companyMembersList}
+          companyId={teamCompany?.id ?? null}
+          hasTeamCompany={teamCompany != null}
+          canManageCompany={teamCompany?.can_manage ?? false}
+          pendingInvites={pendingCompanyInvites}
+          onCompanyInviteSent={handleCompanyInviteSent}
+          onCreateCalendarEvent={handleCreateCalendarEvent}
+          onDeleteCalendarEvent={handleDeleteCalendarEvent}
+          onOpenDayRecord={openCalendarDayRecord}
+          documentChatDocuments={
+            activeNav === "folders"
+              ? companyDocumentChatDocuments
+              : documentChatDocuments
+          }
+          documentChatScope={
+            activeNav === "folders"
+              ? selectedCompanyDocumentId
+                ? "file"
+                : "folder"
+              : selectedDocumentId
+                ? "file"
+                : "folder"
+          }
+          documentChatFolderTitle={
+            activeNav === "folders"
+              ? selectedCompanyFolderId
+                ? (companyFolders.find(
+                    (folder) => folder.id === selectedCompanyFolderId,
+                  )?.title ?? undefined)
+                : undefined
+              : selectedAreaId
+                ? (areas.find((area) => area.id === selectedAreaId)?.title ??
+                  undefined)
+                : undefined
+          }
+          onUpdateDocumentReport={
+            activeNav === "folders"
+              ? handleUpdateCompanyDocumentReport
+              : handleUpdateDocumentReport
+          }
+        />
+      </MobilePanelSheet>
+
       <EditFolderModal
         open={isEditFolderOpen}
         area={editingArea}
