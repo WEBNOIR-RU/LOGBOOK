@@ -112,7 +112,7 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 - UI: http://localhost:5173  
 - API: http://localhost:8080/health  
 
-Пример команды воркеру (результат смотреть в логах / в `platform.events`, пока нет consumer в core-api):
+Пример debug-команды воркеру (прод-путь — upload через `core-api`):
 
 ```bash
 curl -s -X POST http://localhost:8080/api/v1/commands/transcription \
