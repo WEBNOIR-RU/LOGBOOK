@@ -106,6 +106,7 @@ export function AreasView({
   onFolderDrop,
 }: AreasViewProps) {
   const [formMode, setFormMode] = useState<FormMode>(null);
+  const [lastFormMode, setLastFormMode] = useState<Exclude<FormMode, null>>("folder");
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>(null);
   const [isAddFromHomeOpen, setIsAddFromHomeOpen] = useState(false);
   const [shareAreaId, setShareAreaId] = useState<string | null>(null);
@@ -120,6 +121,10 @@ export function AreasView({
   useEffect(() => {
     if (!draggedDocumentId) setDocumentDropId(null);
   }, [draggedDocumentId]);
+
+  useEffect(() => {
+    if (formMode) setLastFormMode(formMode);
+  }, [formMode]);
 
   const selectedArea = useMemo(
     () => areas.find((area) => area.id === selectedAreaId) ?? null,
@@ -524,7 +529,7 @@ export function AreasView({
 
       <CreateItemModal
         open={formMode !== null}
-        mode={formMode ?? "folder"}
+        mode={formMode ?? lastFormMode}
         folderTitle={selectedArea?.title}
         onClose={closeCreateModal}
         onSubmit={handleCreateSubmit}

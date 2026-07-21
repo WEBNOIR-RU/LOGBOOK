@@ -6,13 +6,14 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.security import HTTPAuthorizationCredentials
 from jose import JWTError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core_api.auth.account_login import generate_account_login
-from core_api.auth.deps import get_current_user
+from core_api.auth.deps import bearer_scheme, get_current_user
 from core_api.auth.display_name import pick_random_display_name
 from core_api.auth.registration import (
     OTP_MAX_ATTEMPTS,
@@ -32,6 +33,12 @@ from core_api.auth.security import (
     hash_password,
     verify_password,
 )
+from core_api.auth.sessions import (
+    deactivate_session,
+    deactivate_user_sessions,
+    format_device_label,
+    session_id_from_payload,
+)
 from core_api.db import get_db
 from core_api.models import RegistrationChallenge, RevokedAccessJti, User, UserSession
 from core_api.schemas import (
@@ -43,36 +50,52 @@ from core_api.schemas import (
     RegisterStartRequest,
     RegisterStartResponse,
     RegisterVerifyRequest,
+    SessionItem,
     TokenPair,
 )
+from core_api.services.user_provisioning import provision_personal_org
 from core_api.settings import Settings, get_settings
 
 router = APIRouter(tags=["auth"])
 
 
-def _issue_session_tokens(
+async def _issue_session_tokens(
     *,
     user: User,
     request: Request,
     db: AsyncSession,
     settings: Settings,
 ) -> TokenPair:
-    access, _ = create_access_token(user_id=user.id, settings=settings)
-    refresh, _ = create_refresh_token(user_id=user.id, settings=settings)
     now = datetime.now(UTC).replace(tzinfo=None)
     client = request.client.host if request.client else None
-    db.add(
-        UserSession(
-            user_id=user.id,
-            refresh_token=refresh,
-            device_info=request.headers.get("user-agent"),
-            ip_address=client,
-            is_active=True,
-            created_at=now,
-            last_active=now,
-        )
+    session = UserSession(
+        user_id=user.id,
+        refresh_token="",
+        device_info=request.headers.get("user-agent"),
+        ip_address=client,
+        is_active=True,
+        created_at=now,
+        last_active=now,
     )
-    return TokenPair(access_token=access, refresh_token=refresh)
+    db.add(session)
+    await db.flush()
+
+    access, _ = create_access_token(
+        user_id=user.id,
+        session_id=session.id,
+        settings=settings,
+    )
+    refresh, _ = create_refresh_token(
+        user_id=user.id,
+        session_id=session.id,
+        settings=settings,
+    )
+    session.refresh_token = refresh
+    return TokenPair(
+        access_token=access,
+        refresh_token=refresh,
+        session_id=session.id,
+    )
 
 
 def _dev_code_payload(code: str, settings: Settings) -> str | None:
@@ -89,7 +112,7 @@ async def _allocate_unique_login(db: AsyncSession) -> str:
             return candidate
     raise HTTPException(
         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        detail="Could not allocate account login",
+        detail="Не удалось создать логин аккаунта",
     )
 
 
@@ -258,9 +281,10 @@ async def register_verify(
     )
     db.add(user)
     await db.flush()
+    await provision_personal_org(db, user)
     await db.delete(challenge)
 
-    tokens = _issue_session_tokens(
+    tokens = await _issue_session_tokens(
         user=user,
         request=request,
         db=db,
@@ -272,7 +296,7 @@ async def register_verify(
         await db.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Could not create account",
+            detail="Не удалось создать аккаунт",
         ) from exc
     return tokens
 
@@ -294,15 +318,15 @@ async def login(
     ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email or password",
+            detail="Неверный email или пароль",
         )
     if not user.is_active or user.status != "active":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="User is not active",
+            detail="Пользователь неактивен",
         )
 
-    tokens = _issue_session_tokens(
+    tokens = await _issue_session_tokens(
         user=user,
         request=request,
         db=db,
@@ -315,6 +339,7 @@ async def login(
 @router.post("/auth/refresh", response_model=TokenPair)
 async def refresh(
     body: RefreshRequest,
+    request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> TokenPair:
@@ -324,14 +349,24 @@ async def refresh(
     except JWTError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid refresh token",
+            detail="Недействительный refresh token",
         ) from exc
 
     if payload.get("type") != "refresh":
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token type",
+            detail="Неверный тип токена",
         )
+
+    try:
+        user_id = int(payload["sub"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Некорректный идентификатор пользователя",
+        ) from exc
+
+    token_session_id = session_id_from_payload(payload)
 
     result = await db.execute(
         select(UserSession).where(
@@ -341,25 +376,52 @@ async def refresh(
     )
     session = result.scalar_one_or_none()
     if session is None:
+        if token_session_id is not None:
+            reuse_candidate = await db.get(UserSession, token_session_id)
+            if (
+                reuse_candidate is not None
+                and reuse_candidate.user_id == user_id
+                and reuse_candidate.refresh_token != body.refresh_token
+            ):
+                await deactivate_user_sessions(db, user_id=user_id)
+                await db.commit()
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Сессия отозвана из соображений безопасности",
+                )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Session not found",
+            detail="Сессия не найдена",
         )
 
-    try:
-        user_id = int(payload["sub"])
-    except (KeyError, TypeError, ValueError) as exc:
+    if session.user_id != user_id:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid subject",
-        ) from exc
+            detail="Сессия не найдена",
+        )
 
-    access, _ = create_access_token(user_id=user_id, settings=settings)
-    new_refresh, _ = create_refresh_token(user_id=user_id, settings=settings)
+    access, _ = create_access_token(
+        user_id=user_id,
+        session_id=session.id,
+        settings=settings,
+    )
+    new_refresh, _ = create_refresh_token(
+        user_id=user_id,
+        session_id=session.id,
+        settings=settings,
+    )
     session.refresh_token = new_refresh
     session.last_active = datetime.now(UTC).replace(tzinfo=None)
+    session.device_info = request.headers.get("user-agent") or session.device_info
+    client = request.client.host if request.client else None
+    if client:
+        session.ip_address = client
     await db.commit()
-    return TokenPair(access_token=access, refresh_token=new_refresh)
+    return TokenPair(
+        access_token=access,
+        refresh_token=new_refresh,
+        session_id=session.id,
+    )
 
 
 @router.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
@@ -399,3 +461,103 @@ async def logout(
 async def me(user: Annotated[User, Depends(get_current_user)]) -> User:
     """Return the current authenticated user."""
     return user
+
+
+@router.get("/me/sessions", response_model=list[SessionItem])
+async def list_my_sessions(
+    user: Annotated[User, Depends(get_current_user)],
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None,
+        Depends(bearer_scheme),
+    ],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> list[SessionItem]:
+    """List active device sessions for the current user."""
+    current_session_id: int | None = None
+    if credentials is not None and credentials.scheme.lower() == "bearer":
+        try:
+            payload = decode_token(credentials.credentials, settings)
+            current_session_id = session_id_from_payload(payload)
+        except JWTError:
+            current_session_id = None
+
+    result = await db.execute(
+        select(UserSession)
+        .where(
+            UserSession.user_id == user.id,
+            UserSession.is_active.is_(True),
+        )
+        .order_by(UserSession.last_active.desc())
+    )
+    sessions = result.scalars().all()
+    return [
+        SessionItem(
+            id=row.id,
+            device_label=format_device_label(row.device_info),
+            ip_address=row.ip_address,
+            created_at=row.created_at,
+            last_active=row.last_active,
+            is_current=row.id == current_session_id,
+        )
+        for row in sessions
+    ]
+
+
+@router.delete("/me/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def revoke_my_session(
+    session_id: int,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> None:
+    """Revoke a single device session."""
+    session = await deactivate_session(
+        db,
+        user_id=user.id,
+        session_id=session_id,
+    )
+    if session is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Сессия не найдена",
+        )
+    await db.commit()
+
+
+@router.post("/me/sessions/revoke-others", status_code=status.HTTP_204_NO_CONTENT)
+async def revoke_other_sessions(
+    user: Annotated[User, Depends(get_current_user)],
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None,
+        Depends(bearer_scheme),
+    ],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> None:
+    """Revoke all sessions except the current one."""
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Не удалось определить текущую сессию",
+        )
+    try:
+        payload = decode_token(credentials.credentials, settings)
+    except JWTError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Не удалось определить текущую сессию",
+        ) from exc
+
+    current_session_id = session_id_from_payload(payload)
+    if current_session_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Перезайдите в аккаунт, чтобы управлять сессиями",
+        )
+
+    await deactivate_user_sessions(
+        db,
+        user_id=user.id,
+        except_session_id=current_session_id,
+    )
+    await db.commit()

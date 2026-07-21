@@ -20,6 +20,8 @@ interface HeaderProps {
   onNavigateRoot?: () => void;
   /** Показать ручку редактирования рядом с названием папки */
   onEditFolder?: () => void;
+  /** Показать ручку редактирования рядом с названием текущего файла */
+  onEditCurrent?: () => void;
   /** Тариф пользователя — кнопка PRO только для Free */
   userPlan?: string;
   onUpgradePro?: () => void;
@@ -78,6 +80,7 @@ export function Header({
   breadcrumb,
   onNavigateRoot,
   onEditFolder,
+  onEditCurrent,
   userPlan,
   onUpgradePro,
   onInviteAccepted,
@@ -193,6 +196,20 @@ export function Header({
           <span className="truncate text-[11px] font-bold uppercase tracking-[0.14em] text-primary min-[1920px]:text-[12px]">
             {breadcrumb.current}
           </span>
+          {onEditCurrent && (
+            <button
+              type="button"
+              onClick={onEditCurrent}
+              className="ml-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-on-surface-variant opacity-45 transition-all hover:bg-black/5 hover:text-primary hover:opacity-100"
+              aria-label="Редактировать название файла"
+              title="Редактировать название файла"
+            >
+              <Icon
+                name="pencil"
+                className="text-[12px] min-[1920px]:text-[13px]"
+              />
+            </button>
+          )}
           {onEditFolder && (
             <button
               type="button"

@@ -1,9 +1,10 @@
 import { useId, useState } from "react";
-import type { CompanyMember, CompanyRole } from "../../types";
+import type { CompanyMember } from "../../types";
 import { Icon } from "../ui/Icon";
 import { Modal } from "../ui/Modal";
+import { InviteCompanyMemberModal } from "./InviteCompanyMemberModal";
 
-const ROLE_LABELS: Record<CompanyRole, string> = {
+const ROLE_LABELS: Record<CompanyMember["role"], string> = {
   admin: "Админ",
   member: "Участник",
   viewer: "Наблюдатель",
@@ -30,14 +31,21 @@ function formatMemberCount(count: number): string {
 
 interface CompanyMembersWidgetProps {
   members: CompanyMember[];
+  companyId?: number | null;
+  canManage?: boolean;
   pendingInvites?: number;
+  onInviteSent?: () => void;
 }
 
 export function CompanyMembersWidget({
   members,
+  companyId = null,
+  canManage = false,
   pendingInvites = 0,
+  onInviteSent,
 }: CompanyMembersWidgetProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const titleId = useId();
   const preview = members.slice(0, 4);
   const extraCount = Math.max(members.length - preview.length, 0);
@@ -159,16 +167,28 @@ export function CompanyMembersWidget({
           ))}
         </ul>
 
-        <div className="border-t border-border-muted px-5 py-3">
-          <button
-            type="button"
-            className="flex w-full items-center justify-center gap-1.5 rounded-full bg-primary px-4 py-2.5 text-[12px] font-bold text-on-primary transition-opacity hover:opacity-90"
-          >
-            <Icon name="person_add" className="text-[14px]" />
-            Пригласить сотрудника
-          </button>
-        </div>
+        {canManage && (
+          <div className="border-t border-border-muted px-5 py-3">
+            <button
+              type="button"
+              onClick={() => setInviteOpen(true)}
+              className="flex w-full items-center justify-center gap-1.5 rounded-full bg-primary px-4 py-2.5 text-[12px] font-bold text-on-primary transition-opacity hover:opacity-90"
+            >
+              <Icon name="person_add" className="text-[14px]" />
+              Пригласить сотрудника
+            </button>
+          </div>
+        )}
       </Modal>
+
+      <InviteCompanyMemberModal
+        open={inviteOpen}
+        companyId={companyId}
+        onClose={() => setInviteOpen(false)}
+        onInvited={() => {
+          onInviteSent?.();
+        }}
+      />
     </>
   );
 }

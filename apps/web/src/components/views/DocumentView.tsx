@@ -13,6 +13,7 @@ import {
 } from "../../lib/reportMarkdown";
 import type { Document } from "../../types";
 import { Icon } from "../ui/Icon";
+import { Modal } from "../ui/Modal";
 
 type DocTab = "report" | "transcription";
 
@@ -334,6 +335,7 @@ export function DocumentView({
   const [tab, setTab] = useState<DocTab>("report");
   const [isEditing, setIsEditing] = useState(false);
   const [editorHtml, setEditorHtml] = useState("");
+  const [backConfirmOpen, setBackConfirmOpen] = useState(false);
   const tabsId = useId();
 
   const reportHtml = markdownToReportHtml(document.reportMarkdown ?? "");
@@ -355,12 +357,45 @@ export function DocumentView({
     setEditorHtml(markdownToReportHtml(document.reportMarkdown ?? ""));
   };
 
-  const saveEditing = () => {
+  const currentEditorMarkdown = () => {
     const host = window.document.createElement("div");
     host.innerHTML = editorHtml;
-    const markdown = reportHtmlToMarkdown(host);
-    onUpdateReport(markdown);
+    return reportHtmlToMarkdown(host);
+  };
+
+  const hasUnsavedChanges = () =>
+    currentEditorMarkdown().trim() !== (document.reportMarkdown ?? "").trim();
+
+  const saveEditing = () => {
+    onUpdateReport(currentEditorMarkdown());
     setIsEditing(false);
+  };
+
+  const handleBack = () => {
+    if (!isEditing) {
+      onBack();
+      return;
+    }
+
+    if (!hasUnsavedChanges()) {
+      cancelEditing();
+      onBack();
+      return;
+    }
+
+    setBackConfirmOpen(true);
+  };
+
+  const handleSaveAndBack = () => {
+    saveEditing();
+    setBackConfirmOpen(false);
+    onBack();
+  };
+
+  const handleExitWithoutSaving = () => {
+    cancelEditing();
+    setBackConfirmOpen(false);
+    onBack();
   };
 
   const downloadCurrent = () => {
@@ -400,7 +435,7 @@ export function DocumentView({
         <div className="mb-3 flex shrink-0 flex-wrap items-center justify-end gap-1.5 min-[1920px]:gap-2">
           <button
             type="button"
-            onClick={onBack}
+            onClick={handleBack}
             className={[
               "flex h-8 shrink-0 items-center gap-1.5 border bg-white px-2.5 transition-colors min-[1920px]:h-9 min-[1920px]:px-3",
               isCompany
@@ -590,6 +625,45 @@ export function DocumentView({
           </AnimatePresence>
         </div>
       </div>
+
+      <Modal
+        open={backConfirmOpen}
+        onClose={() => setBackConfirmOpen(false)}
+        panelClassName="max-w-md"
+      >
+        <h3 className="mb-2 text-lg font-semibold text-gray-800">
+          Сохранить изменения?
+        </h3>
+        <p className="mb-6 text-sm leading-relaxed text-gray-500">
+          В отчёте есть несохранённые изменения. Сохранить их перед выходом?
+        </p>
+
+        <div className="flex flex-col gap-3">
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setBackConfirmOpen(false)}
+              className="h-10 rounded-full border border-border-muted bg-white text-[13px] font-bold text-on-surface transition-colors hover:bg-surface-container"
+            >
+              Отмена
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveAndBack}
+              className="h-10 rounded-full bg-primary text-[13px] font-bold text-on-primary transition-opacity hover:opacity-90"
+            >
+              Сохранить
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={handleExitWithoutSaving}
+            className="h-9 rounded-full text-[12px] font-semibold text-on-surface-variant transition-colors hover:bg-error-container/25 hover:text-on-error-container"
+          >
+            Выйти без сохранения
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }

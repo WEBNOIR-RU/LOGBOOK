@@ -6,7 +6,6 @@ import type {
   CompanyMember,
   Document,
   NavItem,
-  StorageStats,
   User,
 } from "../types";
 import { pickFolderCover } from "./folderCovers";
@@ -405,20 +404,6 @@ export const calendarEvents: CalendarEvent[] = (() => {
     },
   ];
 })();
-
-export const storageStats: StorageStats = {
-  usedGb: 128.4,
-  totalGb: 200,
-  hours: 1284,
-  objects: 425,
-};
-
-export const companyStorageStats: StorageStats = {
-  usedGb: 412.8,
-  totalGb: 1024,
-  hours: 8640,
-  objects: 12840,
-};
 
 export const companyCalendarEvents: CalendarEvent[] = (() => {
   const now = new Date();

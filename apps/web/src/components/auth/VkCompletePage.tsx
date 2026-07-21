@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { exchangeVkTicket, setTokens } from "../../lib/auth";
+import { VkLogo } from "./VkLogo";
 
 /** Completes VK OAuth: exchanges one-time ticket for JWT, then enters the app. */
 export function VkCompletePage() {
@@ -62,6 +63,7 @@ export function VkCompletePage() {
           </>
         ) : (
           <>
+            <VkLogo className="mx-auto mb-5 h-12 w-12" alt="VK" />
             <h1 className="mb-2 text-xl font-bold text-on-surface">
               Вход через VK
             </h1>

@@ -1,8 +1,12 @@
 """Core API settings."""
 
 from functools import lru_cache
+from typing import Self
 
 from logbook_common.settings import BaseServiceSettings
+from pydantic import model_validator
+
+DEFAULT_JWT_SECRET = "change-me-in-production-use-long-random-string"
 
 
 class Settings(BaseServiceSettings):
@@ -12,7 +16,7 @@ class Settings(BaseServiceSettings):
     database_url: str = (
         "postgresql+asyncpg://tovarishch:tovarishch@postgres:5432/tovarishch"
     )
-    jwt_secret: str = "change-me-in-production-use-long-random-string"
+    jwt_secret: str = DEFAULT_JWT_SECRET
     jwt_access_ttl_minutes: int = 30
     jwt_refresh_ttl_days: int = 14
     jwt_algorithm: str = "HS256"
@@ -23,6 +27,14 @@ class Settings(BaseServiceSettings):
     vk_redirect_uri: str = "http://localhost:8080/api/v1/auth/vk/callback"
     vk_frontend_complete_url: str = "http://localhost:5173/auth/vk/complete"
     vk_scope: str = "email vkid.personal_info"
+
+    @model_validator(mode="after")
+    def _reject_default_jwt_secret_in_production(self) -> Self:
+        env = self.environment.lower()
+        if env in {"production", "prod"} and self.jwt_secret == DEFAULT_JWT_SECRET:
+            msg = "JWT_SECRET must be set to a strong value in production"
+            raise ValueError(msg)
+        return self
 
 
 @lru_cache

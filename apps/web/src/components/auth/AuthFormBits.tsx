@@ -1,6 +1,8 @@
 import { useId, useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Icon } from "../ui/Icon";
+import { VkButton } from "./VkButton";
+import { YandexIdButton } from "./YandexIdButton";
 
 interface AuthFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   icon: string;
@@ -82,30 +84,40 @@ export function AuthSubmitButton({
   );
 }
 
+interface AuthFormAlertProps {
+  error?: string | null;
+  info?: string | null;
+  notice?: string | null;
+}
+
+/** Фиксированная высота — форма не прыгает при появлении ошибки. */
+export function AuthFormAlert({ error, info, notice }: AuthFormAlertProps) {
+  const message = error ?? info ?? notice ?? null;
+  const isError = Boolean(error);
+
+  return (
+    <div
+      className="auth-form-alert"
+      role={message ? "alert" : "status"}
+      aria-live="polite"
+      aria-atomic="true"
+    >
+      {message ? (
+        <p
+          className={
+            isError
+              ? "rounded-md bg-error-container px-2 py-1 text-xs leading-tight text-on-error-container"
+              : "rounded-md bg-surface-container-low px-2 py-1 text-xs leading-tight text-on-surface-variant"
+          }
+        >
+          {message}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 type SocialProvider = "vk" | "yandex";
-
-function YandexMark() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" aria-hidden="true">
-      <rect width="24" height="24" rx="6" fill="#FC3F1D" />
-      <path
-        d="M13.1 18.2h-2V5.8h2.7c2.2 0 3.6 1.25 3.6 3.2 0 1.45-.8 2.5-2 3L17.9 18.2h-2.2l-2.2-5.45H13.1V18.2Zm0-7h.65c1.05 0 1.7-.6 1.7-1.55s-.65-1.55-1.7-1.55H13.1v3.1Z"
-        fill="#fff"
-      />
-    </svg>
-  );
-}
-
-function VkWordmark() {
-  return (
-    <svg viewBox="0 0 28 16" className="h-4 w-7" aria-hidden="true">
-      <path
-        d="M14.55 15.2c-5.35 0-8.4-3.65-8.55-9.7h2.65c.08 4.45 2.05 6.35 3.6 6.75V5.5h2.55v4.55c1.45-.15 3-1.95 3.5-4.55h2.55c-.4 2.4-2.15 4.2-3.4 4.9 1.25.6 3.25 2.15 4 4.8h-2.75c-.6-1.85-2.05-3.25-3.9-3.4v3.4h-.65Z"
-        fill="#fff"
-      />
-    </svg>
-  );
-}
 
 interface AuthSocialProvidersProps {
   onSelect: (provider: SocialProvider) => void;
@@ -113,31 +125,22 @@ interface AuthSocialProvidersProps {
 
 export function AuthSocialProviders({ onSelect }: AuthSocialProvidersProps) {
   return (
-    <div className="mt-7">
-      <div className="mb-5 flex items-center gap-3">
+    <div className="mt-5">
+      <div className="mb-2 flex items-center gap-3">
         <span className="h-px flex-1 bg-border-muted" />
-        <span className="text-sm text-secondary">или</span>
+        <span className="text-xs text-secondary">или</span>
         <span className="h-px flex-1 bg-border-muted" />
       </div>
 
-      <div className="flex gap-3">
-        <button
-          type="button"
-          aria-label="Войти через Яндекс ID"
+      <div className="flex items-center justify-center gap-2.5">
+        <YandexIdButton
+          aria-label="Войти с Яндекс ID"
           onClick={() => onSelect("yandex")}
-          className="flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-[#2A2D35] px-3 text-[0.95rem] font-semibold text-white transition-[background-color,transform] hover:bg-[#353945] active:scale-[0.99]"
-        >
-          <YandexMark />
-          <span>Яндекс ID</span>
-        </button>
-        <button
-          type="button"
+        />
+        <VkButton
           aria-label="Войти через VK"
           onClick={() => onSelect("vk")}
-          className="flex h-12 flex-1 items-center justify-center rounded-2xl bg-[#2A2D35] px-3 transition-[background-color,transform] hover:bg-[#353945] active:scale-[0.99]"
-        >
-          <VkWordmark />
-        </button>
+        />
       </div>
     </div>
   );

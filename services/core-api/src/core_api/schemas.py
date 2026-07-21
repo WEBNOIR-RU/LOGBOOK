@@ -21,6 +21,20 @@ class TokenPair(BaseModel):
     access_token: str
     refresh_token: str
     token_type: str = "bearer"
+    session_id: int | None = None
+
+
+class SessionItem(BaseModel):
+    """Active device session for the current user."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    device_label: str
+    ip_address: str | None
+    created_at: datetime
+    last_active: datetime
+    is_current: bool
 
 
 class RefreshRequest(BaseModel):
@@ -349,6 +363,59 @@ class PendingInviteCountOut(BaseModel):
     """Outgoing pending invite count for a company owner."""
 
     count: int
+
+
+CompanyRoleSlug = Literal["owner", "admin", "member"]
+
+
+class CompanyCreate(BaseModel):
+    """Create a team company."""
+
+    name: str = Field(min_length=2, max_length=255)
+    description: str | None = Field(default=None, max_length=2000)
+    logo_url: str | None = Field(default=None, max_length=1024)
+
+
+class CompanyUpdate(BaseModel):
+    """Update team company metadata."""
+
+    name: str | None = Field(default=None, min_length=2, max_length=255)
+    description: str | None = Field(default=None, max_length=2000)
+    logo_url: str | None = Field(default=None, max_length=1024)
+
+
+class CompanyMeOut(BaseModel):
+    """Team company summary for the current user."""
+
+    id: int
+    name: str
+    description: str | None
+    logo_url: str | None
+    owner_id: int
+    workspace_id: int
+    member_count: int
+    my_role: CompanyRoleSlug
+    can_manage: bool
+
+
+class CompanyMemberOut(BaseModel):
+    """Company member list item."""
+
+    id: int
+    user_id: int
+    login: str
+    email: str
+    name: str
+    role: CompanyRoleSlug
+    department: str | None = None
+    avatar_url: str = ""
+    joined_at: datetime
+
+
+class CompanyMemberRoleUpdate(BaseModel):
+    """Change a member role within a company."""
+
+    role: Literal["admin", "member"]
 
 
 class HealthResponse(BaseModel):

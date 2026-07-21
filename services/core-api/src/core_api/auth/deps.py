@@ -30,20 +30,20 @@ async def get_current_user(
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Not authenticated",
+            detail="Требуется авторизация",
         )
     try:
         payload = decode_token(credentials.credentials, settings)
     except JWTError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token",
+            detail="Недействительный токен",
         ) from exc
 
     if payload.get("type") != "access":
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token type",
+            detail="Неверный тип токена",
         )
 
     jti = payload.get("jti")
@@ -52,21 +52,21 @@ async def get_current_user(
         if revoked is not None:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Token revoked",
+                detail="Токен отозван",
             )
 
     sub = payload.get("sub")
     if sub is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid subject",
+            detail="Некорректный идентификатор пользователя",
         )
     try:
         user_id = int(sub)
     except (TypeError, ValueError) as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid subject",
+            detail="Некорректный идентификатор пользователя",
         ) from exc
 
     result = await db.execute(select(User).where(User.id == user_id))
@@ -74,6 +74,6 @@ async def get_current_user(
     if user is None or not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User inactive or missing",
+            detail="Пользователь не найден или неактивен",
         )
     return user

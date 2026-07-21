@@ -128,6 +128,8 @@ export function CompanyView({
   onTogglePinDocument,
 }: CompanyViewProps) {
   const [formMode, setFormMode] = useState<FormMode>(null);
+  const [lastFormMode, setLastFormMode] =
+    useState<Exclude<FormMode, null>>("folder");
   const [fileTargetFolderId, setFileTargetFolderId] = useState<string>("");
   const [deleteTarget, setDeleteTarget] = useState<Document | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -166,6 +168,10 @@ export function CompanyView({
       return "";
     });
   }, [formMode, folders, selectedFolderId]);
+
+  useEffect(() => {
+    if (formMode) setLastFormMode(formMode);
+  }, [formMode]);
 
   const openCreateFile = () => {
     setFormMode("file");
@@ -352,7 +358,7 @@ export function CompanyView({
 
       <CreateItemModal
         open={formMode !== null}
-        mode={formMode ?? "folder"}
+        mode={formMode ?? lastFormMode}
         folderTitle={
           formMode === "file"
             ? fileTargetFolderId

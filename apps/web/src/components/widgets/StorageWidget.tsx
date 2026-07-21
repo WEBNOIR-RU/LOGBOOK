@@ -15,7 +15,10 @@ export function StorageWidget({
   variant = "personal",
 }: StorageWidgetProps) {
   const isCompany = variant === "company";
-  const usagePercent = Math.round((stats.usedGb / stats.totalGb) * 100);
+  const usagePercent =
+    stats.limitHours > 0
+      ? Math.min(100, Math.round((stats.usedHours / stats.limitHours) * 100))
+      : 0;
 
   return (
     <div
@@ -37,7 +40,7 @@ export function StorageWidget({
             {isCompany ? "Хранилище компании" : "Хранилище"}
           </span>
           <span className="text-[9px] font-bold text-on-surface">
-            {stats.usedGb} / {stats.totalGb} GB
+            {stats.usedHoursLabel} / {stats.limitHoursLabel} ч
           </span>
         </div>
         <div
@@ -65,10 +68,14 @@ export function StorageWidget({
           ].join(" ")}
         >
           <p className="text-[7px] font-bold uppercase tracking-widest text-on-surface-variant opacity-40">
-            Часов
+            Встреч
           </p>
           <p className="text-base font-bold leading-tight text-on-surface">
-            {formatNumber(stats.hours)}
+            {formatNumber(stats.meetings)}
+            <span className="text-[11px] font-semibold text-on-surface-variant opacity-50">
+              {" "}
+              / {formatNumber(stats.meetingsLimit)}
+            </span>
           </p>
         </div>
         <div

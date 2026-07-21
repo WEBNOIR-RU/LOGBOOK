@@ -3,7 +3,7 @@
 **Снимок:** 2026-07-20 17:49 UTC  
 **СУБД:** PostgreSQL 16  
 **БД:** `tovarishch`  
-**Alembic head:** `20260721_0024`  
+**Alembic head:** `20260525_0014`  
 **ORM:** SQLAlchemy 2 / FastAPI
 
 ## Файлы бэкапа (эта же папка)
@@ -96,15 +96,9 @@ erDiagram
     companies ||--o{ report_types : "optional custom"
     workspaces ||--o{ workspace_members : members
     workspaces ||--o{ folders : has
-    folders ||--o{ folder_members : members
-    users ||--o{ folder_members : member
-    users ||--o{ folders : owns
-    roles ||--o{ folder_members : role
     workspaces ||--o{ documents : has
-    workspaces ||--o{ calendar_events : has
     workspaces ||--o{ chat_messages : has
     workspaces ||--o{ chat_usage_events : has
-    users ||--o{ calendar_events : creates
     folders ||--o{ documents : contains
     report_types ||--o{ documents : "preferred type"
     report_types ||--o{ reports : snapshot
@@ -125,9 +119,7 @@ User
      ├─ ReportType (company_id NULL = глобальный шаблон)
      └─ Workspace (company_id, owner_id)
          ├─ WorkspaceMember
-         ├─ Folder (owner_id)
-         │   └─ FolderMember[]
-         ├─ CalendarEvent (scope: personal | company)
+         ├─ Folder
          └─ Document
              ├─ DocumentAsset[]
              ├─ Transcription (unique document_id)
@@ -311,6 +303,7 @@ Email OTP при регистрации: `email` UNIQUE, `code_hash`, `expires_a
 | logo_url | varchar(1024) | | |
 | description | text | | |
 | plan_id | int | plans | RESTRICT |
+| kind | varchar(16) | | `personal` (личное пространство) или `team` (корпоративная компания) |
 
 #### `company_members`
 
@@ -343,81 +336,10 @@ Composite PK `(workspace_id, user_id)`. `role_id` → roles RESTRICT.
 | Колонка | Описание |
 |---------|----------|
 | workspace_id | FK CASCADE |
-| owner_id | FK → users RESTRICT |
 | title | |
 | color_key | default `blue` |
 | sort_order | default 0 |
 | created_at | |
-
-Папка **общая** (`visibility=shared`), если в `folder_members` есть хотя бы один участник с ролью не `owner`.
-
-#### `folder_members`
-
-Composite PK `(folder_id, user_id)`.
-
-| Колонка | FK / notes |
-|---------|------------|
-| folder_id | folders CASCADE |
-| user_id | users CASCADE |
-| role_id | roles RESTRICT (`1=owner`, `2=member`) |
-| joined_at | timestamptz |
-
----
-
-#### `calendar_events`
-
-Запланированные события личного (`scope=personal`) и корпоративного (`scope=company`) календаря. Протоколы/файлы на календарь **не** линкуются FK — UI показывает документы по `documents.created_at`.
-
-| Колонка | Тип | FK / notes |
-|---------|-----|------------|
-| id | serial PK | |
-| workspace_id | int | workspaces CASCADE |
-| creator_id | int | users SET NULL |
-| scope | varchar(16) | `personal` \| `company` (CHECK) |
-| title | varchar(512) | |
-| description | text | nullable |
-| starts_at / ends_at | timestamptz | CHECK `ends_at >= starts_at` |
-| status | varchar(64) | default `Запланировано` |
-| created_at / updated_at | timestamptz | |
-
-Indexes: `(workspace_id, scope, starts_at)`, `(workspace_id, starts_at)`.
-
----
-
-### Уведомления и приглашения
-
-#### `invites`
-
-Pending-приглашения в папку или компанию. Доступ (`folder_members` / `company_members`) создаётся только после `accepted`.
-
-| Колонка | Тип | FK / notes |
-|---------|-----|------------|
-| id | serial PK | |
-| kind | varchar(16) | `folder` \| `company` |
-| folder_id | int | folders CASCADE, null если company |
-| company_id | int | companies CASCADE, null если folder |
-| inviter_id / invitee_id | int | users CASCADE |
-| status | varchar(16) | `pending` \| `accepted` \| `declined` \| `cancelled` |
-| created_at / responded_at | timestamptz | |
-
-CHECK: ровно один target. Partial UNIQUE: один `pending` на `(folder_id, invitee)` и на `(company_id, invitee)`.
-
-#### `notifications`
-
-In-app inbox. Строка пишется в той же транзакции, что и invite; worker `notifications.deliver` — best-effort (email later).
-
-| Колонка | Тип | FK / notes |
-|---------|-----|------------|
-| id | serial PK | |
-| user_id | int | users CASCADE (получатель) |
-| kind | varchar(32) | `folder_invite` \| `company_invite` \| `system` \| … |
-| title / body | | |
-| invite_id | int | invites SET NULL |
-| payload | jsonb | folder_id, company_id, inviter_name, … |
-| is_read | bool | default false |
-| created_at / read_at | timestamptz | |
-
-Indexes: `(user_id, created_at DESC)`, `(user_id, is_read)`.
 
 ---
 
@@ -529,12 +451,6 @@ Indexes: `(user_id, created_at DESC)`, `(user_id, is_read)`.
 | workspace_members | user_id | users.id | CASCADE |
 | workspace_members | role_id | roles.id | RESTRICT |
 | folders | workspace_id | workspaces.id | CASCADE |
-| folders | owner_id | users.id | RESTRICT |
-| folder_members | folder_id | folders.id | CASCADE |
-| folder_members | user_id | users.id | CASCADE |
-| folder_members | role_id | roles.id | RESTRICT |
-| calendar_events | workspace_id | workspaces.id | CASCADE |
-| calendar_events | creator_id | users.id | SET NULL |
 | documents | creator_id | users.id | SET NULL |
 | documents | workspace_id | workspaces.id | CASCADE |
 | documents | folder_id | folders.id | SET NULL |
@@ -572,7 +488,7 @@ Indexes: `(user_id, created_at DESC)`, `(user_id, is_read)`.
 2. `users`  
 3. `companies` → `company_settings` → `company_members`  
 4. `report_types`  
-5. `workspaces` → `workspace_members` → `folders` → `calendar_events`  
+5. `workspaces` → `workspace_members` → `folders`  
 6. `documents` → `document_assets` → `transcriptions` → `reports`  
 7. `chat_messages` / `chat_usage_events`  
 8. (опционально) sessions / JTI tables  

@@ -11,6 +11,7 @@ import {
 } from "../../lib/auth";
 import {
   AuthField,
+  AuthFormAlert,
   AuthLegalNote,
   AuthSocialProviders,
   AuthSubmitButton,
@@ -153,6 +154,8 @@ export function RegisterPage() {
             {step === "form" ? "Создать" : "Подтверждение"}
           </h2>
 
+          <AuthFormAlert error={error} info={info} />
+
           {step === "form" ? (
             <form
               className="flex flex-col gap-3.5"
@@ -193,18 +196,6 @@ export function RegisterPage() {
                 placeholder="Повтор пароля"
               />
 
-              {info && !error && (
-                <p className="rounded-lg bg-surface-container-low px-3 py-2 text-sm text-on-surface-variant">
-                  {info}
-                </p>
-              )}
-
-              {error && (
-                <p className="rounded-lg bg-error-container px-3 py-2 text-sm text-on-error-container">
-                  {error}
-                </p>
-              )}
-
               <AuthSubmitButton loading={loading}>
                 Создать аккаунт
               </AuthSubmitButton>
@@ -236,18 +227,6 @@ export function RegisterPage() {
                 <p className="rounded-lg bg-surface-container-low px-3 py-2 text-sm text-on-surface-variant">
                   Dev-код:{" "}
                   <span className="font-mono font-bold">{devCode}</span>
-                </p>
-              )}
-
-              {info && !error && (
-                <p className="rounded-lg bg-surface-container-low px-3 py-2 text-sm text-on-surface-variant">
-                  {info}
-                </p>
-              )}
-
-              {error && (
-                <p className="rounded-lg bg-error-container px-3 py-2 text-sm text-on-error-container">
-                  {error}
                 </p>
               )}
 

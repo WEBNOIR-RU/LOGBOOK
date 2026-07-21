@@ -20,30 +20,24 @@ import type {
   Area,
   CalendarDayRecord,
   CalendarEvent,
+  CompanyMember,
   Document,
   DocumentTag,
   NavItem,
   User,
 } from "./types";
 import {
-  areas as seedAreas,
   breadcrumb,
-  companyDocuments as seedCompanyDocuments,
-  companyFolders as seedCompanyFolders,
-  companyMembers,
-  companyName,
-  companyStorageStats,
-  currentUser as seedUser,
-  documents as seedDocuments,
   promoCard,
-  storageStats,
 } from "./data/mock";
+import { AppShellSkeleton } from "./components/layout/AppShellSkeleton";
 import { Header } from "./components/layout/Header";
 import { RightPanel } from "./components/layout/RightPanel";
 import { Sidebar } from "./components/layout/Sidebar";
 import { EditFolderModal } from "./components/areas/EditFolderModal";
 import { TopRootDropOverlay } from "./components/areas/TopRootDropOverlay";
 import { CompanyView } from "./components/views/CompanyView";
+import { CompanyEmptyView } from "./components/views/CompanyEmptyView";
 import { CalendarView } from "./components/views/CalendarView";
 import { DocumentView } from "./components/views/DocumentView";
 import { AreasView, SearchView } from "./components/views/MainViews";
@@ -61,25 +55,33 @@ import { getAuthSnapshot, subscribeAuth } from "./lib/auth";
 import {
   createCalendarEventApi,
   createFolderApi,
+  createTeamCompany,
   deleteCalendarEventApi,
   fetchCalendarEvents,
+  fetchCompanyMembers,
   fetchCompanyPendingInviteCount,
   fetchDocumentDetail,
   fetchDocuments,
   fetchFolderDocuments,
   fetchFolders,
   fetchMe,
+  fetchMyTeamCompany,
+  fetchNotifications,
   fetchWorkspaces,
   inviteFolderMember,
   removeFolderMember,
   updateCalendarEventApi,
+  type ApiNotification,
+  type ApiTeamCompany,
 } from "./lib/api";
 import {
   mapDocumentDetail,
   mapDocumentListItem,
+  mapApiCompanyMember,
   mapFolderToArea,
   mapFoldersToAreas,
   mapMeToUser,
+  EMPTY_USER,
 } from "./lib/mapArchive";
 import {
   calendarEventToCreateBody,
@@ -100,15 +102,17 @@ import {
   syncAreaFileCounts,
   syncCompanyFolderFileCounts,
 } from "./lib/archive";
+import { buildStorageStats } from "./lib/plans";
 import { isProfileTab, navFromPathname, pathForNav } from "./lib/routes";
 import {
-  loadArchive,
   loadCompanyDocuments,
   loadCompanyFolders,
   saveArchive,
   saveCompanyDocuments,
   saveCompanyFolders,
 } from "./lib/storage";
+
+type ArchiveLoadState = "pending" | "ready" | "error";
 
 function AppLayout() {
   const navigate = useNavigate();
@@ -132,21 +136,27 @@ function AppLayout() {
 
   const [areasList, setAreasList] = useState<Area[]>([]);
   const [documentsList, setDocumentsList] = useState<Document[]>([]);
-  const [userProfile, setUserProfile] = useState<User>(seedUser);
-  const [archiveSource, setArchiveSource] = useState<"pending" | "api" | "seed">(
-    "pending",
-  );
+  const [userProfile, setUserProfile] = useState<User>(EMPTY_USER);
+  const [archiveLoadState, setArchiveLoadState] =
+    useState<ArchiveLoadState>("pending");
+  const [loadErrorMessage, setLoadErrorMessage] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [workspaceId, setWorkspaceId] = useState<number | null>(null);
-  const [companyId, setCompanyId] = useState<number | null>(null);
+  const [teamCompany, setTeamCompany] = useState<ApiTeamCompany | null>(null);
+  const [companyMembersList, setCompanyMembersList] = useState<CompanyMember[]>(
+    [],
+  );
   const [pendingCompanyInvites, setPendingCompanyInvites] = useState(0);
+  const [pendingIncomingInvite, setPendingIncomingInvite] =
+    useState<ApiNotification | null>(null);
   const [calendarEventList, setCalendarEventList] = useState<CalendarEvent[]>(
     [],
   );
   const [companyDocumentsList, setCompanyDocumentsList] = useState(() =>
-    loadCompanyDocuments(seedCompanyDocuments),
+    loadCompanyDocuments([]),
   );
   const [companyFoldersList, setCompanyFoldersList] = useState(() =>
-    loadCompanyFolders(seedCompanyFolders),
+    loadCompanyFolders([]),
   );
   const [companyCalendarEventList, setCompanyCalendarEventList] = useState<
     CalendarEvent[]
@@ -170,18 +180,81 @@ function AppLayout() {
     [companyFoldersList, companyDocumentsList],
   );
 
+  const personalStorageStats = useMemo(
+    () => buildStorageStats(userProfile.plan, documentsList),
+    [userProfile.plan, documentsList],
+  );
+
+  const teamStorageStats = useMemo(
+    () => buildStorageStats(userProfile.plan, companyDocumentsList),
+    [userProfile.plan, companyDocumentsList],
+  );
+
+  const reloadTeamCompany = useCallback(async () => {
+    if (archiveLoadState !== "ready") return;
+    try {
+      const team = await fetchMyTeamCompany();
+      setTeamCompany(team);
+
+      const notifications = await fetchNotifications().catch(() => []);
+      const incoming =
+        notifications.find(
+          (item) =>
+            item.kind === "company_invite" && item.invite_status === "pending",
+        ) ?? null;
+      setPendingIncomingInvite(incoming);
+
+      if (team == null) {
+        setCompanyMembersList([]);
+        setPendingCompanyInvites(0);
+        setCompanyCalendarEventList([]);
+        return;
+      }
+
+      const [members, pending] = await Promise.all([
+        fetchCompanyMembers(team.id),
+        team.can_manage
+          ? fetchCompanyPendingInviteCount(team.id).catch(() => ({ count: 0 }))
+          : Promise.resolve({ count: 0 }),
+      ]);
+      setCompanyMembersList(members.map(mapApiCompanyMember));
+      setPendingCompanyInvites(pending.count);
+
+      const range = defaultCalendarRange();
+      const companyEvents = await fetchCalendarEvents(team.workspace_id, {
+        scope: "company",
+        from: range.from,
+        to: range.to,
+      });
+      setCompanyCalendarEventList(companyEvents.map(mapApiCalendarEvent));
+    } catch {
+      /* keep current state */
+    }
+  }, [archiveLoadState]);
+
+  const retryArchiveLoad = useCallback(() => {
+    setArchiveLoadState("pending");
+    setLoadErrorMessage(null);
+    setLoadAttempt((attempt) => attempt + 1);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
 
     async function loadRemoteArchive() {
+      setArchiveLoadState("pending");
+      setLoadErrorMessage(null);
+
       try {
         const me = await fetchMe();
         const workspaces = await fetchWorkspaces();
         if (workspaces.length === 0) {
           throw new Error("Нет доступных рабочих пространств");
         }
-        const workspace = workspaces[0];
+        const workspace =
+          workspaces.find((item) => item.slug === "default") ?? workspaces[0];
         const range = defaultCalendarRange();
+        const team = await fetchMyTeamCompany();
         const [folders, docs, personalEvents, companyEvents] =
           await Promise.all([
             fetchFolders(workspace.id),
@@ -191,11 +264,13 @@ function AppLayout() {
               from: range.from,
               to: range.to,
             }),
-            fetchCalendarEvents(workspace.id, {
-              scope: "company",
-              from: range.from,
-              to: range.to,
-            }),
+            team
+              ? fetchCalendarEvents(team.workspace_id, {
+                  scope: "company",
+                  from: range.from,
+                  to: range.to,
+                })
+              : Promise.resolve([]),
           ]);
         if (cancelled) return;
 
@@ -217,35 +292,66 @@ function AppLayout() {
         ];
 
         setWorkspaceId(workspace.id);
-        setCompanyId(workspace.company_id);
-        setUserProfile(mapMeToUser(me, seedUser));
+        setTeamCompany(team);
+        setUserProfile(mapMeToUser(me, EMPTY_USER));
         setAreasList(mapFoldersToAreas(folders, allDocs));
         setDocumentsList(allDocs.map(mapDocumentListItem));
         setCalendarEventList(personalEvents.map(mapApiCalendarEvent));
         setCompanyCalendarEventList(companyEvents.map(mapApiCalendarEvent));
-        setArchiveSource("api");
-        try {
-          const pending = await fetchCompanyPendingInviteCount(
-            workspace.company_id,
+        setArchiveLoadState("ready");
+
+        const notifications = await fetchNotifications().catch(() => []);
+        if (!cancelled) {
+          setPendingIncomingInvite(
+            notifications.find(
+              (item) =>
+                item.kind === "company_invite" &&
+                item.invite_status === "pending",
+            ) ?? null,
           );
-          if (!cancelled) setPendingCompanyInvites(pending.count);
-        } catch {
-          if (!cancelled) setPendingCompanyInvites(0);
         }
-      } catch {
+
+        if (team) {
+          try {
+            const [members, pending] = await Promise.all([
+              fetchCompanyMembers(team.id),
+              team.can_manage
+                ? fetchCompanyPendingInviteCount(team.id).catch(() => ({
+                    count: 0,
+                  }))
+                : Promise.resolve({ count: 0 }),
+            ]);
+            if (!cancelled) {
+              setCompanyMembersList(members.map(mapApiCompanyMember));
+              setPendingCompanyInvites(pending.count);
+            }
+          } catch {
+            if (!cancelled) {
+              setCompanyMembersList([]);
+              setPendingCompanyInvites(0);
+            }
+          }
+        } else if (!cancelled) {
+          setCompanyMembersList([]);
+          setPendingCompanyInvites(0);
+        }
+      } catch (error) {
         if (cancelled) return;
-        const snapshot = loadArchive(seedAreas, seedDocuments);
         setWorkspaceId(null);
-        setCompanyId(null);
+        setTeamCompany(null);
+        setCompanyMembersList([]);
         setPendingCompanyInvites(0);
-        setAreasList(snapshot.areas);
-        setDocumentsList(snapshot.documents);
+        setPendingIncomingInvite(null);
+        setAreasList([]);
+        setDocumentsList([]);
         setCalendarEventList([]);
         setCompanyCalendarEventList([]);
-        setUserProfile(seedUser);
-        setArchiveSource("seed");
-        setToastMessage(
-          "Не удалось загрузить архив с сервера — показаны локальные данные",
+        setUserProfile(EMPTY_USER);
+        setArchiveLoadState("error");
+        setLoadErrorMessage(
+          error instanceof Error
+            ? error.message
+            : "Не удалось загрузить данные с сервера",
         );
       }
     }
@@ -254,10 +360,10 @@ function AppLayout() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [loadAttempt]);
 
   useEffect(() => {
-    if (archiveSource !== "api" || !selectedDocumentId) return;
+    if (archiveLoadState !== "ready" || !selectedDocumentId) return;
     const numericId = Number(selectedDocumentId);
     if (!Number.isFinite(numericId)) return;
 
@@ -290,12 +396,12 @@ function AppLayout() {
     return () => {
       cancelled = true;
     };
-  }, [archiveSource, selectedDocumentId]);
+  }, [archiveLoadState, selectedDocumentId]);
 
   useEffect(() => {
-    if (archiveSource !== "seed") return;
+    if (archiveLoadState !== "ready") return;
     saveArchive(areasList, documentsList);
-  }, [archiveSource, areasList, documentsList]);
+  }, [archiveLoadState, areasList, documentsList]);
 
   useEffect(() => {
     saveCompanyDocuments(companyDocumentsList);
@@ -306,7 +412,7 @@ function AppLayout() {
   }, [companyFoldersList]);
 
   useEffect(() => {
-    if (archiveSource === "pending") return;
+    if (archiveLoadState !== "ready") return;
     if (!selectedAreaId) {
       setIsEditFolderOpen(false);
       return;
@@ -316,10 +422,10 @@ function AppLayout() {
       setIsEditFolderOpen(false);
       navigate("/", { replace: true });
     }
-  }, [archiveSource, areasList, navigate, selectedAreaId]);
+  }, [archiveLoadState, areasList, navigate, selectedAreaId]);
 
   useEffect(() => {
-    if (archiveSource === "pending") return;
+    if (archiveLoadState !== "ready") return;
     if (!selectedDocumentId) return;
     const doc = documentsList.find((item) => item.id === selectedDocumentId);
     if (!doc) {
@@ -336,7 +442,7 @@ function AppLayout() {
       navigate(`/folder/${doc.areaId}/doc/${doc.id}`, { replace: true });
     }
   }, [
-    archiveSource,
+    archiveLoadState,
     documentsList,
     navigate,
     selectedAreaId,
@@ -579,9 +685,9 @@ function AppLayout() {
       ];
       setAreasList(mapFoldersToAreas(folders, allDocs));
       setDocumentsList(allDocs.map(mapDocumentListItem));
-      if (companyId != null) {
+      if (teamCompany != null) {
         try {
-          const pending = await fetchCompanyPendingInviteCount(companyId);
+          const pending = await fetchCompanyPendingInviteCount(teamCompany.id);
           setPendingCompanyInvites(pending.count);
         } catch {
           /* keep */
@@ -590,7 +696,7 @@ function AppLayout() {
     } catch {
       /* ignore */
     }
-  }, [companyId, workspaceId]);
+  }, [teamCompany, workspaceId]);
 
   const handleShareFolder = useCallback(
     (shareAreaId: string, userId: number, displayName: string) => {
@@ -896,6 +1002,19 @@ function AppLayout() {
     [],
   );
 
+  const handleRenameDocument = useCallback((updateDocumentId: string) => {
+    setDocumentsList((current) => {
+      const target = current.find((doc) => doc.id === updateDocumentId);
+      if (!target) return current;
+      const nextTitle = window.prompt("Новое название файла", target.title)?.trim();
+      if (!nextTitle || nextTitle === target.title) return current;
+      setToastMessage("Название файла обновлено");
+      return current.map((doc) =>
+        doc.id === updateDocumentId ? { ...doc, title: nextTitle } : doc,
+      );
+    });
+  }, []);
+
   const handleCompanyFolderSelect = useCallback(
     (openFolderId: string) => {
       navigate(`/company/folder/${openFolderId}`);
@@ -990,6 +1109,19 @@ function AppLayout() {
     },
     [],
   );
+
+  const handleRenameCompanyDocument = useCallback((updateDocumentId: string) => {
+    setCompanyDocumentsList((current) => {
+      const target = current.find((doc) => doc.id === updateDocumentId);
+      if (!target) return current;
+      const nextTitle = window.prompt("Новое название файла", target.title)?.trim();
+      if (!nextTitle || nextTitle === target.title) return current;
+      setToastMessage("Название файла обновлено");
+      return current.map((doc) =>
+        doc.id === updateDocumentId ? { ...doc, title: nextTitle } : doc,
+      );
+    });
+  }, []);
 
   const handleCompanyNavigateRoot = useCallback(() => {
     if (selectedCompanyDocumentId && selectedCompanyFolderId) {
@@ -1157,6 +1289,31 @@ function AppLayout() {
     selectedCompanyFolderId,
   ]);
 
+  const handleCreateTeamCompany = useCallback(
+    async (payload: {
+      name: string;
+      description?: string;
+      logoUrl?: string;
+    }) => {
+      const created = await createTeamCompany({
+        name: payload.name,
+        description: payload.description ?? null,
+        logo_url: payload.logoUrl ?? null,
+      });
+      setTeamCompany(created);
+      await reloadTeamCompany();
+      setToastMessage(`Компания «${created.name}» создана`);
+    },
+    [reloadTeamCompany],
+  );
+
+  const handleCompanyInviteSent = useCallback(() => {
+    setToastMessage("Приглашение отправлено");
+    void reloadTeamCompany();
+  }, [reloadTeamCompany]);
+
+  const companyDisplayName = teamCompany?.name ?? "Компания";
+
   const currentBreadcrumb = useMemo(() => {
     if (activeNav === "folders" && selectedCompanyDocument) {
       const folder = selectedCompanyDocument.companyFolderId
@@ -1165,7 +1322,7 @@ function AppLayout() {
           )
         : null;
       return {
-        parent: folder?.title ?? companyName,
+        parent: folder?.title ?? companyDisplayName,
         current: selectedCompanyDocument.title,
       };
     }
@@ -1174,7 +1331,7 @@ function AppLayout() {
         (item) => item.id === selectedCompanyFolderId,
       );
       return {
-        parent: companyName,
+        parent: companyDisplayName,
         current: folder?.title ?? "Папка",
       };
     }
@@ -1219,6 +1376,7 @@ function AppLayout() {
     selectedCompanyDocument,
     selectedCompanyFolderId,
     selectedDocument,
+    companyDisplayName,
   ]);
 
   const mainContent = () => {
@@ -1269,6 +1427,18 @@ function AppLayout() {
           />
         );
       case "folders":
+        if (!teamCompany) {
+          return (
+            <CompanyEmptyView
+              userPlan={userProfile.plan}
+              pendingInvite={pendingIncomingInvite}
+              onCreateCompany={handleCreateTeamCompany}
+              onCreated={() => {
+                void reloadTeamCompany();
+              }}
+            />
+          );
+        }
         if (selectedCompanyDocument) {
           const folderTitle = selectedCompanyDocument.companyFolderId
             ? (companyFolders.find(
@@ -1293,8 +1463,8 @@ function AppLayout() {
         }
         return (
           <CompanyView
-            companyName={companyName}
-            memberCount={companyMembers.length}
+            companyName={teamCompany.name}
+            memberCount={companyMembersList.length}
             pendingInvites={pendingCompanyInvites}
             folders={companyFolders}
             documents={companyDocumentsList}
@@ -1335,6 +1505,9 @@ function AppLayout() {
           <ProfileView
             user={userProfile}
             activeTab={isProfileTab(tab) ? tab : "info"}
+            teamCompany={teamCompany}
+            pendingCompanyInvites={pendingCompanyInvites}
+            pendingIncomingInvite={pendingIncomingInvite != null}
             sharedFolderCount={
               areas.filter((area) => area.visibility === "shared").length
             }
@@ -1342,6 +1515,9 @@ function AppLayout() {
               navigate("/?filter=shared");
             }}
             onOpenCompany={() => {
+              navigate("/company");
+            }}
+            onCreateCompany={() => {
               navigate("/company");
             }}
             onUserUpdated={setUserProfile}
@@ -1352,11 +1528,14 @@ function AppLayout() {
     }
   };
 
-  if (archiveSource === "pending") {
+  if (archiveLoadState !== "ready") {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-surface-panel">
-        <p className="font-sans text-sm text-secondary">Загрузка архива…</p>
-      </div>
+      <AppShellSkeleton
+        errorMessage={
+          archiveLoadState === "error" ? loadErrorMessage : null
+        }
+        onRetry={archiveLoadState === "error" ? retryArchiveLoad : undefined}
+      />
     );
   }
 
@@ -1385,10 +1564,18 @@ function AppLayout() {
                 ? () => setIsEditFolderOpen(true)
                 : undefined
             }
+            onEditCurrent={
+              activeNav === "areas" && selectedDocument
+                ? () => handleRenameDocument(selectedDocument.id)
+                : activeNav === "folders" && selectedCompanyDocument
+                  ? () => handleRenameCompanyDocument(selectedCompanyDocument.id)
+                  : undefined
+            }
             userPlan={userProfile.plan}
             onUpgradePro={() => navigate("/profile/plans")}
             onInviteAccepted={() => {
               void reloadFoldersAfterInvite();
+              void reloadTeamCompany();
             }}
           />
           <div className="flex min-h-0 flex-grow overflow-hidden">
@@ -1433,7 +1620,7 @@ function AppLayout() {
               }
               dayRecords={calendarDayRecords}
               storageStats={
-                activeNav === "folders" ? companyStorageStats : storageStats
+                activeNav === "folders" ? teamStorageStats : personalStorageStats
               }
               promo={promoCard}
               variant={
@@ -1448,8 +1635,12 @@ function AppLayout() {
                       ? "document"
                       : "default"
               }
-              companyMembers={companyMembers}
+              companyMembers={companyMembersList}
+              companyId={teamCompany?.id ?? null}
+              hasTeamCompany={teamCompany != null}
+              canManageCompany={teamCompany?.can_manage ?? false}
               pendingInvites={pendingCompanyInvites}
+              onCompanyInviteSent={handleCompanyInviteSent}
               onCreateCalendarEvent={handleCreateCalendarEvent}
               onDeleteCalendarEvent={handleDeleteCalendarEvent}
               onOpenDayRecord={openCalendarDayRecord}

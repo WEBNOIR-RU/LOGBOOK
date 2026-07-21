@@ -13,9 +13,10 @@ export default defineConfig({
     },
     proxy: {
       "/api": {
-        // Docker sets VITE_API_PROXY=http://api-gateway:8000
+        // Docker sets VITE_API_PROXY=http://api-gateway:8000.
+        // Host-side `npm run dev` should reach the published gateway port.
         // @ts-expect-error Node `process` is available when Vite starts
-        target: process.env.VITE_API_PROXY ?? "http://localhost:8000",
+        target: process.env.VITE_API_PROXY ?? "http://localhost:8080",
         changeOrigin: true,
       },
     },

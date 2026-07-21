@@ -1,11 +1,40 @@
 .auth-area {
-  background: #4e54c8;
-  background: -webkit-linear-gradient(to left, #8f94fb, #4e54c8);
-  background: linear-gradient(to left, #8f94fb, #4e54c8);
+  background:
+    radial-gradient(circle at 16% 18%, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 24%),
+    radial-gradient(circle at 88% 10%, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.08) 18%, rgba(255, 255, 255, 0) 34%),
+    radial-gradient(circle at 78% 76%, rgba(255, 122, 48, 0.18) 0%, rgba(255, 122, 48, 0) 24%),
+    linear-gradient(135deg, #0a1733 0%, #1d4ed8 42%, #3b82f6 70%, #ffffff 100%);
   width: 100%;
   height: 100%;
   position: absolute;
   inset: 0;
+  isolation: isolate;
+}
+
+.auth-area::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(6, 12, 28, 0.38) 0%, rgba(6, 12, 28, 0.16) 36%, rgba(6, 12, 28, 0.44) 100%),
+    radial-gradient(circle at 50% 50%, rgba(7, 15, 38, 0) 0%, rgba(7, 15, 38, 0.22) 100%);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.auth-area::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 78% 12%, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.05) 16%, rgba(255, 255, 255, 0) 28%),
+    radial-gradient(circle at 66% 16%, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 22%),
+    radial-gradient(circle at 24% 84%, rgba(59, 130, 246, 0.2) 0%, rgba(59, 130, 246, 0) 24%),
+    radial-gradient(circle at 88% 58%, rgba(255, 122, 48, 0.12) 0%, rgba(255, 122, 48, 0) 20%);
+  mix-blend-mode: screen;
+  opacity: 0.9;
+  z-index: 0;
+  pointer-events: none;
 }
 
 .auth-float-field {
@@ -16,6 +45,7 @@
   padding: 0;
   list-style: none;
   pointer-events: none;
+  z-index: 1;
 }
 
 .auth-float-item {
@@ -205,7 +235,6 @@
 }
 
 .auth-panel-slot {
-  /* Keeps soft shadow inside the scrollport without overflow-x clipping */
   overflow: visible;
 }
 
@@ -260,4 +289,54 @@
   .auth-float-item-12 {
     bottom: 25%;
   }
+}
+
+/* OAuth icon buttons (Яндекс / VK) */
+.auth-oauth-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: #000;
+  cursor: pointer;
+  line-height: 0;
+  transition: opacity 0.15s ease;
+}
+
+.auth-oauth-icon-btn:active:not(:disabled) {
+  opacity: 0.92;
+}
+
+.auth-oauth-icon-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.auth-form-alert {
+  min-height: 1.5rem;
+  margin-top: -0.5rem;
+  margin-bottom: 0.25rem;
+}
+
+.yandex-id-btn {
+  box-sizing: border-box;
+}
+
+.yandex-id-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.vk-id-btn {
+  box-sizing: border-box;
+}
+
+.vk-id-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }

@@ -1,7 +1,7 @@
 COMPOSE_DEV = docker compose -f docker-compose.yml -f docker-compose.dev.yml
 COMPOSE_PROD = docker compose -f docker-compose.yml -f docker-compose.prod.yml
 
-.PHONY: up-dev down-dev logs-dev up-prod down-prod logs-prod lint test sync env
+.PHONY: up-dev down-dev logs-dev up-prod down-prod logs-prod lint test sync env db-migrate db-migrate-prod
 
 env:
 	@test -f .env || cp .env.example .env
@@ -24,6 +24,12 @@ down-prod:
 
 logs-prod:
 	$(COMPOSE_PROD) logs -f
+
+db-migrate:
+	$(COMPOSE_DEV) exec -T core-api alembic upgrade head
+
+db-migrate-prod:
+	docker compose exec -T core-api alembic upgrade head
 
 sync:
 	@for d in libs/common services/*; do \

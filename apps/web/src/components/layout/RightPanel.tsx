@@ -3,7 +3,7 @@ import { CalendarWidget } from "../widgets/CalendarWidget";
 import { CalendarAiChat } from "../widgets/CalendarAiChat";
 import { DocumentAiChat } from "../widgets/DocumentAiChat";
 import { CompanyMembersWidget } from "../widgets/CompanyMembersWidget";
-import { PromoCard } from "../widgets/PromoCard";
+import { CompanyPanelEmptyState } from "../widgets/CompanyPanelEmptyState";
 import { StorageWidget } from "../widgets/StorageWidget";
 import type {
   CalendarDayRecord,
@@ -21,7 +21,11 @@ interface RightPanelProps {
   /** company — сотрудники; calendar — ИИ-чат; document — чат по файлу/папке */
   variant?: "default" | "company" | "calendar" | "document";
   companyMembers?: CompanyMember[];
+  companyId?: number | null;
+  hasTeamCompany?: boolean;
+  canManageCompany?: boolean;
   pendingInvites?: number;
+  onCompanyInviteSent?: () => void;
   onCreateCalendarEvent?: (event: CalendarEvent) => void;
   onDeleteCalendarEvent?: (eventId: string) => void;
   onOpenDayRecord?: (record: CalendarDayRecord) => void;
@@ -40,10 +44,14 @@ export function RightPanel({
   events,
   dayRecords = [],
   storageStats,
-  promo,
+  promo: _promo,
   variant = "default",
   companyMembers = [],
+  companyId = null,
+  hasTeamCompany = false,
+  canManageCompany = false,
   pendingInvites = 0,
+  onCompanyInviteSent,
   onCreateCalendarEvent,
   onDeleteCalendarEvent,
   onOpenDayRecord,
@@ -81,19 +89,26 @@ export function RightPanel({
           ].join(" ")}
         >
           {isCompany ? (
-            <>
-              <CalendarWidget
-                events={events}
-                dayRecords={dayRecords}
-                variant="company"
-                onOpenDayRecord={onOpenDayRecord}
-              />
-              <CompanyMembersWidget
-                members={companyMembers}
-                pendingInvites={pendingInvites}
-              />
-              <StorageWidget stats={storageStats} variant="company" />
-            </>
+            hasTeamCompany ? (
+              <>
+                <CalendarWidget
+                  events={events}
+                  dayRecords={dayRecords}
+                  variant="company"
+                  onOpenDayRecord={onOpenDayRecord}
+                />
+                <CompanyMembersWidget
+                  members={companyMembers}
+                  companyId={companyId}
+                  canManage={canManageCompany}
+                  pendingInvites={pendingInvites}
+                  onInviteSent={onCompanyInviteSent}
+                />
+                <StorageWidget stats={storageStats} variant="company" />
+              </>
+            ) : (
+              <CompanyPanelEmptyState />
+            )
           ) : isCalendar ? (
             <div className="min-h-0 flex-1">
               <CalendarAiChat
@@ -120,11 +135,6 @@ export function RightPanel({
                 onOpenDayRecord={onOpenDayRecord}
               />
               <StorageWidget stats={storageStats} />
-              <PromoCard
-                badge={promo.badge}
-                title={promo.title}
-                imageUrl={promo.imageUrl}
-              />
             </>
           )}
         </motion.div>

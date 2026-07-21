@@ -47,6 +47,7 @@ from core_api.schemas import (
     VkStartRequest,
     VkStartResponse,
 )
+from core_api.services.user_provisioning import provision_personal_org
 from core_api.settings import Settings, get_settings
 
 router = APIRouter(tags=["auth-vk"])
@@ -108,6 +109,7 @@ async def _create_oauth_user(db: AsyncSession, *, info: VkUserInfo) -> User:
     )
     db.add(user)
     await db.flush()
+    await provision_personal_org(db, user)
     return user
 
 
@@ -142,7 +144,7 @@ async def _resolve_user_for_login(db: AsyncSession, *, info: VkUserInfo) -> User
         if user is None:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Identity without user",
+                detail="Связь VK найдена, но пользователь отсутствует",
             )
         if info.email and identity.email != info.email:
             identity.email = info.email
@@ -404,10 +406,10 @@ async def vk_exchange(
         await db.commit()
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="User is not active",
+            detail="Пользователь неактивен",
         )
 
-    tokens = _issue_session_tokens(
+    tokens = await _issue_session_tokens(
         user=user,
         request=request,
         db=db,

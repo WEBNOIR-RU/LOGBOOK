@@ -37,6 +37,11 @@ class Company(Base):
         nullable=False,
         index=True,
     )
+    kind: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        default="personal",
+    )
 
     members: Mapped[list[CompanyMember]] = relationship(back_populates="company")
     settings: Mapped[list[CompanySetting]] = relationship(back_populates="company")

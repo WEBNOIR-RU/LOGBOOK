@@ -8,6 +8,7 @@ import {
 } from "../../lib/auth";
 import {
   AuthField,
+  AuthFormAlert,
   AuthLegalNote,
   AuthSocialProviders,
   AuthSubmitButton,
@@ -80,6 +81,8 @@ export function LoginPage() {
         Войти
       </h2>
 
+      <AuthFormAlert error={error} info={info} notice={notice} />
+
       <form className="flex flex-col gap-3.5" onSubmit={onSubmit} noValidate>
         <AuthField
           icon="person"
@@ -115,18 +118,6 @@ export function LoginPage() {
             Забыли пароль?
           </button>
         </div>
-
-        {(notice || info) && !error && (
-          <p className="rounded-lg bg-surface-container-low px-3 py-2 text-sm text-on-surface-variant">
-            {info ?? notice}
-          </p>
-        )}
-
-        {error && (
-          <p className="rounded-lg bg-error-container px-3 py-2 text-sm text-on-error-container">
-            {error}
-          </p>
-        )}
 
         <AuthSubmitButton loading={loading}>Войти</AuthSubmitButton>
       </form>

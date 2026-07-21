@@ -15,11 +15,17 @@ import {
   verifyEmailChange,
 } from "../../lib/api";
 import { mapMeToUser } from "../../lib/mapArchive";
+import { canCreateTeamCompany } from "../../lib/plans";
+import type { ApiTeamCompany } from "../../lib/api";
 import { getAccessToken, logoutSession, startVkAuth } from "../../lib/auth";
+import { TelegramLogo } from "../auth/TelegramLogo";
+import { YandexIdIcon } from "../auth/YandexIdIcon";
+import { VkLogo } from "../auth/VkLogo";
 import { Icon } from "../ui/Icon";
 import { Toast } from "../ui/Toast";
 import { EditEmailModal } from "../profile/EditEmailModal";
 import { EditPersonalDataModal } from "../profile/EditPersonalDataModal";
+import { ActiveSessionsSection } from "../profile/ActiveSessionsSection";
 
 const TAB_EASE = [0.22, 1, 0.36, 1] as const;
 type PlanId = "FREE" | "START" | "PROFI";
@@ -155,8 +161,12 @@ interface ProfileViewProps {
   user: User;
   activeTab: ProfileTab;
   sharedFolderCount?: number;
+  teamCompany?: ApiTeamCompany | null;
+  pendingCompanyInvites?: number;
+  pendingIncomingInvite?: boolean;
   onOpenSharedFolders?: () => void;
   onOpenCompany?: () => void;
+  onCreateCompany?: () => void;
   onUserUpdated?: (user: User) => void;
 }
 
@@ -298,9 +308,6 @@ function InfoTab({
       </Section>
 
       <Section title="Привязанные аккаунты">
-        <p className="px-1 pb-2 pt-3 text-[12px] text-on-surface-variant opacity-60">
-          Telegram, ВКонтакте и другие сервисы, доступные в РФ
-        </p>
         {LINK_PROVIDERS.map((provider) => {
           const linked = linkedByProvider.get(provider.id);
           return (
@@ -309,9 +316,21 @@ function InfoTab({
               className="flex items-center gap-3 border-b border-border-muted py-3.5 last:border-b-0"
             >
               <div
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${provider.accent}`}
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
+                  provider.id === "vk" || provider.id === "telegram"
+                    ? "bg-transparent"
+                    : provider.accent
+                }`}
               >
-                <Icon name={provider.icon} className="text-[16px]" />
+                {provider.id === "telegram" ? (
+                  <TelegramLogo className="h-10 w-10" />
+                ) : provider.id === "vk" ? (
+                  <VkLogo className="h-10 w-10" />
+                ) : provider.id === "yandex" ? (
+                  <YandexIdIcon className="h-10 w-10" />
+                ) : (
+                  <Icon name={provider.icon} className="text-[16px]" />
+                )}
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[13px] font-bold text-on-surface">
@@ -409,6 +428,56 @@ function PlansTab({
         />
       </Section>
 
+      <Section title="Выбрать тариф">
+        <div className="space-y-2 py-3">
+          {PLANS.map((item) => {
+            const isActive = item.id === plan;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  if (isActive) return;
+                  onChangePlan(item.id);
+                  onToast(`Тариф изменён на ${item.title}`);
+                }}
+                className={`flex w-full items-start justify-between gap-3 rounded-xl border px-3 py-3 text-left transition-colors ${
+                  isActive
+                    ? "border-blue-300 bg-blue-50"
+                    : "border-border-muted bg-white hover:bg-gray-50"
+                }`}
+              >
+                <div className="min-w-0">
+                  <p className="text-[13px] font-bold text-on-surface">
+                    {item.title}
+                    <span className="ml-2 text-[12px] font-bold text-on-surface-variant">
+                      {item.priceLabel}
+                    </span>
+                    {isActive ? (
+                      <span className="ml-2 text-[11px] font-bold text-blue-600">
+                        текущий
+                      </span>
+                    ) : null}
+                  </p>
+                  <p className="mt-0.5 text-[12px] text-on-surface-variant opacity-60">
+                    {item.description}
+                  </p>
+                  <p className="mt-1 text-[11px] text-gemini-muted">
+                    {item.audioHours} ч · {item.meetings} встреч ·{" "}
+                    {item.questionsPerMeeting} вопросов / встречу
+                  </p>
+                </div>
+                {!isActive && (
+                  <span className="shrink-0 rounded-full bg-surface-container px-3 py-1 text-[11px] font-bold">
+                    Выбрать
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </Section>
+
       <Section title="Сравнение тарифов">
         <div className="overflow-x-auto py-3">
           <table className="w-full min-w-[28rem] border-collapse text-left text-[12px]">
@@ -478,61 +547,11 @@ function PlansTab({
           </table>
         </div>
       </Section>
-
-      <Section title="Выбрать тариф">
-        <div className="space-y-2 py-3">
-          {PLANS.map((item) => {
-            const isActive = item.id === plan;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  if (isActive) return;
-                  onChangePlan(item.id);
-                  onToast(`Тариф изменён на ${item.title}`);
-                }}
-                className={`flex w-full items-start justify-between gap-3 rounded-xl border px-3 py-3 text-left transition-colors ${
-                  isActive
-                    ? "border-blue-300 bg-blue-50"
-                    : "border-border-muted bg-white hover:bg-gray-50"
-                }`}
-              >
-                <div className="min-w-0">
-                  <p className="text-[13px] font-bold text-on-surface">
-                    {item.title}
-                    <span className="ml-2 text-[12px] font-bold text-on-surface-variant">
-                      {item.priceLabel}
-                    </span>
-                    {isActive ? (
-                      <span className="ml-2 text-[11px] font-bold text-blue-600">
-                        текущий
-                      </span>
-                    ) : null}
-                  </p>
-                  <p className="mt-0.5 text-[12px] text-on-surface-variant opacity-60">
-                    {item.description}
-                  </p>
-                  <p className="mt-1 text-[11px] text-gemini-muted">
-                    {item.audioHours} ч · {item.meetings} встреч ·{" "}
-                    {item.questionsPerMeeting} вопросов / встречу
-                  </p>
-                </div>
-                {!isActive && (
-                  <span className="shrink-0 rounded-full bg-surface-container px-3 py-1 text-[11px] font-bold">
-                    Выбрать
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </Section>
     </div>
   );
 }
 
-function SecurityTab({ user }: { user: User }) {
+function SecurityTab() {
   return (
     <div className="space-y-6">
       <Section title="Безопасность">
@@ -548,26 +567,35 @@ function SecurityTab({ user }: { user: User }) {
           subtitle="Не подключена"
           actionLabel="Включить"
         />
-        <ProfileRow
-          icon="history"
-          title="Активные сессии"
-          subtitle={`Вход как ${user.login}`}
-          actionLabel="Смотреть"
-        />
       </Section>
+
+      <ActiveSessionsSection />
     </div>
   );
 }
 
 function CompanyTab({
+  userPlan,
+  teamCompany,
+  pendingCompanyInvites = 0,
+  pendingIncomingInvite = false,
   sharedFolderCount = 0,
   onOpenSharedFolders,
   onOpenCompany,
+  onCreateCompany,
 }: {
+  userPlan: string;
+  teamCompany?: ApiTeamCompany | null;
+  pendingCompanyInvites?: number;
+  pendingIncomingInvite?: boolean;
   sharedFolderCount?: number;
   onOpenSharedFolders?: () => void;
   onOpenCompany?: () => void;
+  onCreateCompany?: () => void;
 }) {
+  const canCreate = canCreateTeamCompany(userPlan);
+  const hasTeamCompany = teamCompany != null;
+
   const sharedLabel =
     sharedFolderCount === 0
       ? "Нет общих папок в рабочей области"
@@ -577,29 +605,87 @@ function CompanyTab({
           ? `${sharedFolderCount} общие папки в рабочей области`
           : `${sharedFolderCount} общих папок в рабочей области`;
 
+  const inviteSubtitle =
+    pendingCompanyInvites === 0
+      ? pendingIncomingInvite
+        ? "Есть входящее приглашение"
+        : "Нет исходящих приглашений"
+      : pendingCompanyInvites === 1
+        ? "1 приглашение ожидает ответа"
+        : `${pendingCompanyInvites} приглашений ожидают ответа`;
+
   return (
     <div className="space-y-6">
+      {!hasTeamCompany && !canCreate && (
+        <section className="rounded-2xl border border-border-muted bg-white/70 px-4 py-4">
+          <p className="text-[13px] font-bold text-on-surface">
+            Создание компании недоступно
+          </p>
+          <p className="mt-1 text-[12px] leading-relaxed text-on-surface-variant opacity-70">
+            На вашем тарифе можно только присоединиться к компании по
+            приглашению. Обновите тариф до Профи, чтобы создать свою компанию.
+          </p>
+        </section>
+      )}
+
+      {!hasTeamCompany && canCreate && (
+        <section className="rounded-2xl border border-primary/20 bg-primary/5 px-4 py-4">
+          <p className="text-[13px] font-bold text-on-surface">
+            Компания ещё не создана
+          </p>
+          <p className="mt-1 text-[12px] text-on-surface-variant opacity-70">
+            Создайте корпоративное пространство для команды и общих материалов.
+          </p>
+          <button
+            type="button"
+            onClick={onCreateCompany ?? onOpenCompany}
+            className="mt-3 rounded-full bg-primary px-4 py-2 text-[12px] font-bold text-on-primary transition-opacity hover:opacity-90"
+          >
+            Создать компанию
+          </button>
+        </section>
+      )}
+
       <Section title="Моя компания">
         <ProfileRow
           icon="domain"
           title="Название компании"
-          subtitle="Neural Archive Ltd."
-          actionLabel="Открыть"
-          onAction={onOpenCompany}
+          subtitle={
+            hasTeamCompany
+              ? teamCompany.name
+              : canCreate
+                ? "Компания не создана"
+                : "Доступно только по приглашению"
+          }
+          actionLabel={hasTeamCompany ? "Открыть" : canCreate ? "Создать" : undefined}
+          onAction={
+            hasTeamCompany
+              ? onOpenCompany
+              : canCreate
+                ? (onCreateCompany ?? onOpenCompany)
+                : undefined
+          }
+          readOnly={!hasTeamCompany && !canCreate}
         />
         <ProfileRow
           icon="people"
           title="Сотрудники"
-          subtitle="Участники корпоративного пространства"
-          actionLabel="Управлять"
-          onAction={onOpenCompany}
+          subtitle={
+            hasTeamCompany
+              ? `${teamCompany.member_count} в корпоративном пространстве`
+              : "Участники появятся после создания или приглашения"
+          }
+          actionLabel={hasTeamCompany ? "Управлять" : undefined}
+          onAction={hasTeamCompany ? onOpenCompany : undefined}
+          readOnly={!hasTeamCompany}
         />
         <ProfileRow
           icon="person"
           title="Приглашения"
-          subtitle="1 приглашение ожидает ответа"
-          actionLabel="Открыть"
+          subtitle={inviteSubtitle}
+          actionLabel={hasTeamCompany || pendingIncomingInvite ? "Открыть" : undefined}
           onAction={onOpenCompany}
+          readOnly={!hasTeamCompany && !pendingIncomingInvite}
         />
         <ProfileRow
           icon="folder"
@@ -645,8 +731,12 @@ export function ProfileView({
   user,
   activeTab,
   sharedFolderCount = 0,
+  teamCompany = null,
+  pendingCompanyInvites = 0,
+  pendingIncomingInvite = false,
   onOpenSharedFolders,
   onOpenCompany,
+  onCreateCompany,
   onUserUpdated,
 }: ProfileViewProps) {
   const navigate = useNavigate();
@@ -840,7 +930,7 @@ export function ProfileView({
                 key={tab.id}
                 type="button"
                 onClick={() => navigate(`/profile/${tab.id}`)}
-                className={`shrink-0 border-b-2 px-3 py-2.5 text-[12px] font-bold transition-colors ${
+                className={`shrink-0 border-b-2 px-3 py-2.5 text-[12px] font-bold tracking-[0.02em] transition-colors ${
                   isActive
                     ? "border-primary text-primary"
                     : "border-transparent text-on-surface-variant opacity-50 hover:opacity-80"
@@ -885,12 +975,17 @@ export function ProfileView({
                 }}
               />
             )}
-            {activeTab === "security" && <SecurityTab user={user} />}
+            {activeTab === "security" && <SecurityTab />}
             {activeTab === "company" && (
               <CompanyTab
+                userPlan={user.plan}
+                teamCompany={teamCompany}
+                pendingCompanyInvites={pendingCompanyInvites}
+                pendingIncomingInvite={pendingIncomingInvite}
                 sharedFolderCount={sharedFolderCount}
                 onOpenSharedFolders={onOpenSharedFolders}
                 onOpenCompany={onOpenCompany}
+                onCreateCompany={onCreateCompany}
               />
             )}
             {activeTab === "plans" && (

@@ -143,10 +143,14 @@ export interface CalendarDayRecord {
 }
 
 export interface StorageStats {
-  usedGb: number;
-  totalGb: number;
-  hours: number;
+  usedHours: number;
+  limitHours: number;
+  meetings: number;
+  meetingsLimit: number;
   objects: number;
+  /** Pre-formatted labels for display (e.g. "1.5", "30"). */
+  usedHoursLabel: string;
+  limitHoursLabel: string;
 }
 
 export interface Breadcrumb {

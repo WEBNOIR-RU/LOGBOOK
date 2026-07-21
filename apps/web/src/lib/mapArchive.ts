@@ -2,6 +2,7 @@
 
 import type {
   Area,
+  CompanyMember,
   Document,
   DocumentTag,
   FolderMember,
@@ -10,12 +11,26 @@ import type {
 import { pickFolderCover } from "../data/folderCovers";
 import { formatMemberSubtitle } from "./archive";
 import type {
+  ApiCompanyMember,
   ApiDocumentDetail,
   ApiDocumentListItem,
   ApiFolder,
   ApiFolderMember,
   ApiMe,
 } from "./api";
+
+/** Minimal user fallback when mapping API profile fields. */
+export const EMPTY_USER: User = {
+  name: "",
+  fullName: "",
+  givenName: "",
+  surname: "",
+  email: "",
+  login: "",
+  plan: "FREE",
+  avatarUrl: "",
+  linkedAccounts: [],
+};
 
 const STATUS_TAG: Record<string, DocumentTag> = {
   ready: "Протокол",
@@ -48,6 +63,15 @@ function mapFolderMember(member: ApiFolderMember): FolderMember {
     name: member.name || member.login,
     role: member.role,
     avatarUrl: member.avatar_url || undefined,
+  };
+}
+
+export function mapApiCompanyMember(member: ApiCompanyMember): CompanyMember {
+  return {
+    id: String(member.user_id),
+    name: member.name,
+    role: member.role === "member" ? "member" : "admin",
+    department: member.department ?? undefined,
   };
 }
 

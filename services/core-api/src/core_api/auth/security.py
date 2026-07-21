@@ -32,39 +32,49 @@ def _encode(payload: dict[str, Any], settings: Settings) -> str:
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
 
-def create_access_token(*, user_id: int, settings: Settings) -> tuple[str, str]:
+def create_access_token(
+    *,
+    user_id: int,
+    settings: Settings,
+    session_id: int | None = None,
+) -> tuple[str, str]:
     """Create a short-lived access JWT; returns (token, jti)."""
     jti = str(uuid.uuid4())
     now = datetime.now(UTC)
     exp = now + timedelta(minutes=settings.jwt_access_ttl_minutes)
-    token = _encode(
-        {
-            "sub": str(user_id),
-            "type": "access",
-            "jti": jti,
-            "iat": int(now.timestamp()),
-            "exp": int(exp.timestamp()),
-        },
-        settings,
-    )
+    payload: dict[str, Any] = {
+        "sub": str(user_id),
+        "type": "access",
+        "jti": jti,
+        "iat": int(now.timestamp()),
+        "exp": int(exp.timestamp()),
+    }
+    if session_id is not None:
+        payload["sid"] = session_id
+    token = _encode(payload, settings)
     return token, jti
 
 
-def create_refresh_token(*, user_id: int, settings: Settings) -> tuple[str, str]:
+def create_refresh_token(
+    *,
+    user_id: int,
+    settings: Settings,
+    session_id: int | None = None,
+) -> tuple[str, str]:
     """Create a long-lived refresh JWT; returns (token, jti)."""
     jti = str(uuid.uuid4())
     now = datetime.now(UTC)
     exp = now + timedelta(days=settings.jwt_refresh_ttl_days)
-    token = _encode(
-        {
-            "sub": str(user_id),
-            "type": "refresh",
-            "jti": jti,
-            "iat": int(now.timestamp()),
-            "exp": int(exp.timestamp()),
-        },
-        settings,
-    )
+    payload: dict[str, Any] = {
+        "sub": str(user_id),
+        "type": "refresh",
+        "jti": jti,
+        "iat": int(now.timestamp()),
+        "exp": int(exp.timestamp()),
+    }
+    if session_id is not None:
+        payload["sid"] = session_id
+    token = _encode(payload, settings)
     return token, jti
 
 

@@ -77,6 +77,7 @@ const ICON_MAP: Record<string, string> = {
   shuffle: "shuffle",
   copy: "clipboard",
   send: "send-fill",
+  devices: "laptop",
   more_vert: "three-dots-vertical",
   more_horiz: "three-dots",
   attach: "paperclip",

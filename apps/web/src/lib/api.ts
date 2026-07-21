@@ -1,6 +1,6 @@
 /** Authenticated fetch helpers for core-api via the gateway proxy. */
 
-import { getAccessToken, clearTokens } from "./auth";
+import { getAccessToken, clearTokens, refreshSessionTokens } from "./auth";
 
 export class ApiError extends Error {
   status: number;
@@ -11,7 +11,11 @@ export class ApiError extends Error {
   }
 }
 
-async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function apiFetch<T>(
+  path: string,
+  init: RequestInit = {},
+  retried = false,
+): Promise<T> {
   const token = getAccessToken();
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
@@ -21,6 +25,17 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
 
   const response = await fetch(path, { ...init, headers });
+  if (response.status === 401 && !retried) {
+    const refreshed = await refreshSessionTokens();
+    if (refreshed) {
+      return apiFetch<T>(path, init, true);
+    }
+    clearTokens();
+    if (!window.location.pathname.startsWith("/login")) {
+      window.location.assign("/login");
+    }
+    throw new ApiError(401, "Требуется вход");
+  }
   if (response.status === 401) {
     clearTokens();
     if (!window.location.pathname.startsWith("/login")) {
@@ -275,6 +290,59 @@ export interface ApiInvite {
   created_at: string;
 }
 
+export type ApiCompanyRole = "owner" | "admin" | "member";
+
+export interface ApiTeamCompany {
+  id: number;
+  name: string;
+  description: string | null;
+  logo_url: string | null;
+  owner_id: number;
+  workspace_id: number;
+  member_count: number;
+  my_role: ApiCompanyRole;
+  can_manage: boolean;
+}
+
+export interface ApiCompanyMember {
+  id: number;
+  user_id: number;
+  login: string;
+  email: string;
+  name: string;
+  role: ApiCompanyRole;
+  department: string | null;
+  avatar_url: string;
+  joined_at: string;
+}
+
+export interface ApiCompanyCreate {
+  name: string;
+  description?: string | null;
+  logo_url?: string | null;
+}
+
+export function fetchMyTeamCompany(): Promise<ApiTeamCompany | null> {
+  return apiFetch<ApiTeamCompany | null>("/api/v1/companies/me");
+}
+
+export function createTeamCompany(
+  payload: ApiCompanyCreate,
+): Promise<ApiTeamCompany> {
+  return apiFetch<ApiTeamCompany>("/api/v1/companies", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchCompanyMembers(
+  companyId: number,
+): Promise<ApiCompanyMember[]> {
+  return apiFetch<ApiCompanyMember[]>(
+    `/api/v1/companies/${companyId}/members`,
+  );
+}
+
 export type ApiNotificationKind =
   | "folder_invite"
   | "company_invite"
@@ -431,5 +499,30 @@ export function updateCalendarEventApi(
 export function deleteCalendarEventApi(eventId: number): Promise<void> {
   return apiFetch<void>(`/api/v1/calendar-events/${eventId}`, {
     method: "DELETE",
+  });
+}
+
+export interface ApiSessionItem {
+  id: number;
+  device_label: string;
+  ip_address: string | null;
+  created_at: string;
+  last_active: string;
+  is_current: boolean;
+}
+
+export function fetchMySessions(): Promise<ApiSessionItem[]> {
+  return apiFetch<ApiSessionItem[]>("/api/v1/me/sessions");
+}
+
+export function revokeSession(sessionId: number): Promise<void> {
+  return apiFetch<void>(`/api/v1/me/sessions/${sessionId}`, {
+    method: "DELETE",
+  });
+}
+
+export function revokeOtherSessions(): Promise<void> {
+  return apiFetch<void>("/api/v1/me/sessions/revoke-others", {
+    method: "POST",
   });
 }

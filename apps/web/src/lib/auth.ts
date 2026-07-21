@@ -2,13 +2,17 @@
 
 const ACCESS_KEY = "logbook_access_token";
 const REFRESH_KEY = "logbook_refresh_token";
+const SESSION_KEY = "logbook_session_id";
 const AUTH_EVENT = "logbook:auth-changed";
 
 export interface TokenPair {
   access_token: string;
   refresh_token: string;
   token_type: string;
+  session_id?: number | null;
 }
+
+let refreshInFlight: Promise<boolean> | null = null;
 
 function notifyAuthChanged(): void {
   window.dispatchEvent(new Event(AUTH_EVENT));
@@ -25,13 +29,52 @@ export function getRefreshToken(): string | null {
 export function setTokens(tokens: TokenPair): void {
   localStorage.setItem(ACCESS_KEY, tokens.access_token);
   localStorage.setItem(REFRESH_KEY, tokens.refresh_token);
+  if (tokens.session_id != null) {
+    localStorage.setItem(SESSION_KEY, String(tokens.session_id));
+  }
   notifyAuthChanged();
 }
 
 export function clearTokens(): void {
   localStorage.removeItem(ACCESS_KEY);
   localStorage.removeItem(REFRESH_KEY);
+  localStorage.removeItem(SESSION_KEY);
   notifyAuthChanged();
+}
+
+export function getSessionId(): number | null {
+  const raw = localStorage.getItem(SESSION_KEY);
+  if (!raw) return null;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+/** Rotate tokens using the stored refresh token (single-flight). */
+export async function refreshSessionTokens(): Promise<boolean> {
+  if (refreshInFlight) return refreshInFlight;
+
+  refreshInFlight = (async () => {
+    const refreshToken = getRefreshToken();
+    if (!refreshToken) return false;
+
+    try {
+      const response = await fetch("/api/v1/auth/refresh", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      });
+      if (!response.ok) return false;
+      const tokens = (await response.json()) as TokenPair;
+      setTokens(tokens);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+
+  return refreshInFlight;
 }
 
 export function isAuthenticated(): boolean {

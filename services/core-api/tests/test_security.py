@@ -18,8 +18,9 @@ def test_password_roundtrip() -> None:
 
 def test_access_token_roundtrip() -> None:
     settings = Settings(jwt_secret="test-secret-for-unit-tests-only")
-    token, jti = create_access_token(user_id=42, settings=settings)
+    token, jti = create_access_token(user_id=42, session_id=99, settings=settings)
     payload = decode_token(token, settings)
     assert payload["sub"] == "42"
     assert payload["type"] == "access"
     assert payload["jti"] == jti
+    assert payload["sid"] == 99
