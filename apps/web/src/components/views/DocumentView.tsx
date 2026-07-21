@@ -437,7 +437,7 @@ export function DocumentView({
             type="button"
             onClick={handleBack}
             className={[
-              "touch-target flex h-8 shrink-0 items-center gap-1.5 border bg-white px-2.5 transition-colors min-[1920px]:h-9 min-[1920px]:px-3",
+              "flex h-8 shrink-0 items-center gap-1.5 border bg-white px-2.5 transition-colors min-[1920px]:h-9 min-[1920px]:px-3",
               isCompany
                 ? "rounded-md border-blue-100 hover:bg-blue-50/70"
                 : "rounded-full border-border-muted hover:bg-surface-container",
@@ -540,7 +540,7 @@ export function DocumentView({
               layout
               onClick={downloadCurrent}
               disabled={isEditing}
-              className="touch-target flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border-muted bg-white transition-colors hover:bg-surface-container disabled:opacity-40 min-[1920px]:h-9 min-[1920px]:w-9 min-[1920px]:min-h-0 min-[1920px]:min-w-0"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border-muted bg-white transition-colors hover:bg-surface-container disabled:opacity-40 min-[1920px]:h-9 min-[1920px]:w-9"
               aria-label={
                 tab === "report" ? "Скачать отчёт" : "Скачать транскрибацию"
               }
