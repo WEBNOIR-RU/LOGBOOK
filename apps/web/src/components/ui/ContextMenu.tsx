@@ -7,6 +7,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
+import { useScrollLock } from "../../hooks/useScrollLock";
 import { Icon } from "./Icon";
 
 export interface ContextMenuAction {
@@ -66,6 +67,8 @@ export function ContextMenu({ open, x, y, items, onClose }: ContextMenuProps) {
   const [position, setPosition] = useState({ left: x, top: y });
   const [openSubmenuId, setOpenSubmenuId] = useState<string | null>(null);
   const isMobile = useIsMobileMenu();
+
+  useScrollLock(open);
 
   useLayoutEffect(() => {
     if (!open || !menuRef.current || isMobile) return;
@@ -154,6 +157,7 @@ export function ContextMenu({ open, x, y, items, onClose }: ContextMenuProps) {
               ref={menuRef}
               role="menu"
               aria-label="Действия"
+              data-scroll-lock-exempt
               className="absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto overscroll-contain rounded-t-2xl border border-border-muted bg-white"
               style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
               onContextMenu={(event) => event.preventDefault()}

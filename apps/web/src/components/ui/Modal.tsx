@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
+import { useScrollLock } from "../../hooks/useScrollLock";
 
 interface ModalProps {
   open: boolean;
@@ -30,6 +31,8 @@ export function Modal({
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
 
+  useScrollLock(isMounted);
+
   useEffect(() => {
     if (open) {
       setIsMounted(true);
@@ -47,16 +50,12 @@ export function Modal({
   useEffect(() => {
     if (!isMounted) return;
 
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
 
     document.addEventListener("keydown", onKeyDown);
     return () => {
-      document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [isMounted, onClose]);
@@ -88,6 +87,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy ?? titleId}
+        data-scroll-lock-exempt
         className={`w-full rounded-3xl bg-white p-6 shadow-2xl transition-all duration-300 ease-gemini max-md:max-h-[90dvh] max-md:overflow-y-auto max-md:rounded-b-none max-md:rounded-t-2xl max-md:p-5 ${panelClassName} ${
           isActive
             ? "translate-y-0 scale-100 opacity-100"

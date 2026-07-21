@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Icon } from "../ui/Icon";
+import { useScrollLock } from "../../hooks/useScrollLock";
 
 interface MobilePanelSheetProps {
   open: boolean;
@@ -9,6 +9,10 @@ interface MobilePanelSheetProps {
   children: ReactNode;
 }
 
+/**
+ * Full-screen mobile overlay for right-panel content (AI chat, etc.).
+ * Chrome (close control) is expected inside the child when needed.
+ */
 export function MobilePanelSheet({
   open,
   onClose,
@@ -18,6 +22,8 @@ export function MobilePanelSheet({
   const titleId = useId();
   const [isMounted, setIsMounted] = useState(open);
   const [isActive, setIsActive] = useState(false);
+
+  useScrollLock(isMounted);
 
   useEffect(() => {
     if (open) {
@@ -36,16 +42,12 @@ export function MobilePanelSheet({
   useEffect(() => {
     if (!isMounted) return;
 
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
 
     document.addEventListener("keydown", onKeyDown);
     return () => {
-      document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [isMounted, onClose]);
@@ -54,43 +56,19 @@ export function MobilePanelSheet({
 
   return createPortal(
     <div className="fixed inset-0 z-[60] lg:hidden" role="presentation">
-      <button
-        type="button"
-        aria-label="Закрыть панель"
-        className={`absolute inset-0 bg-gray-900/35 backdrop-blur-[2px] transition-opacity duration-300 ease-gemini ${
-          isActive ? "opacity-100" : "opacity-0"
-        }`}
-        onClick={onClose}
-      />
-
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`absolute inset-x-0 bottom-0 flex max-h-[85dvh] flex-col rounded-t-2xl border border-border-muted bg-white/95 backdrop-blur-xl transition-transform duration-300 ease-gemini ${
+        data-scroll-lock-exempt
+        className={`absolute inset-0 flex flex-col bg-white transition-transform duration-300 ease-gemini ${
           isActive ? "translate-y-0" : "translate-y-full"
         }`}
-        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
-        <div className="flex justify-center pt-2.5 pb-1">
-          <div className="h-1 w-10 rounded-full bg-black/10" aria-hidden="true" />
-        </div>
-
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border-muted px-4 pb-3 pt-1">
-          <h2 id={titleId} className="text-[15px] font-bold text-on-surface">
-            {title}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="touch-target flex items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-surface-container"
-            aria-label="Закрыть"
-          >
-            <Icon name="close" className="text-[16px]" />
-          </button>
-        </div>
-
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3">
+        <h2 id={titleId} className="sr-only">
+          {title}
+        </h2>
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           {children}
         </div>
       </div>

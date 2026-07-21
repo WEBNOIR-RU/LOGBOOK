@@ -73,7 +73,7 @@ export function AppShellSkeleton({
           </div>
         </aside>
 
-        <main className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-transparent pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
+        <main className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-transparent pb-[calc(3rem+env(safe-area-inset-bottom))] md:pb-0">
           <header className="safe-top flex h-12 shrink-0 items-center justify-between border-b border-border-muted/60 px-4 lg:h-14">
             <div className="flex min-w-0 items-center gap-2">
               <Skeleton className="h-4 w-24" />

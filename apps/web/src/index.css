@@ -65,11 +65,17 @@
   --font-sans: "Cousine", monospace;
 }
 
-@layer base {
-  html {
-    -webkit-text-size-adjust: 100%;
-  }
+html.scroll-locked,
+html.scroll-locked body {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
 
+html.scroll-locked [data-workspace-scroll] {
+  overflow: hidden !important;
+}
+
+@layer base {
   body {
     @apply bg-background text-on-surface font-sans antialiased;
   }
@@ -93,6 +99,18 @@
 }
 
 @layer utilities {
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
+  }
+
   .safe-top {
     padding-top: env(safe-area-inset-top);
   }

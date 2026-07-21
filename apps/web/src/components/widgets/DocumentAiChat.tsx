@@ -18,6 +18,9 @@ interface DocumentAiChatProps {
   scope: "file" | "folder";
   folderTitle?: string;
   onUpdateReport?: (documentId: string, reportMarkdown: string) => void;
+  /** Без рамки и внешних отступов — на весь экран в mobile sheet */
+  flush?: boolean;
+  onClose?: () => void;
 }
 
 const FILE_SUGGESTIONS = [
@@ -78,6 +81,8 @@ export function DocumentAiChat({
   scope,
   folderTitle,
   onUpdateReport,
+  flush = false,
+  onClose,
 }: DocumentAiChatProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
@@ -197,8 +202,25 @@ export function DocumentAiChat({
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-border-muted bg-surface-panel shadow-sm">
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border-muted bg-white/85 px-3.5 py-3 backdrop-blur-md">
+    <div
+      className={[
+        "flex h-full min-h-0 flex-col overflow-hidden bg-surface-panel",
+        flush
+          ? ""
+          : "rounded-xl border border-border-muted shadow-sm",
+      ].join(" ")}
+    >
+      <header
+        className={[
+          "flex shrink-0 items-center justify-between gap-2 border-b border-border-muted bg-white/85 backdrop-blur-md",
+          flush ? "px-3 py-2.5" : "px-3.5 py-3",
+        ].join(" ")}
+        style={
+          flush
+            ? { paddingTop: "max(0.5rem, env(safe-area-inset-top))" }
+            : undefined
+        }
+      >
         <div className="flex min-w-0 items-center gap-2.5">
           <AiAvatar />
           <div className="min-w-0">
@@ -210,14 +232,25 @@ export function DocumentAiChat({
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container"
-          aria-label="Ещё"
-          title="Ещё"
-        >
-          <Icon name="more_vert" className="text-[16px]" />
-        </button>
+        {onClose ? (
+          <button
+            type="button"
+            onClick={onClose}
+            className="touch-target flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container"
+            aria-label="Закрыть"
+          >
+            <Icon name="close" className="text-[16px]" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container"
+            aria-label="Ещё"
+            title="Ещё"
+          >
+            <Icon name="more_vert" className="text-[16px]" />
+          </button>
+        )}
       </header>
 
       <div
@@ -225,7 +258,10 @@ export function DocumentAiChat({
         onScroll={handleScroll}
         onWheel={handleUserScrollIntent}
         onTouchMove={handleUserScrollIntent}
-        className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 [overflow-anchor:none]"
+        className={[
+          "no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none]",
+          flush ? "px-2.5 py-3" : "px-3 py-4",
+        ].join(" ")}
       >
         <div ref={contentRef} className="flex min-h-full flex-col">
         {!hasConversation ? (
@@ -361,7 +397,19 @@ export function DocumentAiChat({
         </div>
       </div>
 
-      <div className="shrink-0 bg-gradient-to-t from-surface-panel via-surface-panel to-transparent px-3 pb-3 pt-2">
+      <div
+        className={[
+          "shrink-0 bg-gradient-to-t from-surface-panel via-surface-panel to-transparent",
+          flush
+            ? "px-2.5 pt-1.5"
+            : "px-3 pb-3 pt-2",
+        ].join(" ")}
+        style={
+          flush
+            ? { paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }
+            : undefined
+        }
+      >
         {!hasConversation && (
           <div className="no-scrollbar mb-2 flex gap-1.5 overflow-x-auto pb-0.5">
             {suggestions.map((suggestion) => (
@@ -419,25 +467,14 @@ export function DocumentAiChat({
               className="max-h-28 min-h-[36px] flex-1 resize-none bg-transparent px-1 py-2 text-[12px] leading-relaxed outline-none placeholder:text-on-surface/35"
             />
 
-            {draft.trim() ? (
-              <button
-                type="submit"
-                disabled={isThinking}
-                className="mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-on-primary shadow-sm transition-opacity hover:opacity-90 disabled:opacity-40"
-                aria-label="Отправить"
-              >
-                <Icon name="send" className="text-[13px]" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-on-surface/35 transition-colors hover:bg-surface-container hover:text-on-surface"
-                aria-label="Голос"
-                title="Скоро"
-              >
-                <Icon name="mic" className="text-[14px]" />
-              </button>
-            )}
+            <button
+              type="submit"
+              disabled={isThinking || !draft.trim()}
+              className="mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-on-primary shadow-sm transition-opacity hover:opacity-90 disabled:opacity-40"
+              aria-label="Отправить"
+            >
+              <Icon name="send" className="text-[13px]" />
+            </button>
           </div>
           <p className="px-3 pb-2 text-center text-[9px] text-on-surface/35">
             ИИ может ошибаться — сверяйте с транскрибацией

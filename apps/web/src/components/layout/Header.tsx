@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { Breadcrumb } from "../../types";
 import {
   acceptNotification,
   declineNotification,
@@ -16,35 +15,13 @@ import {
 } from "./NotificationsPanel";
 
 interface HeaderProps {
-  breadcrumb: Breadcrumb;
-  onNavigateRoot?: () => void;
-  /** Показать ручку редактирования рядом с названием папки */
-  onEditFolder?: () => void;
-  /** Показать ручку редактирования рядом с названием текущего файла */
-  onEditCurrent?: () => void;
+  /** Переход на главную рабочей области */
+  onNavigateHome: () => void;
   /** Тариф пользователя — кнопка PRO только для Free */
   userPlan?: string;
   onUpgradePro?: () => void;
   /** Called after accepting a folder/company invite */
   onInviteAccepted?: () => void;
-  onOpenMobilePanel?: () => void;
-  showMobilePanelTrigger?: boolean;
-  mobilePanelVariant?: "default" | "company" | "calendar" | "document";
-}
-
-function mobilePanelIcon(
-  variant: HeaderProps["mobilePanelVariant"],
-): string {
-  switch (variant) {
-    case "calendar":
-      return "calendar_today";
-    case "document":
-      return "sparkles";
-    case "company":
-      return "domain";
-    default:
-      return "grid_view";
-  }
 }
 
 function isFreePlan(plan: string | undefined): boolean {
@@ -95,16 +72,10 @@ function mapNotification(row: ApiNotification): AppNotification {
 }
 
 export function Header({
-  breadcrumb,
-  onNavigateRoot,
-  onEditFolder,
-  onEditCurrent,
+  onNavigateHome,
   userPlan,
   onUpgradePro,
   onInviteAccepted,
-  onOpenMobilePanel,
-  showMobilePanelTrigger = false,
-  mobilePanelVariant = "default",
 }: HeaderProps) {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
@@ -202,69 +173,15 @@ export function Header({
         style={{ paddingTop: "max(0px, env(safe-area-inset-top))" }}
       >
         <div className="flex min-w-0 flex-1 items-center gap-1 leading-none lg:translate-y-[1px] min-[1920px]:translate-y-[1.5px]">
-          {onNavigateRoot && (
-            <button
-              type="button"
-              onClick={onNavigateRoot}
-              className="touch-target flex shrink-0 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-black/5 lg:hidden"
-              aria-label="Назад"
-            >
-              <Icon name="arrow_back" className="text-[18px]" />
-            </button>
-          )}
-
-          <div className="hidden min-w-0 translate-y-[1px] items-center gap-1.5 sm:flex min-[1920px]:translate-y-[1.5px]">
-            <button
-              type="button"
-              onClick={onNavigateRoot}
-              className={`shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-[0.14em] transition-all min-[1920px]:text-[12px] ${
-                onNavigateRoot
-                  ? "cursor-pointer text-on-surface-variant opacity-40 hover:text-primary hover:opacity-100"
-                  : "text-on-surface-variant opacity-40"
-              }`}
-              title={onNavigateRoot ? "На главную" : undefined}
-            >
-              {breadcrumb.parent}
-            </button>
-            <span className="shrink-0 text-[11px] font-bold uppercase tracking-[0.14em] text-on-surface-variant opacity-30 min-[1920px]:text-[12px]">
-              /
-            </span>
-            <span className="truncate text-[11px] font-bold uppercase tracking-[0.14em] text-primary min-[1920px]:text-[12px]">
-              {breadcrumb.current}
-            </span>
-            {onEditCurrent && (
-              <button
-                type="button"
-                onClick={onEditCurrent}
-                className="touch-target ml-0.5 flex shrink-0 items-center justify-center rounded-md text-on-surface-variant opacity-45 transition-all hover:bg-black/5 hover:text-primary hover:opacity-100 lg:h-5 lg:w-5 lg:min-h-0 lg:min-w-0"
-                aria-label="Редактировать название файла"
-                title="Редактировать название файла"
-              >
-                <Icon
-                  name="pencil"
-                  className="text-[14px] min-[1920px]:text-[13px]"
-                />
-              </button>
-            )}
-            {onEditFolder && (
-              <button
-                type="button"
-                onClick={onEditFolder}
-                className="touch-target ml-0.5 flex shrink-0 items-center justify-center rounded-md text-on-surface-variant opacity-45 transition-all hover:bg-black/5 hover:text-primary hover:opacity-100 lg:h-5 lg:w-5 lg:min-h-0 lg:min-w-0"
-                aria-label="Редактировать папку"
-                title="Редактировать папку"
-              >
-                <Icon
-                  name="pencil"
-                  className="text-[14px] min-[1920px]:text-[13px]"
-                />
-              </button>
-            )}
-          </div>
-
-          <span className="truncate text-[12px] font-bold uppercase tracking-[0.12em] text-primary sm:hidden">
-            {breadcrumb.current}
-          </span>
+          <button
+            type="button"
+            onClick={onNavigateHome}
+            className="truncate rounded-md px-0.5 py-0.5 text-[13px] font-bold tracking-[0.14em] text-primary transition-opacity hover:opacity-70 lg:text-[12px] min-[1920px]:text-[13px]"
+            aria-label="На главную"
+            title="На главную"
+          >
+            {"//LOGBOOK"}
+          </button>
         </div>
 
         <div className="flex shrink-0 translate-y-[1px] items-center gap-0.5 min-[1920px]:translate-y-[1.5px] min-[1920px]:gap-2">
@@ -280,21 +197,6 @@ export function Header({
                 className="text-[11px] min-[1920px]:text-[12px]"
               />
               <span className="hidden md:inline">Обновиться до PRO</span>
-            </button>
-          )}
-
-          {showMobilePanelTrigger && onOpenMobilePanel && (
-            <button
-              type="button"
-              onClick={onOpenMobilePanel}
-              className="touch-target flex items-center justify-center gap-1 rounded-full border border-border-muted bg-white px-2.5 text-on-surface-variant transition-colors hover:bg-black/5 lg:hidden"
-              aria-label="Открыть панель календаря и чата"
-            >
-              <Icon
-                name={mobilePanelIcon(mobilePanelVariant)}
-                className="text-[16px]"
-              />
-              <span className="text-[10px] font-bold">Панель</span>
             </button>
           )}
 

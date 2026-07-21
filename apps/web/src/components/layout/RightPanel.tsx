@@ -35,6 +35,7 @@ interface RightPanelProps {
   onUpdateDocumentReport?: (documentId: string, reportMarkdown: string) => void;
   /** inline — desktop sidebar column; sheet — full-width mobile bottom sheet */
   layout?: "inline" | "sheet";
+  onCloseSheet?: () => void;
 }
 
 const panelTransition = {
@@ -62,6 +63,7 @@ export function RightPanel({
   documentChatFolderTitle,
   onUpdateDocumentReport,
   layout = "inline",
+  onCloseSheet,
 }: RightPanelProps) {
   const isCalendar = variant === "calendar";
   const isDocument = variant === "document";
@@ -95,21 +97,33 @@ export function RightPanel({
           <CompanyPanelEmptyState />
         )
       ) : isCalendar ? (
-        <div className={isSheet ? "flex min-h-[60dvh] flex-col" : "min-h-0 flex-1"}>
+        <div
+          className={
+            isSheet ? "flex h-full min-h-0 flex-col" : "min-h-0 flex-1"
+          }
+        >
           <CalendarAiChat
             events={events}
             onCreateEvent={onCreateCalendarEvent ?? (() => undefined)}
             onDeleteEvent={onDeleteCalendarEvent ?? (() => undefined)}
+            flush={isSheet}
+            onClose={isSheet ? onCloseSheet : undefined}
           />
         </div>
       ) : isDocument ? (
-        <div className={isSheet ? "flex min-h-[60dvh] flex-col" : "min-h-0 flex-1"}>
+        <div
+          className={
+            isSheet ? "flex h-full min-h-0 flex-col" : "min-h-0 flex-1"
+          }
+        >
           <DocumentAiChat
             key={`${documentChatScope}-${documentChatDocuments.map((doc) => doc.id).join(",")}`}
             documents={documentChatDocuments}
             scope={documentChatScope}
             folderTitle={documentChatFolderTitle}
             onUpdateReport={onUpdateDocumentReport}
+            flush={isSheet}
+            onClose={isSheet ? onCloseSheet : undefined}
           />
         </div>
       ) : (
@@ -127,7 +141,7 @@ export function RightPanel({
 
   if (isSheet) {
     return (
-      <div className="flex flex-col gap-3">
+      <div className="flex h-full min-h-0 flex-col overflow-hidden">
         {panelContent}
       </div>
     );

@@ -27,12 +27,12 @@ import type {
   User,
 } from "./types";
 import {
-  breadcrumb,
   promoCard,
 } from "./data/mock";
 import { AppShellSkeleton } from "./components/layout/AppShellSkeleton";
 import { Header } from "./components/layout/Header";
 import { MobileBottomNav } from "./components/layout/MobileBottomNav";
+import { MobileChatFab } from "./components/layout/MobileChatFab";
 import { MobilePanelSheet } from "./components/layout/MobilePanelSheet";
 import { RightPanel } from "./components/layout/RightPanel";
 import { Sidebar } from "./components/layout/Sidebar";
@@ -168,6 +168,9 @@ function AppLayout() {
   const [isEditFolderOpen, setIsEditFolderOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
+  const [areasCreateAction, setAreasCreateAction] = useState<
+    "folder" | "file" | null
+  >(null);
 
   const { draggedId, draggedIdRef, isDragging, startDrag, clearDrag } =
     useDragSession();
@@ -1005,19 +1008,6 @@ function AppLayout() {
     [],
   );
 
-  const handleRenameDocument = useCallback((updateDocumentId: string) => {
-    setDocumentsList((current) => {
-      const target = current.find((doc) => doc.id === updateDocumentId);
-      if (!target) return current;
-      const nextTitle = window.prompt("Новое название файла", target.title)?.trim();
-      if (!nextTitle || nextTitle === target.title) return current;
-      setToastMessage("Название файла обновлено");
-      return current.map((doc) =>
-        doc.id === updateDocumentId ? { ...doc, title: nextTitle } : doc,
-      );
-    });
-  }, []);
-
   const handleCompanyFolderSelect = useCallback(
     (openFolderId: string) => {
       navigate(`/company/folder/${openFolderId}`);
@@ -1113,31 +1103,6 @@ function AppLayout() {
     [],
   );
 
-  const handleRenameCompanyDocument = useCallback((updateDocumentId: string) => {
-    setCompanyDocumentsList((current) => {
-      const target = current.find((doc) => doc.id === updateDocumentId);
-      if (!target) return current;
-      const nextTitle = window.prompt("Новое название файла", target.title)?.trim();
-      if (!nextTitle || nextTitle === target.title) return current;
-      setToastMessage("Название файла обновлено");
-      return current.map((doc) =>
-        doc.id === updateDocumentId ? { ...doc, title: nextTitle } : doc,
-      );
-    });
-  }, []);
-
-  const handleCompanyNavigateRoot = useCallback(() => {
-    if (selectedCompanyDocumentId && selectedCompanyFolderId) {
-      navigate(`/company/folder/${selectedCompanyFolderId}`);
-      return;
-    }
-    if (selectedCompanyDocumentId) {
-      navigate("/company");
-      return;
-    }
-    navigate("/company");
-  }, [navigate, selectedCompanyDocumentId, selectedCompanyFolderId]);
-
   const handleMoveFile = useCallback(
     (
       documentId: string,
@@ -1219,27 +1184,6 @@ function AppLayout() {
     },
     [handleDragEnd, handleMoveFile, resetDropHighlights, resolveDraggedId],
   );
-
-  const handleNavigateRoot = useCallback(() => {
-    if (selectedDocumentId) {
-      const doc = documentsList.find((item) => item.id === selectedDocumentId);
-      if (doc?.areaId) {
-        navigate(
-          folderFilter === "shared"
-            ? `/folder/${doc.areaId}?filter=shared`
-            : `/folder/${doc.areaId}`,
-        );
-        return;
-      }
-    }
-    navigate(areasHomePath());
-  }, [
-    areasHomePath,
-    documentsList,
-    folderFilter,
-    navigate,
-    selectedDocumentId,
-  ]);
 
   const handleSearchQueryChange = useCallback(
     (query: string) => {
@@ -1329,8 +1273,8 @@ function AppLayout() {
     }
   }, [rightPanelVariant]);
 
-  const showMobilePanelTrigger =
-    activeNav !== "profile" && activeNav !== "support";
+  /** FAB только для ИИ-чата (файл/папка), не для календаря и обзора */
+  const showMobileChatFab = rightPanelVariant === "document";
 
   useEffect(() => {
     setMobilePanelOpen(false);
@@ -1365,72 +1309,9 @@ function AppLayout() {
     void reloadTeamCompany();
   }, [reloadTeamCompany]);
 
-  const companyDisplayName = teamCompany?.name ?? "Компания";
-
-  const currentBreadcrumb = useMemo(() => {
-    if (activeNav === "folders" && selectedCompanyDocument) {
-      const folder = selectedCompanyDocument.companyFolderId
-        ? companyFolders.find(
-            (item) => item.id === selectedCompanyDocument.companyFolderId,
-          )
-        : null;
-      return {
-        parent: folder?.title ?? companyDisplayName,
-        current: selectedCompanyDocument.title,
-      };
-    }
-    if (activeNav === "folders" && selectedCompanyFolderId) {
-      const folder = companyFolders.find(
-        (item) => item.id === selectedCompanyFolderId,
-      );
-      return {
-        parent: companyDisplayName,
-        current: folder?.title ?? "Папка",
-      };
-    }
-    if (activeNav === "areas" && selectedDocument) {
-      const folder = selectedDocument.areaId
-        ? areas.find((area) => area.id === selectedDocument.areaId)
-        : null;
-      return {
-        parent: folder?.title ?? breadcrumb.current,
-        current: selectedDocument.title,
-      };
-    }
-    if (activeNav === "areas" && selectedAreaId) {
-      const area = areas.find((a) => a.id === selectedAreaId);
-      return {
-        parent: breadcrumb.parent,
-        current: area?.title ?? breadcrumb.current,
-      };
-    }
-    const labels: Record<NavItem, string> = {
-      areas: breadcrumb.current,
-      folders: "Компания",
-      calendar: "Календарь",
-      search: "История",
-      support: "Поддержка",
-      profile: "Профиль",
-    };
-    return {
-      parent:
-        activeNav === "profile"
-          ? "АККАУНТ"
-          : activeNav === "support"
-            ? "ПОМОЩЬ"
-            : breadcrumb.parent,
-      current: labels[activeNav],
-    };
-  }, [
-    activeNav,
-    areas,
-    companyFolders,
-    selectedAreaId,
-    selectedCompanyDocument,
-    selectedCompanyFolderId,
-    selectedDocument,
-    companyDisplayName,
-  ]);
+  const handleNavigateHome = useCallback(() => {
+    navigate(areasHomePath());
+  }, [areasHomePath, navigate]);
 
   const mainContent = () => {
     switch (activeNav) {
@@ -1477,6 +1358,8 @@ function AppLayout() {
             onFolderDragEnter={handleFolderDragEnter}
             onFolderDragLeave={handleFolderDragLeave}
             onFolderDrop={handleFolderDrop}
+            createActionRequest={areasCreateAction}
+            onCreateActionHandled={() => setAreasCreateAction(null)}
           />
         );
       case "folders":
@@ -1603,39 +1486,15 @@ function AppLayout() {
             onNavChange={handleNavChange}
           />
         </div>
-        <main className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-transparent pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
+        <main className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-transparent pb-[calc(3rem+env(safe-area-inset-bottom))] md:pb-0">
           <Header
-            breadcrumb={currentBreadcrumb}
-            onNavigateRoot={
-              activeNav === "areas" &&
-              (selectedAreaId || selectedDocumentId)
-                ? handleNavigateRoot
-                : activeNav === "folders" &&
-                    (selectedCompanyFolderId || selectedCompanyDocumentId)
-                  ? handleCompanyNavigateRoot
-                  : undefined
-            }
-            onEditFolder={
-              activeNav === "areas" && selectedAreaId && !selectedDocumentId
-                ? () => setIsEditFolderOpen(true)
-                : undefined
-            }
-            onEditCurrent={
-              activeNav === "areas" && selectedDocument
-                ? () => handleRenameDocument(selectedDocument.id)
-                : activeNav === "folders" && selectedCompanyDocument
-                  ? () => handleRenameCompanyDocument(selectedCompanyDocument.id)
-                  : undefined
-            }
+            onNavigateHome={handleNavigateHome}
             userPlan={userProfile.plan}
             onUpgradePro={() => navigate("/profile/plans")}
             onInviteAccepted={() => {
               void reloadFoldersAfterInvite();
               void reloadTeamCompany();
             }}
-            onOpenMobilePanel={() => setMobilePanelOpen(true)}
-            showMobilePanelTrigger={showMobilePanelTrigger}
-            mobilePanelVariant={rightPanelVariant}
           />
           <div className="flex min-h-0 flex-1 overflow-hidden">
             <div className="relative h-full min-h-0 w-full min-w-0 overflow-hidden lg:w-[72%] lg:shrink-0 min-[1800px]:lg:w-[68%]">
@@ -1736,7 +1595,16 @@ function AppLayout() {
         user={userProfile}
         activeNav={activeNav}
         onNavChange={handleNavChange}
+        createMode={
+          activeNav === "areas" && selectedDocumentId == null
+        }
+        onCreateFolder={() => setAreasCreateAction("folder")}
+        onAddFile={() => setAreasCreateAction("file")}
       />
+
+      {showMobileChatFab && !mobilePanelOpen && (
+        <MobileChatFab onClick={() => setMobilePanelOpen(true)} />
+      )}
 
       <MobilePanelSheet
         open={mobilePanelOpen}
@@ -1745,6 +1613,7 @@ function AppLayout() {
       >
         <RightPanel
           layout="sheet"
+          onCloseSheet={() => setMobilePanelOpen(false)}
           events={
             activeNav === "folders"
               ? companyCalendarEventList

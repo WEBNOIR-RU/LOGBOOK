@@ -262,7 +262,7 @@ export function CompanyView({
 
           <div
             data-workspace-scroll
-            className="min-h-0 flex-1 overflow-y-auto"
+            className="no-scrollbar min-h-0 flex-1 overflow-y-auto"
           >
             <div className="workspace-card-grid workspace-card-grid--airy grid grid-cols-2 gap-2 content-start sm:grid-cols-[repeat(auto-fill,minmax(116px,1fr))] sm:gap-3 md:grid-cols-[repeat(auto-fill,minmax(116px,140px))] min-[1920px]:grid-cols-[repeat(auto-fill,minmax(140px,168px))] min-[1920px]:gap-4">
               <AnimatePresence initial={false}>
@@ -356,7 +356,7 @@ export function CompanyView({
 
           <div
             data-workspace-scroll
-            className="min-h-0 flex-1 overflow-y-auto"
+            className="no-scrollbar min-h-0 flex-1 overflow-y-auto"
           >
             <div className="workspace-card-grid grid grid-cols-2 gap-2 content-start sm:grid-cols-[repeat(auto-fill,minmax(116px,1fr))] sm:gap-3 md:grid-cols-[repeat(auto-fill,minmax(116px,140px))] min-[1920px]:grid-cols-[repeat(auto-fill,minmax(140px,168px))] min-[1920px]:gap-4">
               <AnimatePresence initial={false}>

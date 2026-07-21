@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
+import { useScrollLock } from "../../hooks/useScrollLock";
 import { Icon } from "../ui/Icon";
 
 export type NotificationKind =
@@ -73,6 +74,8 @@ export function NotificationsPanel({
   const [isMounted, setIsMounted] = useState(open);
   const [isActive, setIsActive] = useState(false);
 
+  useScrollLock(isMounted);
+
   useEffect(() => {
     if (open) {
       setIsMounted(true);
@@ -90,16 +93,12 @@ export function NotificationsPanel({
   useEffect(() => {
     if (!isMounted) return;
 
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
 
     document.addEventListener("keydown", onKeyDown);
     return () => {
-      document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [isMounted, onClose]);
@@ -123,6 +122,7 @@ export function NotificationsPanel({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        data-scroll-lock-exempt
         className={`absolute inset-x-0 bottom-0 flex max-h-[min(78dvh,640px)] flex-col rounded-t-3xl border border-border-muted bg-white shadow-[0_-12px_40px_rgba(0,0,0,0.12)] transition-transform duration-300 ease-gemini ${
           isActive ? "translate-y-0" : "translate-y-full"
         }`}

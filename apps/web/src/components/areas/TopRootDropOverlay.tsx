@@ -29,7 +29,7 @@ export function TopRootDropOverlay({
         onDragLeave(event);
       }}
       onDrop={onDrop}
-      className={`absolute left-4 right-[5px] top-0 z-[80] flex h-[90px] items-center justify-center rounded-b-2xl border-2 border-dashed transition-[opacity,transform,background-color,border-color] duration-300 ease-gemini ${
+      className={`absolute inset-x-0 top-0 z-[80] flex h-[90px] items-center justify-center rounded-b-2xl border-2 border-dashed transition-[opacity,transform,background-color,border-color] duration-300 ease-gemini md:left-4 md:right-[5px] ${
         active
           ? "pointer-events-auto translate-y-0 opacity-100"
           : "pointer-events-none -translate-y-2 opacity-0"

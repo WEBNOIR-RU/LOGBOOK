@@ -77,6 +77,8 @@ interface AreasViewProps {
   onFolderDragEnter: (areaId: string) => void;
   onFolderDragLeave: () => void;
   onFolderDrop: (event: DragEvent, areaId: string) => void;
+  createActionRequest?: "folder" | "file" | null;
+  onCreateActionHandled?: () => void;
 }
 
 export function AreasView({
@@ -104,6 +106,8 @@ export function AreasView({
   onFolderDragEnter,
   onFolderDragLeave,
   onFolderDrop,
+  createActionRequest = null,
+  onCreateActionHandled,
 }: AreasViewProps) {
   const [formMode, setFormMode] = useState<FormMode>(null);
   const [lastFormMode, setLastFormMode] = useState<Exclude<FormMode, null>>("folder");
@@ -125,6 +129,12 @@ export function AreasView({
   useEffect(() => {
     if (formMode) setLastFormMode(formMode);
   }, [formMode]);
+
+  useEffect(() => {
+    if (!createActionRequest) return;
+    setFormMode(createActionRequest);
+    onCreateActionHandled?.();
+  }, [createActionRequest, onCreateActionHandled]);
 
   const selectedArea = useMemo(
     () => areas.find((area) => area.id === selectedAreaId) ?? null,
@@ -392,32 +402,34 @@ export function AreasView({
   ]);
 
   return (
-    <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden px-1 pt-[5px] pb-2 md:pl-4 md:pr-[5px] md:pb-4">
-      <AreasToolbar
-        selectedArea={selectedArea}
-        folderFilter={folderFilter}
-        onFolderFilterChange={onFolderFilterChange}
-        onCreateFolder={() => setFormMode("folder")}
-        onAddFile={() => setFormMode("file")}
-        onAddFromHome={() => setIsAddFromHomeOpen(true)}
-        onShareFolder={() => {
-          if (selectedArea) setShareAreaId(selectedArea.id);
-        }}
-        onRemoveMember={(memberId) => {
-          if (selectedArea) onRemoveMember(selectedArea.id, memberId);
-        }}
-        onDeleteFolder={() => {
-          if (selectedArea) {
-            promptDeleteFolder(selectedArea.id, selectedArea.title);
-          }
-        }}
-        onClearSelection={() => onAreaSelect(null)}
-      />
-
+    <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden px-1 pb-2 md:pl-4 md:pr-[5px] md:pb-4">
       <div
         data-workspace-scroll
-        className="relative min-h-0 flex-1 overflow-y-auto"
+        className="no-scrollbar relative min-h-0 flex-1 overflow-y-auto"
       >
+        <div className="mb-2 px-0 md:mb-0">
+          <AreasToolbar
+            selectedArea={selectedArea}
+            folderFilter={folderFilter}
+            onFolderFilterChange={onFolderFilterChange}
+            onCreateFolder={() => setFormMode("folder")}
+            onAddFile={() => setFormMode("file")}
+            onAddFromHome={() => setIsAddFromHomeOpen(true)}
+            onShareFolder={() => {
+              if (selectedArea) setShareAreaId(selectedArea.id);
+            }}
+            onRemoveMember={(memberId) => {
+              if (selectedArea) onRemoveMember(selectedArea.id, memberId);
+            }}
+            onDeleteFolder={() => {
+              if (selectedArea) {
+                promptDeleteFolder(selectedArea.id, selectedArea.title);
+              }
+            }}
+            onClearSelection={() => onAreaSelect(null)}
+          />
+        </div>
+
         <div className="workspace-card-grid grid grid-cols-2 gap-2 content-start sm:grid-cols-[repeat(auto-fill,minmax(116px,1fr))] sm:gap-3 md:grid-cols-[repeat(auto-fill,minmax(116px,140px))] min-[1920px]:grid-cols-[repeat(auto-fill,minmax(140px,168px))] min-[1920px]:gap-4">
           <AnimatePresence mode="popLayout" initial={false}>
             {!isInsideFolder &&

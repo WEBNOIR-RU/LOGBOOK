@@ -183,7 +183,7 @@ export function AreasToolbar({
   }, [selectedArea?.id]);
 
   return (
-    <div className="flex flex-wrap items-center justify-end gap-1.5 min-[1920px]:gap-2">
+    <div className="flex flex-wrap items-center justify-end gap-1.5 pt-1.5 min-[1920px]:gap-2">
       {selectedArea && (
         <button
           type="button"
@@ -241,7 +241,7 @@ export function AreasToolbar({
       <button
         type="button"
         onClick={onCreateFolder}
-        className="flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-[10px] font-bold text-on-primary transition-opacity hover:opacity-90 min-[1920px]:px-3.5 min-[1920px]:py-2 min-[1920px]:text-[12px]"
+        className="hidden items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-[10px] font-bold text-on-primary transition-opacity hover:opacity-90 md:flex min-[1920px]:px-3.5 min-[1920px]:py-2 min-[1920px]:text-[12px]"
       >
         <Icon name="create_new_folder" className="text-[14px] min-[1920px]:text-[16px]" />
         Папка
@@ -252,7 +252,7 @@ export function AreasToolbar({
           type="button"
           onClick={onAddFromHome}
           title={`Добавить файл с главной в «${selectedArea.title}»`}
-          className="flex items-center gap-1 rounded-full border border-border-muted bg-white px-3 py-1.5 text-[10px] font-bold transition-colors hover:bg-surface-container min-[1920px]:px-3.5 min-[1920px]:py-2 min-[1920px]:text-[12px]"
+          className="hidden items-center gap-1 rounded-full border border-border-muted bg-white px-3 py-1.5 text-[10px] font-bold transition-colors hover:bg-surface-container md:flex min-[1920px]:px-3.5 min-[1920px]:py-2 min-[1920px]:text-[12px]"
           >
             <Icon name="note_add" className="text-[14px] min-[1920px]:text-[16px]" />
             Добавить файл
@@ -267,7 +267,7 @@ export function AreasToolbar({
             ? `Загрузить файл в «${selectedArea.title}»`
             : "Загрузить файл на главную"
         }
-        className="flex items-center gap-1 rounded-full border border-border-muted bg-white px-3 py-1.5 text-[10px] font-bold transition-colors hover:bg-surface-container min-[1920px]:px-3.5 min-[1920px]:py-2 min-[1920px]:text-[12px]"
+        className="hidden items-center gap-1 rounded-full border border-border-muted bg-white px-3 py-1.5 text-[10px] font-bold transition-colors hover:bg-surface-container md:flex min-[1920px]:px-3.5 min-[1920px]:py-2 min-[1920px]:text-[12px]"
       >
         <Icon name="upload" className="text-[14px] min-[1920px]:text-[16px]" />
         Загрузить файл

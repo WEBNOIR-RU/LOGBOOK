@@ -73,7 +73,7 @@ const ICON_MAP: Record<string, string> = {
   telegram: "telegram",
   google: "google",
   apple: "apple",
-  chat: "chat-dots",
+  chat: "chat",
   shuffle: "shuffle",
   copy: "clipboard",
   send: "send-fill",
