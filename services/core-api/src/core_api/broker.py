@@ -1,38 +1,29 @@
-"""RabbitMQ publish helpers for core-api (best-effort after commit)."""
+"""RabbitMQ / outbox helpers for core-api domain commands."""
 
 from __future__ import annotations
 
-import logging
 from typing import Any
 
 from fastapi import Request
-from logbook_common.messaging import BrokerTopology, publish_command
+from sqlalchemy.ext.asyncio import AsyncSession
 
-logger = logging.getLogger("core-api.broker")
+from core_api.outbox import queue_command
 
 
-def broker_from_request(request: Request) -> BrokerTopology | None:
+def broker_from_request(request: Request) -> Any:
     """Return live broker topology from app state, if connected."""
     return getattr(request.app.state, "broker", None)
 
 
 async def enqueue_notification_deliver(
-    request: Request,
+    db: AsyncSession,
     *,
     notification_id: int,
     user_id: int,
     kind: str,
     payload: dict[str, Any] | None = None,
 ) -> None:
-    """Publish ``notifications.deliver``; never raise to the HTTP caller."""
-    topology = broker_from_request(request)
-    if topology is None:
-        logger.warning(
-            "notification_deliver_skipped reason=broker_unavailable notification_id=%s",
-            notification_id,
-        )
-        return
-
+    """Queue ``notifications.deliver`` in the same DB transaction (outbox)."""
     body: dict[str, Any] = {
         "notification_id": notification_id,
         "user_id": user_id,
@@ -41,16 +32,53 @@ async def enqueue_notification_deliver(
     if payload:
         body.update(payload)
 
-    try:
-        await publish_command(
-            topology,
-            routing_key="notifications.deliver",
-            action="deliver",
-            payload=body,
-            source="core-api",
-        )
-    except Exception:  # noqa: BLE001
-        logger.exception(
-            "notification_deliver_publish_failed notification_id=%s",
-            notification_id,
-        )
+    await queue_command(
+        db,
+        routing_key="notifications.deliver",
+        action="deliver",
+        payload=body,
+    )
+
+
+async def enqueue_transcribe(
+    db: AsyncSession,
+    *,
+    document_id: int,
+    filename: str,
+    storage_key: str,
+) -> None:
+    """Queue ASR command for a stored document asset."""
+    await queue_command(
+        db,
+        routing_key="transcription.transcribe",
+        action="transcribe",
+        payload={
+            "document_id": document_id,
+            "filename": filename,
+            "storage_key": storage_key,
+        },
+    )
+
+
+async def enqueue_generate_report(
+    db: AsyncSession,
+    *,
+    document_id: int,
+    transcript: str,
+    system_prompt: str,
+    selected_sections: list[Any] | None = None,
+    template_options: dict[str, Any] | None = None,
+) -> None:
+    """Queue LLM report generation command."""
+    await queue_command(
+        db,
+        routing_key="llm.generate_report",
+        action="generate_report",
+        payload={
+            "document_id": document_id,
+            "transcript": transcript,
+            "system_prompt": system_prompt,
+            "selected_sections": selected_sections or [],
+            "template_options": template_options or {},
+        },
+    )

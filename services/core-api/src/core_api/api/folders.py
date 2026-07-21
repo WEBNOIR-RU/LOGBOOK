@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -204,7 +204,6 @@ async def add_folder_member(
 async def invite_folder_member(
     folder_id: int,
     payload: InviteCreate,
-    request: Request,
     user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> InviteOut:
@@ -229,7 +228,6 @@ async def invite_folder_member(
 
     invite, _notification = await create_folder_invite_notification(
         db,
-        request=request,
         folder=folder,
         inviter=user,
         invitee=target,

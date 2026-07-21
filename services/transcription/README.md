@@ -25,22 +25,25 @@ curl -s -X POST http://localhost:8080/api/v1/commands/transcription \
 
 ### `transcribe`
 
-Payload: `filename`, `audio_base64`, опционально `document_id`.
+Payload: `document_id`, `filename`, и **`storage_key`** (предпочтительно) или `audio_base64` (debug).
 
-Лимит: ~12 MB сырых байт после decode. В событии: `ok`, `text`, `language`, `elapsed`, `chunks`.
+Аудио по `storage_key` читается из shared `MEDIA_ROOT` (volume с `core-api`).
+
+Лимит: ~12 MB. Результат — event с `ok`, `text`, `language`, `elapsed`, `chunks`.
 
 ```bash
+# debug (base64); в проде команды идут из core-api outbox со storage_key
 B64=$(base64 -w0 meeting.m4a)
 curl -s -X POST http://localhost:8080/api/v1/commands/transcription \
   -H 'content-type: application/json' \
   -d "{\"action\":\"transcribe\",\"payload\":{\"filename\":\"meeting.m4a\",\"audio_base64\":\"$B64\",\"document_id\":1}}"
 ```
 
-Смотреть результат: `docker compose logs -f transcription` или очередь `platform.events`.
+Результаты потребляет `core-api` (`platform.events` → таблица `transcriptions`).
 
 ## Env
 
-`ROUTERAI_API_KEY`, `ROUTERAI_BASE_URL`, `ROUTERAI_MODEL`, `TEMPERATURE`, `RABBITMQ_URL`
+`ROUTERAI_API_KEY`, `ROUTERAI_BASE_URL`, `ROUTERAI_MODEL`, `TEMPERATURE`, `RABBITMQ_URL`, `MEDIA_ROOT`
 
 ## Чего не хватает
 

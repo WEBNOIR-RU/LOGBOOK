@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 from collections.abc import Iterator
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -65,7 +66,31 @@ async def test_transcribe_missing_audio() -> None:
     settings = Settings(routerai_api_key="sk-test")
     result = await _handle_transcribe(settings, {"filename": "a.wav"})
     assert result["ok"] is False
-    assert "audio_base64" in result["error"]
+    assert "storage_key or audio_base64" in result["error"]
+
+
+@pytest.mark.asyncio
+async def test_transcribe_from_storage_key(tmp_path: Any) -> None:
+    settings = Settings(routerai_api_key="sk-test", media_root=str(tmp_path))
+    audio_path = tmp_path / "documents" / "1" / "clip.wav"
+    audio_path.parent.mkdir(parents=True)
+    audio_path.write_bytes(b"fake-audio")
+    mock_asr = AsyncMock(
+        return_value=([{"text": "из файла", "language": "ru"}], 0.2),
+    )
+    with patch("transcription.handler.transcribe_via_routerai", new=mock_asr):
+        result = await _handle_transcribe(
+            settings,
+            {
+                "filename": "clip.wav",
+                "storage_key": "documents/1/clip.wav",
+                "document_id": 7,
+            },
+        )
+    assert result["ok"] is True
+    assert result["text"] == "из файла"
+    assert result["document_id"] == 7
+    mock_asr.assert_awaited_once()
 
 
 @pytest.mark.asyncio

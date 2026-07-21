@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -11,7 +13,7 @@ from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from logbook_common.broker import BrokerSupervisor
 from logbook_common.logging import configure_logging
-from logbook_common.messaging import BrokerTopology
+from logbook_common.messaging import BrokerTopology, start_events_consumer
 from sqlalchemy import text
 
 from core_api.api import auth as auth_routes
@@ -22,7 +24,9 @@ from core_api.api import notifications as notification_routes
 from core_api.api import profile as profile_routes
 from core_api.api import vk_auth as vk_auth_routes
 from core_api.api import workspaces as workspace_routes
-from core_api.db import engine
+from core_api.db import SessionLocal, engine
+from core_api.events import make_platform_events_handler
+from core_api.outbox import start_outbox_publisher
 from core_api.schemas import HealthResponse
 from core_api.settings import get_settings
 
@@ -36,9 +40,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Import models so metadata is registered for Alembic / mappers
     import core_api.models  # noqa: F401
 
+    events_handler = make_platform_events_handler(SessionLocal)
+
     async def _on_ready(topology: BrokerTopology) -> None:
         app.state.broker = topology
-        logger.info("rabbitmq_ready")
+        await start_events_consumer(topology, handler=events_handler)
+        logger.info("rabbitmq_ready events_consumer=started")
 
     supervisor = BrokerSupervisor(
         settings.rabbitmq_url,
@@ -49,8 +56,24 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.broker = None
     await supervisor.start()
 
+    def _topology() -> BrokerTopology | None:
+        return getattr(app.state, "broker", None)
+
+    outbox_stop, outbox_task = await start_outbox_publisher(
+        session_factory=SessionLocal,
+        get_topology=_topology,
+        poll_seconds=settings.outbox_poll_seconds,
+    )
+    app.state.outbox_stop = outbox_stop
+    app.state.outbox_task = outbox_task
+
     logger.info("core_api_ready")
     yield
+
+    outbox_stop.set()
+    outbox_task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await outbox_task
 
     await supervisor.stop()
     await engine.dispose()

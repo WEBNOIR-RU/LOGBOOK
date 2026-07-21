@@ -13,8 +13,10 @@ services:
       - ./services/core-api:/app/services/core-api
       - ./libs/common:/app/libs/common
       - core_api_venv:/app/services/core-api/.venv
+      - media_data:/data/media
     environment:
       ENVIRONMENT: development
+      MEDIA_ROOT: /data/media
     restart: "no"
     command:
       - sh
@@ -42,6 +44,9 @@ services:
       - ./services/transcription:/app/services/transcription
       - ./libs/common:/app/libs/common
       - transcription_venv:/app/services/transcription/.venv
+      - media_data:/data/media:ro
+    environment:
+      MEDIA_ROOT: /data/media
     restart: "no"
 
   llm:

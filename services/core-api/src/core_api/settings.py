@@ -20,6 +20,8 @@ class Settings(BaseServiceSettings):
     jwt_access_ttl_minutes: int = 30
     jwt_refresh_ttl_days: int = 14
     jwt_algorithm: str = "HS256"
+    media_root: str = "/data/media"
+    outbox_poll_seconds: float = 1.0
 
     # VK ID (OAuth 2.1 + PKCE)
     vk_client_id: str = ""

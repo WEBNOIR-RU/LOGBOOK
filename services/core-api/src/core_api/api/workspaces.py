@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -36,6 +36,8 @@ from core_api.schemas import (
     TranscriptionStatus,
     WorkspaceOut,
 )
+from core_api.services.documents import create_document_with_audio, reprocess_document
+from core_api.settings import get_settings
 
 router = APIRouter(tags=["workspaces"])
 
@@ -278,6 +280,75 @@ async def list_documents(
     return [_document_list_item(doc) for doc in documents]
 
 
+@router.post(
+    "/workspaces/{workspace_id}/documents",
+    response_model=DocumentDetail,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_document(
+    workspace_id: int,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    title: Annotated[str, Form()],
+    audio: Annotated[UploadFile, File()],
+    folder_id: Annotated[int | None, Form()] = None,
+    report_type_id: Annotated[int | None, Form()] = None,
+) -> DocumentDetail:
+    """Upload audio, create document rows, queue ASR via transactional outbox."""
+    await _require_workspace_member(db, user_id=user.id, workspace_id=workspace_id)
+
+    if folder_id is not None:
+        ok = await _is_folder_member(db, user_id=user.id, folder_id=folder_id)
+        if not ok:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Folder not found",
+            )
+        folder = await db.get(Folder, folder_id)
+        if folder is None or folder.workspace_id != workspace_id:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Folder not found",
+            )
+
+    settings = get_settings()
+    document = await create_document_with_audio(
+        db,
+        settings=settings,
+        user_id=user.id,
+        workspace_id=workspace_id,
+        title=title,
+        audio=audio,
+        folder_id=folder_id,
+        report_type_id=report_type_id,
+    )
+    return _document_detail(document)
+
+
+@router.post(
+    "/documents/{document_id}/process",
+    response_model=DocumentDetail,
+)
+async def process_document(
+    document_id: int,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> DocumentDetail:
+    """Re-queue ASR → LLM pipeline for an existing document."""
+    document = await _load_accessible_document(db, user=user, document_id=document_id)
+    updated = await reprocess_document(db, document=document)
+    # reload relations after commit
+    result = await db.execute(
+        select(Document)
+        .options(
+            selectinload(Document.transcription),
+            selectinload(Document.report),
+        )
+        .where(Document.id == updated.id)
+    )
+    return _document_detail(result.scalar_one())
+
+
 @router.get("/documents/{document_id}", response_model=DocumentDetail)
 async def get_document(
     document_id: int,
@@ -285,11 +356,46 @@ async def get_document(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> DocumentDetail:
     """Get a document with transcription/report status."""
+    document = await _load_accessible_document(db, user=user, document_id=document_id)
+    return _document_detail(document)
+
+
+def _document_detail(document: Document) -> DocumentDetail:
+    transcription = None
+    if document.transcription is not None:
+        transcription = TranscriptionStatus.model_validate(document.transcription)
+    report = None
+    if document.report is not None:
+        report = ReportStatus.model_validate(document.report)
+
+    return DocumentDetail(
+        id=document.id,
+        workspace_id=document.workspace_id,
+        folder_id=document.folder_id,
+        title=document.title,
+        status=document.status,
+        created_at=document.created_at,
+        updated_at=document.updated_at,
+        report_type_id=document.report_type_id,
+        creator_id=document.creator_id,
+        transcription=transcription,
+        report=report,
+    )
+
+
+async def _load_accessible_document(
+    db: AsyncSession,
+    *,
+    user: User,
+    document_id: int,
+) -> Document:
+    """Load document if the user may access it; else 404."""
     result = await db.execute(
         select(Document)
         .options(
             selectinload(Document.transcription),
             selectinload(Document.report),
+            selectinload(Document.assets),
         )
         .where(Document.id == document_id, Document.deleted_at.is_(None))
     )
@@ -313,27 +419,7 @@ async def get_document(
     if not is_ws_member and not is_folder_ok:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
 
-    # Workspace members may only open docs in folders they belong to (or unfiled)
     if is_ws_member and document.folder_id is not None and not is_folder_ok:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
 
-    transcription = None
-    if document.transcription is not None:
-        transcription = TranscriptionStatus.model_validate(document.transcription)
-    report = None
-    if document.report is not None:
-        report = ReportStatus.model_validate(document.report)
-
-    return DocumentDetail(
-        id=document.id,
-        workspace_id=document.workspace_id,
-        folder_id=document.folder_id,
-        title=document.title,
-        status=document.status,
-        created_at=document.created_at,
-        updated_at=document.updated_at,
-        report_type_id=document.report_type_id,
-        creator_id=document.creator_id,
-        transcription=transcription,
-        report=report,
-    )
+    return document

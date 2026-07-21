@@ -1,78 +1,57 @@
 # services/core-api
 
-Доменный API платформы LOGBOOK: auth, рабочие пространства, документы, календарь, компании, inbox-уведомления. **Единственный владелец Postgres** (`tovarishch`).
+Доменный API платформы LOGBOOK: auth, рабочие пространства, документы, календарь, компании, inbox-уведомления. **Единственный владелец Postgres** (`tovarishch`) и **единственный consumer** очереди `platform.events`.
 
 ## Что делает сервис
 
-- HTTP API (доступен снаружи только через `api-gateway`)
+- HTTP API (снаружи только через `api-gateway`)
 - Auth: email OTP / JWT sessions, VK ID OAuth
-- CRUD домена: workspaces, folders, documents, calendar, companies
-- Inbox уведомлений в Postgres; после commit публикует в брокер `notifications.deliver`
-- Подключается к RabbitMQ (`BrokerSupervisor`), объявляет topology
-- **Не должен** ходить в воркеры по HTTP — только AMQP
+- CRUD домена + **загрузка аудио** → пайплайн ASR → LLM через брокер
+- Transactional **outbox** (`outbox_messages`): команды в RabbitMQ публикуются после commit
+- Consume `platform.events`: пишет `transcriptions` / `reports`, при успехе ASR ставит `llm.generate_report` в outbox
+- Shared media (`MEDIA_ROOT`, volume `media_data`) — байты аудио; в AMQP уходит `storage_key`
 
-## Стек
+## Брокер / пайплайн
 
-- FastAPI + SQLAlchemy 2 (async) + asyncpg
-- Alembic; схема также документирована в [`docs/database/`](../../docs/database/)
-- bcrypt + JWT (`python-jose`)
-- `logbook-common` для messaging
+```text
+POST /workspaces/{id}/documents (multipart audio)
+  → Postgres: document + asset + transcription(processing) + report(pending)
+  → outbox: transcription.transcribe {document_id, storage_key, filename}
+  → publisher → logbook.commands
+  → transcription worker → *.done
+  → core-api events consumer → transcriptions + outbox llm.generate_report
+  → llm worker → *.done
+  → core-api → reports + document.status=ready
+```
 
-## Сеть
-
-Только `backend`. Порт на хост не публикуется. Gateway проксирует `/api/v1/*`.
+Уведомления: invite → outbox `notifications.deliver` (тот же механизм).
 
 ## HTTP (через gateway)
 
-Группы роутов (`/api/v1/...`):
+| Метод | Путь | Назначение |
+|-------|------|------------|
+| POST | `/workspaces/{id}/documents` | multipart: `title`, `audio`, опц. `folder_id`, `report_type_id` |
+| POST | `/documents/{id}/process` | перезапуск ASR→LLM |
+| GET | `/documents/{id}` | статус + transcription/report |
+| … | auth, workspaces, calendar, companies, notifications | как раньше |
 
-| Группа | Примеры |
-|--------|---------|
-| Auth | login / refresh / logout, register OTP |
-| VK | `/auth/vk/*` |
-| Profile | `/me`, sessions, identities |
-| Workspaces / folders / documents | список, детали, участники |
-| Calendar | события календаря |
-| Companies | компании пользователя |
-| Notifications | accept / decline инвайтов |
-| Health | `/health` (проверка БД) |
+## Env
 
-## Брокер (сейчас)
-
-| Направление | Статус |
-|-------------|--------|
-| Publish `notifications.deliver` | Есть (`enqueue_notification_deliver`, best-effort) |
-| Publish `transcription.transcribe` / `llm.generate_report` | **Нет** |
-| Consume `platform.events` (`start_events_consumer`) | **Нет** — helper в `logbook-common` готов, в lifespan не вызывается |
-
-Без consumer результаты воркеров **не сохраняются в доменные таблицы** (`transcriptions`, `reports`), хотя durable очередь `platform.events` их держит в RabbitMQ.
+`DATABASE_URL`, `JWT_*`, `RABBITMQ_URL`, `MEDIA_ROOT` (default `/data/media`), `OUTBOX_POLL_SECONDS`, опц. `VK_*`.
 
 ## Local (Compose)
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis rabbitmq core-api api-gateway
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis rabbitmq core-api api-gateway transcription llm
 ./deploy/db/restore.sh
 ```
-
-Дамп положить в `deploy/db/backups/` (gitignored). Schema reference: [`docs/database/`](../../docs/database/).
-
-## Env (главное)
-
-`DATABASE_URL`, `JWT_*`, `RABBITMQ_URL`, опционально `VK_*`.
-
-## Чего не хватает (приоритет для сохранения данных через брокер)
-
-1. **`start_events_consumer`** → писать `transcription.*.done/failed` и `llm.*.done/failed` в Postgres
-2. **Публикация команд ASR/LLM** из доменных use-case (после сохранения asset/документа)
-3. **Transactional outbox** вместо best-effort publish (сейчас при down брокера команда `deliver` теряется после commit)
-4. Статус документа для UI (polling/SSE) на основе записей из событий
 
 ## Tests
 
 ```bash
 cd services/core-api
-uv sync
+uv sync --all-extras
 uv run pytest
 uv run ruff check .
-uv run mypy . --strict
+uv run mypy src/core_api/events.py src/core_api/outbox.py --strict
 ```
