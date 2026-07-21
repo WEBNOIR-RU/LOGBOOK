@@ -1,20 +1,31 @@
 # services/telegram-bot
 
-Воркер платформы LOGBOOK. Бизнес-трафик — **только через RabbitMQ**.
+Воркер Telegram платформы LOGBOOK. Бизнес-трафик — **только через RabbitMQ**.
 
-## Роль
+## Что делает сервис (сейчас)
 
-- Живёт на приватной сети `backend` (порты на хост **не** публикуются)
-- Consumer очереди команд, события в `logbook.events`
-- HTTP `/health` доступен только внутри Docker-сети
+- Живёт на сети `backend` (порты на хост не публикуются)
+- Consumer очереди `telegram_bot.commands` (binding `telegram-bot.#`)
+- Использует **default echo-handler**: любая action → событие `{action}.done`
+- HTTP `/health` только внутри Docker-сети
+- `TELEGRAM_BOT_TOKEN` в Compose задан, но **Bot API не интегрирован**
 
 ## Доступ снаружи
 
-Нет. Вход только через `api-gateway`:
+Нет. Команды только через брокер (обычно через gateway):
 
 ```bash
-curl -s -X POST http://localhost:8000/api/v1/commands/telegram-bot   -H 'content-type: application/json'   -d '{"action":"ping","payload":{}}'
+curl -s -X POST http://localhost:8080/api/v1/commands/telegram-bot \
+  -H 'content-type: application/json' \
+  -d '{"action":"ping","payload":{}}'
 ```
+
+## Чего не хватает
+
+- Реальный Telegram Bot API (long polling / webhook)
+- Линковка Telegram-аккаунта с пользователем LOGBOOK
+- Команды от `notifications` / `core-api` на отправку сообщений
+- Обработка входящих апдейтов как команд/событий с сохранением в домене при необходимости
 
 ## Запуск
 

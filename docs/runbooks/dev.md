@@ -6,13 +6,13 @@
 
 | Сеть | Кто | Порты на хост |
 |------|-----|---------------|
-| `edge` | `web`, `api-gateway` | да (`5173`, `8000`) |
-| `backend` | Redis, RabbitMQ, воркеры | **нет** |
+| `edge` | `web`, `api-gateway` | да (`5173`, `8080`) |
+| `backend` | Redis, RabbitMQ, Postgres, `core-api`, воркеры | **нет** |
 
-Снаружи нельзя достучаться до transcription / llm / notifications / telegram-bot / Redis / RabbitMQ.
-Единственный API-вход — `api-gateway`. UI — `web`.
+Снаружи нельзя достучаться до transcription / llm / notifications / telegram-bot / core-api / Redis / RabbitMQ / Postgres.
+Единственный API-вход — `api-gateway`. UI — `web`. Domain HTTP: gateway → `core-api`. Асинхронные воркеры — **только через RabbitMQ**.
 
-Воркеры общаются с gateway **только через RabbitMQ** внутри `backend`.
+Результаты воркеров попадают в durable `platform.events`; запись в Postgres появится, когда `core-api` подключит `start_events_consumer` (см. корневой README, раздел «Где не хватает»).
 
 ## Prerequisites
 
@@ -33,8 +33,8 @@ make up-dev
 | Компонент | URL |
 |-----------|-----|
 | Web (Vite) | http://localhost:5173 |
-| API Gateway | http://localhost:8000/health |
-| Gateway status | http://localhost:8000/api/v1/status |
+| API Gateway | http://localhost:8080/health |
+| Gateway status | http://localhost:8080/api/v1/status |
 
 RabbitMQ Management / Redis с хоста недоступны. Для отладки:
 

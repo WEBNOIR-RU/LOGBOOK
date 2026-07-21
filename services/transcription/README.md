@@ -1,17 +1,21 @@
 # services/transcription
 
-Воркер ASR платформы LOGBOOK. Бизнес-трафик — **только через RabbitMQ**.
+Воркер ASR (speech-to-text) платформы LOGBOOK. Весь бизнес-трафик — **только через RabbitMQ**.
 
-## Роль
+## Что делает сервис
 
-- Consumer очереди `transcription.commands`
-- Транскрибация через RouterAI Whisper (`action=transcribe`)
-- Результат в `logbook.events` → routing key `transcription.transcribe.done`
-- HTTP `/health` и `/metrics` только внутри Docker-сети `backend`
+- Читает очередь `transcription.commands` (binding `transcription.#`, `broadcast.#`)
+- Выполняет `transcribe` через RouterAI Whisper (длинные файлы режет pydub)
+- Публикует результат в `logbook.events`: `transcription.transcribe.done` или `.failed`
+- HTTP `/health` и `/metrics` — только внутри сети `backend` (не публичный API)
+
+Сервис **не пишет в Postgres**. Сохранение текста транскрипции в домен — обязанность consumer'а `platform.events` в `core-api` (пока не подключён).
 
 ## Команды
 
 ### `ping`
+
+Echo для проверки очереди.
 
 ```bash
 curl -s -X POST http://localhost:8080/api/v1/commands/transcription \
@@ -23,7 +27,7 @@ curl -s -X POST http://localhost:8080/api/v1/commands/transcription \
 
 Payload: `filename`, `audio_base64`, опционально `document_id`.
 
-Лимит: ~12 MB сырых байт после decode. Результат — event с `ok`, `text`, `language`, `elapsed`, `chunks`.
+Лимит: ~12 MB сырых байт после decode. В событии: `ok`, `text`, `language`, `elapsed`, `chunks`.
 
 ```bash
 B64=$(base64 -w0 meeting.m4a)
@@ -32,11 +36,17 @@ curl -s -X POST http://localhost:8080/api/v1/commands/transcription \
   -d "{\"action\":\"transcribe\",\"payload\":{\"filename\":\"meeting.m4a\",\"audio_base64\":\"$B64\",\"document_id\":1}}"
 ```
 
-Смотреть результат: `docker compose logs -f transcription` или consumer на `logbook.events`.
+Смотреть результат: `docker compose logs -f transcription` или очередь `platform.events`.
 
 ## Env
 
-`ROUTERAI_API_KEY`, `ROUTERAI_BASE_URL`, `ROUTERAI_MODEL`, `TEMPERATURE`
+`ROUTERAI_API_KEY`, `ROUTERAI_BASE_URL`, `ROUTERAI_MODEL`, `TEMPERATURE`, `RABBITMQ_URL`
+
+## Чего не хватает
+
+- Связка с `core-api`: команда должна приходить после сохранения документа, результат — в таблицу `transcriptions`
+- Object storage вместо `audio_base64` в теле AMQP-сообщения
+- Идемпотентность обработки по `correlation_id` / `document_id` на стороне домена
 
 ## Запуск
 

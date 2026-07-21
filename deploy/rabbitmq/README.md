@@ -2,17 +2,21 @@
 
 Runtime broker config for LOGBOOK.
 
-| File | Purpose |
-|------|---------|
-| `rabbitmq.conf` | heartbeat, `consumer_timeout` (2h for ASR/LLM), memory/disk alarms |
-| `definitions.json` | queue length policies (`reject-publish` when full) |
+| File | Purpose | В Compose |
+|------|---------|-----------|
+| `rabbitmq.conf` | heartbeat, `consumer_timeout` (2h for ASR/LLM), memory/disk alarms | **монтируется** |
+| `definitions.json` | queue length policies (`reject-publish` when full) | **не монтируется** — политики сейчас не применяются |
 
-Exchanges/queues/bindings are still declared by services via
+Exchanges/queues/bindings объявляют сервисы через
 `logbook_common.messaging.connect_broker` (idempotent on every connect):
 
 - `logbook.commands` + per-worker `*.commands` + `*.commands.dlq`
-- `logbook.events` + durable `platform.events` (+ DLQ) so `*.done` / `*.failed`
-  are **never dropped** when core-api is down
+- `logbook.events` + durable `platform.events` (+ DLQ) — `*.done` / `*.failed`
+  не дропаются, пока consumer (`core-api`) временно down
 
-Compose mounts these files into the RabbitMQ container. After changing
-queue arguments (e.g. DLX), reset the `rabbitmq_data` volume once.
+После смены queue arguments (например DLX) один раз сбросить volume `rabbitmq_data`.
+
+## Чего не хватает
+
+- Подключить `definitions.json` (management definitions load или образ с init)
+- Мониторинг глубины `platform.events` / DLQ (иначе «сохранённые» сообщения копятся незаметно, пока нет consumer)

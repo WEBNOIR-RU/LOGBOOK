@@ -1,29 +1,34 @@
-# libs/common
+# libs/common (`logbook-common`)
 
-Shared library (`logbook-common`) for LOGBOOK microservices.
+Shared library for LOGBOOK Python microservices: settings, logging, RabbitMQ messaging.
 
-## Contents
+## Что делает библиотека
 
-- `BaseServiceSettings` — Redis / RabbitMQ / port / log level
-- `configure_logging` — JSON logs to stdout
-- `messaging` / `worker` / `broker` — RabbitMQ topology + reconnect supervisor
-- `start_events_consumer` — подписка на completion events (для core-api)
-- `publish_action_done` / `publish_action_failed` — единый формат ответов воркеров
+| Модуль | Назначение |
+|--------|------------|
+| `settings` | `BaseServiceSettings` — Redis / RabbitMQ / port / log level |
+| `logging` | JSON-логи в stdout |
+| `messaging` | Topology exchanges/queues, publish/consume, retries, DLQ |
+| `broker` | `BrokerSupervisor` — reconnect loop без рестарта процесса |
+| `worker` | `boot_worker`, `publish_action_done` / `publish_action_failed` |
 
-## Надёжность команд и событий
+Ключевые helpers для **сохранения данных через брокер**:
+
+- `publish_command` — команды в `logbook.commands`
+- `publish_event` / `publish_action_done|failed` — результаты в `logbook.events`
+- `start_events_consumer` — подписка на `platform.events` (**должен вызывать `core-api`**, сейчас не вызывается)
+
+## Надёжность
 
 - Durable queues + persistent messages + publisher confirms
 - Отдельные publish / consume channels
 - `mandatory=True` — unroutable publish → ошибка (не «тихий успех»)
-- Очереди всех воркеров + `platform.events` объявляются при любом
-  `connect_broker` (в т.ч. gateway) — задачи и `*.done` не теряются,
-  если consumer временно down
+- Очереди всех воркеров + `platform.events` объявляются при любом `connect_broker`
 - Retries через header `x-retry-count` (до 3), затем DLQ
 - `TransientBrokerError` для 429/5xx/network → requeue
-- `BrokerSupervisor` — авто-reconnect без рестарта процесса
 - `prefetch_count=1`, heartbeat=30, `consumer_timeout=2h` в rabbitmq.conf
 
-Inter-service transport is **broker-only**.
+Inter-service async transport is **broker-only**. Persist домена — в Postgres через consumer событий в `core-api`, не из воркеров напрямую.
 
 ## Usage in a service
 
