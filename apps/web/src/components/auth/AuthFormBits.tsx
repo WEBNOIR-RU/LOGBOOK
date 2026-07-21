@@ -125,7 +125,7 @@ interface AuthSocialProvidersProps {
 
 export function AuthSocialProviders({ onSelect }: AuthSocialProvidersProps) {
   return (
-    <div className="mt-5">
+    <div className="mt-4">
       <div className="mb-2 flex items-center gap-3">
         <span className="h-px flex-1 bg-border-muted" />
         <span className="text-xs text-secondary">или</span>
@@ -155,7 +155,7 @@ export function AuthLegalNote({ mode }: AuthLegalNoteProps) {
     mode === "login" ? "Входя в аккаунт" : "Создавая аккаунт";
 
   return (
-    <p className="mt-7 text-center text-[0.72rem] leading-relaxed text-secondary">
+    <p className="mt-4 text-center text-[0.72rem] leading-relaxed text-secondary">
       {action}, вы принимаете{" "}
       <Link
         to="/legal/terms"

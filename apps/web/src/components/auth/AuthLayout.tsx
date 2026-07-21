@@ -14,7 +14,7 @@ export function AuthLayout() {
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={location.pathname}
-          className="auth-panel w-full rounded-3xl bg-white px-7 py-9 shadow-[0_24px_80px_rgba(40,45,120,0.28)] sm:px-9 sm:py-10"
+          className="auth-panel w-full rounded-3xl bg-white px-4 py-6 shadow-[0_24px_80px_rgba(40,45,120,0.28)] sm:px-6 sm:py-7"
           initial={
             reduceMotion ? { opacity: 1, x: 0 } : { opacity: 0, x: -72 }
           }

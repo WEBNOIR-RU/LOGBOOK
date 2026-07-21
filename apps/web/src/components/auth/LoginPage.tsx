@@ -24,7 +24,7 @@ export function LoginPage() {
   const location = useLocation();
   const notice =
     (location.state as { notice?: string } | null)?.notice ?? null;
-  const [email, setEmail] = useState("timofej.makarenko@mail.ru");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -74,16 +74,16 @@ export function LoginPage() {
       <img
         src="/logo.png"
         alt="ЛОГБУК"
-        className="mb-7 h-11 w-11 rounded-xl object-cover shadow-sm"
+        className="mb-4 h-10 w-10 rounded-xl object-cover shadow-sm"
       />
 
-      <h2 className="mb-7 text-[2rem] font-bold leading-none tracking-tight text-on-surface">
+      <h2 className="mb-4 text-[1.75rem] font-bold leading-none tracking-tight text-on-surface">
         Войти
       </h2>
 
       <AuthFormAlert error={error} info={info} notice={notice} />
 
-      <form className="flex flex-col gap-3.5" onSubmit={onSubmit} noValidate>
+      <form className="flex flex-col gap-3" onSubmit={onSubmit} noValidate>
         <AuthField
           icon="person"
           label="Email"
@@ -93,7 +93,7 @@ export function LoginPage() {
           required
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          placeholder="email@example.com"
+          placeholder="email@example.ru"
         />
         <AuthField
           icon="lock"
@@ -124,7 +124,7 @@ export function LoginPage() {
 
       <AuthSocialProviders onSelect={onSocial} />
 
-      <p className="mt-6 text-center text-sm text-secondary">
+      <p className="mt-4 text-center text-sm text-secondary">
         Нет аккаунта?{" "}
         <Link
           to="/register"

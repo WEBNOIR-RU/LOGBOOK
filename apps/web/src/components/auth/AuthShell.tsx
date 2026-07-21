@@ -26,9 +26,9 @@ export function AuthShell({
 
       <div className="relative z-10 flex h-full w-full items-stretch">
         <div className="flex w-full max-w-lg flex-col justify-center lg:pl-8 lg:pr-4">
-          <div className="auth-panel-slot my-auto w-full px-8 py-12 sm:px-10 sm:py-14">
+          <div className="auth-panel-slot my-auto w-full px-4 py-6 sm:px-6 sm:py-8">
             {withPanel ? (
-              <div className="auth-panel w-full rounded-3xl bg-white px-7 py-9 shadow-[0_24px_80px_rgba(40,45,120,0.28)] sm:px-9 sm:py-10">
+              <div className="auth-panel w-full rounded-3xl bg-white px-4 py-6 shadow-[0_24px_80px_rgba(40,45,120,0.28)] sm:px-6 sm:py-7">
                 {children}
               </div>
             ) : (

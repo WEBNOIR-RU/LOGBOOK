@@ -134,7 +134,7 @@ export function RegisterPage() {
       <img
         src="/logo.png"
         alt="ЛОГБУК"
-        className="mb-7 h-11 w-11 rounded-xl object-cover shadow-sm"
+        className="mb-4 h-10 w-10 rounded-xl object-cover shadow-sm"
       />
 
       <AnimatePresence mode="wait" initial={false}>
@@ -150,7 +150,7 @@ export function RegisterPage() {
             ease: STEP_EASE,
           }}
         >
-          <h2 className="mb-7 text-[2rem] font-bold leading-none tracking-tight text-on-surface">
+          <h2 className="mb-4 text-[1.75rem] font-bold leading-none tracking-tight text-on-surface">
             {step === "form" ? "Создать" : "Подтверждение"}
           </h2>
 
@@ -158,7 +158,7 @@ export function RegisterPage() {
 
           {step === "form" ? (
             <form
-              className="flex flex-col gap-3.5"
+              className="flex flex-col gap-3"
               onSubmit={onSubmitForm}
               noValidate
             >
@@ -171,7 +171,7 @@ export function RegisterPage() {
                 required
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                placeholder="email@example.com"
+                placeholder="email@example.ru"
               />
               <AuthField
                 icon="lock"
@@ -262,7 +262,7 @@ export function RegisterPage() {
         </motion.div>
       </AnimatePresence>
 
-      <p className="mt-6 text-center text-sm text-secondary">
+      <p className="mt-4 text-center text-sm text-secondary">
         Уже есть аккаунт?{" "}
         <Link
           to="/login"

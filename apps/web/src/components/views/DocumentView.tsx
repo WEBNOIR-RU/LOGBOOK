@@ -427,12 +427,12 @@ export function DocumentView({
   return (
     <div
       className={[
-        "relative flex h-full min-h-0 w-full flex-col overflow-hidden pt-[5px] pr-[5px] pb-4 pl-4",
+        "relative flex h-full min-h-0 w-full flex-col overflow-hidden px-1 pt-[5px] pb-0 md:pl-4 md:pr-[5px] md:pb-4",
         isCompany ? "border-r border-blue-50" : "",
       ].join(" ")}
     >
       <LayoutGroup id={`${tabsId}-toolbar`}>
-        <div className="mb-3 flex shrink-0 flex-wrap items-center justify-end gap-1.5 overflow-x-auto min-[1920px]:gap-2">
+        <div className="mb-3 flex shrink-0 flex-wrap items-center gap-1.5 min-[1920px]:gap-2">
           <button
             type="button"
             onClick={handleBack}
@@ -482,112 +482,116 @@ export function DocumentView({
             </div>
           </div>
 
-          <div
-            role="tablist"
-            aria-label="Разделы документа"
-            className={[
-              "relative flex h-8 shrink-0 items-center border bg-white p-0.5 min-[1920px]:h-9",
-              isCompany
-                ? "rounded-md border-blue-100"
-                : "rounded-full border-border-muted",
-            ].join(" ")}
-          >
-            {(
-              [
-                { id: "report" as const, label: "Отчёт" },
-                { id: "transcription" as const, label: "Транскрибация" },
-              ] as const
-            ).map((item) => {
-              const selected = tab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  id={`${tabsId}-${item.id}`}
-                  aria-selected={selected}
-                  disabled={item.id === "transcription" && isEditing}
-                  onClick={() => setTab(item.id)}
-                  className={[
-                    "relative z-10 h-full px-3 text-[10px] font-bold transition-colors min-[1920px]:text-[11px] disabled:opacity-40",
-                    isCompany ? "rounded-md" : "rounded-full",
-                    selected
-                      ? "text-on-primary"
-                      : "text-on-surface-variant hover:text-on-surface",
-                  ].join(" ")}
-                >
-                  {selected && (
-                    <motion.span
-                      layoutId="doc-tab-pill"
-                      className={[
-                        "absolute inset-0 -z-10",
-                        isCompany
-                          ? "rounded-md bg-accent-blue"
-                          : "rounded-full bg-primary",
-                      ].join(" ")}
-                      transition={{ duration: 0.28, ease: toolbarEase }}
-                    />
-                  )}
-                  {item.label}
-                </button>
-              );
-            })}
+          <div className="flex w-full shrink-0 items-center justify-end gap-1.5 overflow-x-auto min-[1920px]:gap-2 sm:ml-auto sm:w-auto">
+            <div
+              role="tablist"
+              aria-label="Разделы документа"
+              className={[
+                "relative flex h-8 shrink-0 items-center border bg-white p-0.5 min-[1920px]:h-9",
+                isCompany
+                  ? "rounded-md border-blue-100"
+                  : "rounded-full border-border-muted",
+              ].join(" ")}
+            >
+              {(
+                [
+                  { id: "report" as const, label: "Отчёт" },
+                  { id: "transcription" as const, label: "Транскрибация" },
+                ] as const
+              ).map((item) => {
+                const selected = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    id={`${tabsId}-${item.id}`}
+                    aria-selected={selected}
+                    disabled={item.id === "transcription" && isEditing}
+                    onClick={() => setTab(item.id)}
+                    className={[
+                      "relative z-10 h-full px-3 text-[10px] font-bold transition-colors min-[1920px]:text-[11px] disabled:opacity-40",
+                      isCompany ? "rounded-md" : "rounded-full",
+                      selected
+                        ? "text-on-primary"
+                        : "text-on-surface-variant hover:text-on-surface",
+                    ].join(" ")}
+                  >
+                    {selected && (
+                      <motion.span
+                        layoutId="doc-tab-pill"
+                        className={[
+                          "absolute inset-0 -z-10",
+                          isCompany
+                            ? "rounded-md bg-accent-blue"
+                            : "rounded-full bg-primary",
+                        ].join(" ")}
+                        transition={{ duration: 0.28, ease: toolbarEase }}
+                      />
+                    )}
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <motion.button
+              type="button"
+              layout
+              onClick={downloadCurrent}
+              disabled={isEditing}
+              className="touch-target flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border-muted bg-white transition-colors hover:bg-surface-container disabled:opacity-40 min-[1920px]:h-9 min-[1920px]:w-9 min-[1920px]:min-h-0 min-[1920px]:min-w-0"
+              aria-label={
+                tab === "report" ? "Скачать отчёт" : "Скачать транскрибацию"
+              }
+              title={
+                tab === "report" ? "Скачать отчёт" : "Скачать транскрибацию"
+              }
+              transition={{ duration: 0.22, ease: toolbarEase }}
+            >
+              <Icon
+                name="download"
+                className="text-[15px] min-[1920px]:text-[16px]"
+              />
+            </motion.button>
+
+            <AnimatePresence mode="popLayout" initial={false}>
+              {tab === "report" &&
+                (isEditing ? (
+                  <motion.div
+                    key="edit-actions"
+                    className="flex shrink-0 items-center gap-1.5 min-[1920px]:gap-2"
+                    {...toolbarItemMotion}
+                  >
+                    <button
+                      type="button"
+                      onClick={cancelEditing}
+                      className="flex h-8 items-center gap-1 rounded-full border border-border-muted bg-white px-3 text-[10px] font-bold transition-colors hover:bg-surface-container min-[1920px]:h-9 min-[1920px]:px-3.5 min-[1920px]:text-[11px]"
+                    >
+                      Отмена
+                    </button>
+                    <button
+                      type="button"
+                      onClick={saveEditing}
+                      className="flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-[10px] font-bold text-on-primary transition-opacity hover:opacity-90 min-[1920px]:px-3.5 min-[1920px]:py-2 min-[1920px]:text-[12px]"
+                    >
+                      Сохранить
+                    </button>
+                  </motion.div>
+                ) : (
+                  <motion.button
+                    key="edit-start"
+                    type="button"
+                    onClick={startEditing}
+                    className="flex h-8 shrink-0 items-center gap-1 rounded-full border border-border-muted bg-white px-3 text-[10px] font-bold transition-colors hover:bg-surface-container min-[1920px]:h-9 min-[1920px]:px-3.5 min-[1920px]:text-[11px]"
+                    {...toolbarItemMotion}
+                  >
+                    <Icon name="pencil" className="text-[14px]" />
+                    Редактировать
+                  </motion.button>
+                ))}
+            </AnimatePresence>
           </div>
-
-          <motion.button
-            type="button"
-            layout
-            onClick={downloadCurrent}
-            disabled={isEditing}
-            className="touch-target flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border-muted bg-white transition-colors hover:bg-surface-container disabled:opacity-40 min-[1920px]:h-9 min-[1920px]:w-9 min-[1920px]:min-h-0 min-[1920px]:min-w-0"
-            aria-label={
-              tab === "report" ? "Скачать отчёт" : "Скачать транскрибацию"
-            }
-            title={tab === "report" ? "Скачать отчёт" : "Скачать транскрибацию"}
-            transition={{ duration: 0.22, ease: toolbarEase }}
-          >
-            <Icon
-              name="download"
-              className="text-[15px] min-[1920px]:text-[16px]"
-            />
-          </motion.button>
-
-          <AnimatePresence mode="popLayout" initial={false}>
-            {tab === "report" &&
-              (isEditing ? (
-                <motion.div
-                  key="edit-actions"
-                  className="flex items-center gap-1.5 min-[1920px]:gap-2"
-                  {...toolbarItemMotion}
-                >
-                  <button
-                    type="button"
-                    onClick={cancelEditing}
-                    className="flex h-8 items-center gap-1 rounded-full border border-border-muted bg-white px-3 text-[10px] font-bold transition-colors hover:bg-surface-container min-[1920px]:h-9 min-[1920px]:px-3.5 min-[1920px]:text-[11px]"
-                  >
-                    Отмена
-                  </button>
-                  <button
-                    type="button"
-                    onClick={saveEditing}
-                    className="flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-[10px] font-bold text-on-primary transition-opacity hover:opacity-90 min-[1920px]:px-3.5 min-[1920px]:py-2 min-[1920px]:text-[12px]"
-                  >
-                    Сохранить
-                  </button>
-                </motion.div>
-              ) : (
-                <motion.button
-                  key="edit-start"
-                  type="button"
-                  onClick={startEditing}
-                  className="flex h-8 items-center gap-1 rounded-full border border-border-muted bg-white px-3 text-[10px] font-bold transition-colors hover:bg-surface-container min-[1920px]:h-9 min-[1920px]:px-3.5 min-[1920px]:text-[11px]"
-                  {...toolbarItemMotion}
-                >
-                  <Icon name="pencil" className="text-[14px]" />
-                  Редактировать
-                </motion.button>
-              ))}
-          </AnimatePresence>
         </div>
       </LayoutGroup>
 
