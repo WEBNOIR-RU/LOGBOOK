@@ -640,15 +640,24 @@ html.scroll-locked [data-workspace-scroll] {
  * Сетка карточек внутри overflow-y-auto: отступы, чтобы тени и
  * hover-трансформы не обрезались краем скролл-контейнера.
  * (overflow-y: auto всегда клипает и по X — это ограничение CSS.)
+ *
+ * Mobile: workspace is edge-to-edge; floating nav overlays content.
+ * Scroll containers keep end padding so the last cards clear the dock.
  */
+@media (max-width: 767.98px) {
+  [data-workspace-scroll] {
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+}
+
 .workspace-card-grid {
   padding: 6px 2px 8px;
-  scroll-padding-bottom: calc(3.5rem + env(safe-area-inset-bottom));
+  scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
 }
 
 .workspace-card-grid--airy {
   padding: 6px 2px 8px;
-  scroll-padding-bottom: calc(3.5rem + env(safe-area-inset-bottom));
+  scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
 }
 
 @media (min-width: 768px) {

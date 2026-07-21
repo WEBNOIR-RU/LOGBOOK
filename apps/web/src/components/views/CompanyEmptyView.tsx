@@ -77,8 +77,8 @@ export function CompanyEmptyView({
   };
 
   return (
-    <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden border-r border-blue-50 pt-[5px] pr-[5px] pb-4 pl-4">
-      <div className="min-h-0 flex-1 overflow-y-auto">
+    <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden border-r border-blue-50 pt-[5px] pr-[5px] pb-0 pl-4 md:pb-4">
+      <div className="min-h-0 flex-1 overflow-y-auto" data-workspace-scroll>
         <div className="mx-auto flex min-h-full max-w-lg flex-col justify-center px-4 py-12">
           {pendingInvite && (
             <div className="mb-6 rounded-2xl border border-primary/20 bg-primary/5 px-4 py-4">

@@ -897,7 +897,10 @@ export function ProfileView({
   }, [toast]);
 
   return (
-    <div className="custom-scrollbar relative h-full w-full overflow-y-auto px-4 py-4 md:p-6">
+    <div
+      data-workspace-scroll
+      className="custom-scrollbar relative h-full w-full overflow-y-auto px-4 py-4 md:p-6"
+    >
       <div className="mx-auto max-w-2xl space-y-6">
         <div className="flex items-center gap-4">
           <button

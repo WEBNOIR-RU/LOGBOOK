@@ -402,7 +402,7 @@ export function AreasView({
   ]);
 
   return (
-    <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden px-1 pb-2 md:pl-4 md:pr-[5px] md:pb-4">
+    <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden px-1 pb-0 md:pl-4 md:pr-[5px] md:pb-4">
       <div
         data-workspace-scroll
         className="no-scrollbar relative min-h-0 flex-1 overflow-y-auto"
@@ -631,7 +631,7 @@ export function SearchView({
   }, [documents, query]);
 
   return (
-    <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden px-4 pt-[5px] pb-4">
+    <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden px-4 pt-[5px] pb-0 md:pb-4">
       <div className="relative mb-3 max-w-md shrink-0">
         <Icon
           name="search"

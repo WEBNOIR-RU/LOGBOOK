@@ -1478,7 +1478,7 @@ function AppLayout() {
             onNavChange={handleNavChange}
           />
         </div>
-        <main className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-transparent pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0">
+        <main className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-transparent">
           <Header
             onNavigateHome={handleNavigateHome}
             userPlan={userProfile.plan}

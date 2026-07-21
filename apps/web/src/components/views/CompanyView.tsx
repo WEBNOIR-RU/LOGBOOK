@@ -220,7 +220,7 @@ export function CompanyView({
   }, [contextMenu, onOpenDocument, onTogglePinDocument]);
 
   return (
-    <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden border-r border-blue-50 pt-[5px] pr-[5px] pb-4 pl-4">
+    <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden border-r border-blue-50 pt-[5px] pr-[5px] pb-0 pl-4 md:pb-4">
       {!isInsideFolder ? (
         <>
           <div className="mb-4 flex flex-wrap items-end justify-between gap-3">

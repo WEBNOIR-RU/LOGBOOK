@@ -194,7 +194,7 @@ export function CalendarView({
   };
 
   return (
-    <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden px-2 pt-[5px] pb-2 md:pl-4 md:pr-[5px] md:pb-4">
+    <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden px-2 pt-[5px] pb-0 md:pl-4 md:pr-[5px] md:pb-4">
       <div className="flex flex-col gap-2 md:hidden">
         <div className="flex items-center justify-end gap-1.5">
           <div className="flex items-center rounded-full border border-border-muted bg-white p-0.5">
@@ -562,6 +562,7 @@ function WeekGrid({
           with the body when a vertical scrollbar is present. */}
       <div
         ref={scrollRef}
+        data-workspace-scroll
         className="calendar-scrollbar min-h-0 min-w-[640px] flex-1 overflow-y-auto"
       >
         <div className="sticky top-0 z-20 grid grid-cols-[56px_repeat(7,minmax(0,1fr))] border-b border-border-muted bg-white">
