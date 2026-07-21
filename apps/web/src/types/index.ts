@@ -114,6 +114,8 @@ export interface Document {
   hasReport?: boolean;
   /** Число файлов-ассетов */
   assetCount?: number;
+  /** Статус пайплайна с API: draft|uploaded|processing|ready */
+  apiStatus?: string;
 }
 
 export interface CalendarEvent {

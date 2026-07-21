@@ -20,7 +20,9 @@ async function apiFetch<T>(
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
   if (token) headers.set("Authorization", `Bearer ${token}`);
-  if (init.body && !headers.has("Content-Type")) {
+  const isFormData =
+    typeof FormData !== "undefined" && init.body instanceof FormData;
+  if (init.body && !isFormData && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
 
@@ -453,6 +455,39 @@ export function fetchDocumentDetail(
   documentId: number,
 ): Promise<ApiDocumentDetail> {
   return apiFetch<ApiDocumentDetail>(`/api/v1/documents/${documentId}`);
+}
+
+export function createDocumentApi(
+  workspaceId: number,
+  payload: {
+    title: string;
+    audio: File;
+    folderId?: number | null;
+    reportTypeId?: number | null;
+  },
+): Promise<ApiDocumentDetail> {
+  const body = new FormData();
+  body.append("title", payload.title);
+  body.append("audio", payload.audio);
+  if (payload.folderId != null) {
+    body.append("folder_id", String(payload.folderId));
+  }
+  if (payload.reportTypeId != null) {
+    body.append("report_type_id", String(payload.reportTypeId));
+  }
+  return apiFetch<ApiDocumentDetail>(
+    `/api/v1/workspaces/${workspaceId}/documents`,
+    { method: "POST", body },
+  );
+}
+
+export function processDocumentApi(
+  documentId: number,
+): Promise<ApiDocumentDetail> {
+  return apiFetch<ApiDocumentDetail>(
+    `/api/v1/documents/${documentId}/process`,
+    { method: "POST" },
+  );
 }
 
 export function fetchCalendarEvents(

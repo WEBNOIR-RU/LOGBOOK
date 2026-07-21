@@ -80,6 +80,7 @@ interface CreateItemModalProps {
     subtitle: string;
     tag: DocumentTag;
     coverUrl?: string;
+    file?: File;
   }) => void;
 }
 
@@ -186,6 +187,7 @@ export function CreateItemModal({
       subtitle,
       tag: isFolder ? "Заметка" : PROTOCOL_TO_TAG[protocolType],
       coverUrl,
+      file: isFolder ? undefined : attachedFile ?? undefined,
     });
   };
 

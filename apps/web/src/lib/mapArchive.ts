@@ -169,6 +169,7 @@ export function mapDocumentListItem(doc: ApiDocumentListItem): Document {
     createdAt: doc.created_at,
     hasReport: doc.has_report ?? false,
     assetCount: doc.asset_count ?? 0,
+    apiStatus: doc.status,
   };
 }
 
@@ -178,5 +179,7 @@ export function mapDocumentDetail(detail: ApiDocumentDetail): Document {
     ...base,
     transcription: detail.transcription?.text ?? undefined,
     reportMarkdown: detail.report?.content_markdown ?? undefined,
+    hasReport: Boolean(detail.report?.content_markdown) || base.hasReport,
+    apiStatus: detail.status,
   };
 }

@@ -1,12 +1,6 @@
 {
   "rabbit_version": "3.13.0",
   "rabbitmq_version": "3.13.0",
-  "users": [],
-  "vhosts": [{"name": "/"}],
-  "permissions": [],
-  "topic_permissions": [],
-  "parameters": [],
-  "global_parameters": [],
   "policies": [
     {
       "vhost": "/",
@@ -30,8 +24,5 @@
       },
       "priority": 1
     }
-  ],
-  "queues": [],
-  "exchanges": [],
-  "bindings": []
+  ]
 }

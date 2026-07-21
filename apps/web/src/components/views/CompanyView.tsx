@@ -49,7 +49,8 @@ interface CompanyViewProps {
     title: string,
     folderId: string | null,
     tag: DocumentTag,
-  ) => void;
+    file?: File,
+  ) => void | Promise<void>;
   onDeleteFile: (documentId: string) => void;
   onTogglePinDocument: (documentId: string) => void;
 }
@@ -423,7 +424,7 @@ export function CompanyView({
         selectedFolderId={fileTargetFolderId}
         onFolderChange={setFileTargetFolderId}
         onClose={closeCreateModal}
-        onSubmit={({ title, subtitle, tag, coverUrl }) => {
+        onSubmit={({ title, subtitle, tag, coverUrl, file }) => {
           if (formMode === "folder") {
             onCreateFolder(title, subtitle, coverUrl);
             closeCreateModal();
@@ -431,9 +432,12 @@ export function CompanyView({
           }
 
           const targetId = selectedFolderId || fileTargetFolderId || null;
-          onAddFile(title, targetId, tag);
-          closeCreateModal();
-          setToastMessage("Файл создан");
+          void Promise.resolve(onAddFile(title, targetId, tag, file)).then(
+            () => {
+              closeCreateModal();
+              setToastMessage("Файл загружен");
+            },
+          );
         }}
       />
 

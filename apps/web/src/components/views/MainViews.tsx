@@ -60,7 +60,12 @@ interface AreasViewProps {
   onDeleteFolder: (areaId: string) => void;
   onShareFolder: (areaId: string, userId: number, displayName: string) => void;
   onRemoveMember: (areaId: string, memberId: string) => void;
-  onAddFile: (title: string, areaId: string | null, tag: DocumentTag) => void;
+  onAddFile: (
+    title: string,
+    areaId: string | null,
+    tag: DocumentTag,
+    file?: File,
+  ) => void | Promise<void>;
   onDeleteFile: (documentId: string) => void;
   onMoveFile: (
     documentId: string,
@@ -237,11 +242,13 @@ export function AreasView({
     subtitle,
     tag,
     coverUrl,
+    file,
   }: {
     title: string;
     subtitle: string;
     tag: DocumentTag;
     coverUrl?: string;
+    file?: File;
   }) => {
     if (formMode === "folder") {
       onCreateFolder(title, subtitle, coverUrl);
@@ -251,9 +258,12 @@ export function AreasView({
     }
 
     if (formMode === "file") {
-      onAddFile(title, selectedAreaId, tag);
-      closeCreateModal();
-      showToast("Файл создан");
+      void Promise.resolve(onAddFile(title, selectedAreaId, tag, file)).then(
+        () => {
+          closeCreateModal();
+          showToast("Файл загружен");
+        },
+      );
     }
   };
 
