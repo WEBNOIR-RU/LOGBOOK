@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -286,12 +286,11 @@ async def decline_notification(
 async def create_folder_invite_notification(
     db: AsyncSession,
     *,
-    request: Request,
     folder: Folder,
     inviter: User,
     invitee: User,
 ) -> tuple[Invite, Notification]:
-    """Create pending folder invite + notification; enqueue deliver after commit."""
+    """Create pending folder invite + notification; queue deliver via outbox."""
     pending = await db.execute(
         select(Invite).where(
             Invite.kind == "folder",
@@ -352,29 +351,28 @@ async def create_folder_invite_notification(
         created_at=now,
     )
     db.add(notification)
-    await db.commit()
-    await db.refresh(invite)
-    await db.refresh(notification)
-
+    await db.flush()
     await enqueue_notification_deliver(
-        request,
+        db,
         notification_id=notification.id,
         user_id=invitee.id,
         kind="folder_invite",
         payload=payload,
     )
+    await db.commit()
+    await db.refresh(invite)
+    await db.refresh(notification)
     return invite, notification
 
 
 async def create_company_invite_notification(
     db: AsyncSession,
     *,
-    request: Request,
     company: Company,
     inviter: User,
     invitee: User,
 ) -> tuple[Invite, Notification]:
-    """Create pending company invite + notification; enqueue deliver after commit."""
+    """Create pending company invite + notification; queue deliver via outbox."""
     pending = await db.execute(
         select(Invite).where(
             Invite.kind == "company",
@@ -435,17 +433,17 @@ async def create_company_invite_notification(
         created_at=now,
     )
     db.add(notification)
-    await db.commit()
-    await db.refresh(invite)
-    await db.refresh(notification)
-
+    await db.flush()
     await enqueue_notification_deliver(
-        request,
+        db,
         notification_id=notification.id,
         user_id=invitee.id,
         kind="company_invite",
         payload=payload,
     )
+    await db.commit()
+    await db.refresh(invite)
+    await db.refresh(notification)
     return invite, notification
 
 

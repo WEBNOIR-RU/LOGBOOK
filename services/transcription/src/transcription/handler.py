@@ -90,10 +90,11 @@ async def _handle_transcribe(
     settings: Settings,
     payload: dict[str, Any],
 ) -> dict[str, Any]:
-    """Run ASR on base64 audio from the command payload."""
+    """Run ASR on audio from storage_key or base64 payload."""
     document_id = payload.get("document_id")
     filename = str(payload.get("filename") or "audio.wav")
     audio_b64 = payload.get("audio_base64")
+    storage_key = payload.get("storage_key")
 
     if not settings.routerai_api_key:
         return {
@@ -103,21 +104,39 @@ async def _handle_transcribe(
             "provider": PROVIDER,
         }
 
-    if not isinstance(audio_b64, str) or not audio_b64:
+    contents: bytes | None = None
+    if isinstance(storage_key, str) and storage_key.strip():
+        try:
+            contents = await _read_storage_key(settings.media_root, storage_key.strip())
+        except FileNotFoundError:
+            return {
+                "ok": False,
+                "document_id": document_id,
+                "error": f"asset not found: {storage_key}",
+                "provider": PROVIDER,
+            }
+        except ValueError as exc:
+            return {
+                "ok": False,
+                "document_id": document_id,
+                "error": str(exc),
+                "provider": PROVIDER,
+            }
+    elif isinstance(audio_b64, str) and audio_b64:
+        try:
+            contents = base64.b64decode(audio_b64, validate=False)
+        except Exception as exc:  # noqa: BLE001
+            return {
+                "ok": False,
+                "document_id": document_id,
+                "error": f"invalid audio_base64: {exc}",
+                "provider": PROVIDER,
+            }
+    else:
         return {
             "ok": False,
             "document_id": document_id,
-            "error": "audio_base64 is required",
-            "provider": PROVIDER,
-        }
-
-    try:
-        contents = base64.b64decode(audio_b64, validate=False)
-    except Exception as exc:  # noqa: BLE001
-        return {
-            "ok": False,
-            "document_id": document_id,
-            "error": f"invalid audio_base64: {exc}",
+            "error": "storage_key or audio_base64 is required",
             "provider": PROVIDER,
         }
 
@@ -145,10 +164,11 @@ async def _handle_transcribe(
     request_started = time.monotonic()
 
     logger.info(
-        "transcribe start file=%s size=%d document_id=%s",
+        "transcribe start file=%s size=%d document_id=%s storage_key=%s",
         filename,
         file_size,
         document_id,
+        storage_key,
     )
 
     split_started = time.monotonic()
@@ -174,9 +194,7 @@ async def _handle_transcribe(
             total_sec=total_sec,
         )
         status = exc.response.status_code
-        detail = (
-            f"RouterAI HTTP {status}: {exc.response.text[:300]}"
-        )
+        detail = f"RouterAI HTTP {status}: {exc.response.text[:300]}"
         if status == 429 or status >= 500:
             raise TransientBrokerError(detail) from exc
         return {
@@ -256,3 +274,17 @@ async def _handle_transcribe(
         "chunks": len(chunks),
         "provider": PROVIDER,
     }
+
+
+async def _read_storage_key(media_root: str, storage_key: str) -> bytes:
+    """Read audio bytes from shared MEDIA_ROOT; reject path traversal."""
+    from pathlib import Path
+
+    root = Path(media_root).resolve()
+    path = (root / storage_key).resolve()
+    if not path.is_relative_to(root) or path == root:
+        msg = f"invalid storage_key: {storage_key}"
+        raise ValueError(msg)
+    if not path.is_file():
+        raise FileNotFoundError(storage_key)
+    return await asyncio.to_thread(path.read_bytes)

@@ -89,11 +89,14 @@ services:
       JWT_SECRET: ${JWT_SECRET:-change-me-in-production-use-long-random-string}
       JWT_ACCESS_TTL_MINUTES: ${JWT_ACCESS_TTL_MINUTES:-30}
       JWT_REFRESH_TTL_DAYS: ${JWT_REFRESH_TTL_DAYS:-14}
+      MEDIA_ROOT: ${MEDIA_ROOT:-/data/media}
       VK_CLIENT_ID: ${VK_CLIENT_ID:-}
       VK_CLIENT_SECRET: ${VK_CLIENT_SECRET:-}
       VK_REDIRECT_URI: ${VK_REDIRECT_URI:-http://localhost:8080/api/v1/auth/vk/callback}
       VK_FRONTEND_COMPLETE_URL: ${VK_FRONTEND_COMPLETE_URL:-http://localhost:5173/auth/vk/complete}
       VK_SCOPE: ${VK_SCOPE:-email vkid.personal_info}
+    volumes:
+      - media_data:/data/media
     depends_on:
       redis:
         condition: service_healthy
@@ -149,6 +152,9 @@ services:
       ROUTERAI_BASE_URL: ${ROUTERAI_BASE_URL:-https://routerai.ru/api/v1}
       ROUTERAI_MODEL: ${ROUTERAI_MODEL:-openai/whisper-large-v3-turbo}
       TEMPERATURE: ${TEMPERATURE:-0.1}
+      MEDIA_ROOT: ${MEDIA_ROOT:-/data/media}
+    volumes:
+      - media_data:/data/media:ro
 
   llm:
     <<: *python-service
@@ -216,3 +222,4 @@ volumes:
   redis_data:
   rabbitmq_data:
   postgres_data:
+  media_data:

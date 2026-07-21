@@ -2,9 +2,12 @@
 
 React 19 + Vite + Tailwind CSS фронтенд платформы ЛОГБУК.
 
-## Роль
+## Что делает приложение
 
-Клиентский интерфейс рабочей области (папки, файлы, компания, поддержка).
+- Клиентский интерфейс рабочей области: auth, папки, документы, компания, поддержка
+- Ходит **только по HTTP** в `api-gateway` (`/api/` проксируется)
+- **Не использует** Redis / RabbitMQ напрямую — асинхронные воркеры для UI прозрачны через статусы domain API
+
 В production отдаётся через Nginx; в development — Vite HMR.
 
 ## Порты
@@ -16,14 +19,18 @@ React 19 + Vite + Tailwind CSS фронтенд платформы ЛОГБУК.
 
 ## Зависимости
 
-- `api-gateway` — HTTP API (`/api/` проксируется Nginx в prod)
-- Redis / RabbitMQ — не использует напрямую
+- `api-gateway` — единственный backend entry
+
+## Чего не хватает (связь с брокером)
+
+- UI не вызывает `/api/v1/commands/*` — пайплайн ASR/LLM должен идти через domain API `core-api` и отражаться в статусе документа
+- Пока `core-api` не пишет результаты из `platform.events` в БД, UI не может надёжно показать готовый транскрипт/отчёт из воркеров
 
 ## Запуск (только Docker)
 
 ```bash
 # из корня репозитория
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build web
+docker compose -f docker-compose.yml -f docker-compose.dev.yml --profile web up --build web
 ```
 
 Подробнее: [docs/runbooks/dev.md](../../docs/runbooks/dev.md).

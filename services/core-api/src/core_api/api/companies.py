@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -299,7 +299,6 @@ async def remove_member(
 async def invite_company_member(
     company_id: int,
     payload: InviteCreate,
-    request: Request,
     user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> InviteOut:
@@ -323,7 +322,6 @@ async def invite_company_member(
 
     invite, _notification = await create_company_invite_notification(
         db,
-        request=request,
         company=company,
         inviter=user,
         invitee=target,

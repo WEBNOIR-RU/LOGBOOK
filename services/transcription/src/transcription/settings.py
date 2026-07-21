@@ -11,6 +11,7 @@ class Settings(BaseServiceSettings):
     routerai_base_url: str = "https://routerai.ru/api/v1"
     routerai_model: str = "openai/whisper-large-v3-turbo"
     temperature: float = 0.1
+    media_root: str = "/data/media"
 
 
 def get_settings() -> Settings:

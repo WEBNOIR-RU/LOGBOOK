@@ -1,45 +1,57 @@
-# core-api
+# services/core-api
 
-FastAPI service for auth and domain reads over PostgreSQL (`tovarishch` schema).
+Доменный API платформы LOGBOOK: auth, рабочие пространства, документы, календарь, компании, inbox-уведомления. **Единственный владелец Postgres** (`tovarishch`) и **единственный consumer** очереди `platform.events`.
 
-## Stack
+## Что делает сервис
 
-- FastAPI + SQLAlchemy 2 (async) + asyncpg
-- Alembic stamp `20260525_0014` (schema comes from dump restore, not `upgrade`)
-- bcrypt (`$2b$`) + JWT
+- HTTP API (снаружи только через `api-gateway`)
+- Auth: email OTP / JWT sessions, VK ID OAuth
+- CRUD домена + **загрузка аудио** → пайплайн ASR → LLM через брокер
+- Transactional **outbox** (`outbox_messages`): команды в RabbitMQ публикуются после commit
+- Consume `platform.events`: пишет `transcriptions` / `reports`, при успехе ASR ставит `llm.generate_report` в outbox
+- Shared media (`MEDIA_ROOT`, volume `media_data`) — байты аудио; в AMQP уходит `storage_key`
+
+## Брокер / пайплайн
+
+```text
+POST /workspaces/{id}/documents (multipart audio)
+  → Postgres: document + asset + transcription(processing) + report(pending)
+  → outbox: transcription.transcribe {document_id, storage_key, filename}
+  → publisher → logbook.commands
+  → transcription worker → *.done
+  → core-api events consumer → transcriptions + outbox llm.generate_report
+  → llm worker → *.done
+  → core-api → reports + document.status=ready
+```
+
+Уведомления: invite → outbox `notifications.deliver` (тот же механизм).
+
+## HTTP (через gateway)
+
+| Метод | Путь | Назначение |
+|-------|------|------------|
+| POST | `/workspaces/{id}/documents` | multipart: `title`, `audio`, опц. `folder_id`, `report_type_id` |
+| POST | `/documents/{id}/process` | перезапуск ASR→LLM |
+| GET | `/documents/{id}` | статус + transcription/report |
+| … | auth, workspaces, calendar, companies, notifications | как раньше |
+
+## Env
+
+`DATABASE_URL`, `JWT_*`, `RABBITMQ_URL`, `MEDIA_ROOT` (default `/data/media`), `OUTBOX_POLL_SECONDS`, опц. `VK_*`.
 
 ## Local (Compose)
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis rabbitmq core-api api-gateway
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis rabbitmq core-api api-gateway transcription llm
 ./deploy/db/restore.sh
 ```
-
-Place a dump under `deploy/db/backups/` (gitignored):
-
-- preferred: `tovarishch_20260720_174953.dump`
-- fallback: `tovarishch_20260720_174953_full.sql`
-
-Schema reference (committed): [`docs/database/`](../../docs/database/).
-
-## HTTP
-
-Proxied by `api-gateway` at `/api/v1/*`:
-
-| Method | Path |
-|--------|------|
-| POST | `/auth/login`, `/auth/refresh`, `/auth/logout` |
-| GET | `/me` |
-| GET | `/workspaces`, `/workspaces/{id}/folders`, `/workspaces/{id}/documents` |
-| GET | `/documents/{id}` |
-| GET | `/health` |
 
 ## Tests
 
 ```bash
 cd services/core-api
-uv sync
+uv sync --all-extras
 uv run pytest
 uv run ruff check .
-uv run mypy . --strict
+uv run mypy src/core_api/events.py src/core_api/outbox.py --strict
 ```
