@@ -1,12 +1,24 @@
-"""telegram-bot settings."""
+"""telegram-bot settings — Telegram Bot API + LogBook API gateway."""
 
 from logbook_common.settings import BaseServiceSettings
 
 
 class Settings(BaseServiceSettings):
-    """Service configuration."""
+    """Service configuration for Telegram bot worker."""
 
     service_name: str = "telegram-bot"
+
+    # Telegram Bot API
+    telegram_bot_token: str = ""
+    telegram_proxy: str | None = None
+
+    # LogBook API (internal Docker network)
+    api_gateway_url: str = "http://api-gateway:8000"
+    public_app_url: str = "https://app.log-book.tech"
+
+    # Polling / fallback
+    polling_fallback_seconds: int = 300  # fallback every 5 min
+    polling_interval: int = 15  # legacy compat
 
 
 def get_settings() -> Settings:
