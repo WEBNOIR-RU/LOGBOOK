@@ -327,8 +327,6 @@ async def test_remove_owner_forbidden(client: AsyncClient) -> None:
     assert response.status_code == 400
 
 
-
-
 @pytest.mark.asyncio
 async def test_leave_folder(client: AsyncClient) -> None:
     owner = _user()
@@ -380,6 +378,7 @@ async def test_leave_folder_owner_forbidden(client: AsyncClient) -> None:
 
     response = await client.post("/api/v1/folders/5/leave")
     assert response.status_code == 400
+
 
 @pytest.mark.asyncio
 async def test_create_folder(client: AsyncClient) -> None:
