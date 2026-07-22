@@ -43,7 +43,7 @@ POST /workspaces/{id}/documents (multipart audio)
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis rabbitmq core-api api-gateway transcription llm
-./deploy/db/restore.sh
+# Empty DB: core-api runs `alembic upgrade head` (baseline DDL + seeds).
 ```
 
 ## Tests

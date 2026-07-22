@@ -17,9 +17,10 @@ logbook/
 │   └── common/           # Python shared code (settings, messaging)
 ├── deploy/               # Deployment artifacts (how we ship)
 │   ├── docker/           # Dockerfiles
-│   ├── db/               # Postgres restore scripts / dumps
-│   └── rabbitmq/         # Broker conf (+ definitions policies)
-├── docs/                 # Human docs / runbooks / DB schema
+│   ├── nginx/            # Host edge TLS examples
+│   ├── rabbitmq/         # Broker conf (+ definitions policies)
+│   └── scripts/          # Prod deploy / remote CD
+├── docs/                 # Human docs / runbooks
 ├── docker-compose.yml
 ├── docker-compose.dev.yml
 └── docker-compose.prod.yml
@@ -32,7 +33,7 @@ logbook/
 | **apps** | User-facing applications |
 | **services** | Backend microservices / workers |
 | **libs** | Reusable libraries imported by services |
-| **deploy** | Packaging & runtime wiring (Docker, broker, DB) — not business logic |
+| **deploy** | Packaging & runtime wiring (Docker, broker) — not business logic |
 | **docs** | Documentation |
 
 ## Networks (runtime)

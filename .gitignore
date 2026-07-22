@@ -58,6 +58,8 @@ Desktop.ini
 # Docker
 *.pid
 
-# Database backups with PII (never commit)
-deploy/db/backups/*
-!deploy/db/backups/.gitkeep
+# Database dumps / SQL snapshots (never commit — PII / prod data)
+*.dump
+**/tovarishch_*.sql
+**/tovarishch_*.dump
+deploy/db/backups/

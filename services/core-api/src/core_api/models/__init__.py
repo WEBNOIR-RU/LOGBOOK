@@ -1,4 +1,4 @@
-"""ORM models package — 1:1 with tovarishch DATABASE_SCHEMA.md."""
+"""ORM models package for core-api domain tables."""
 
 from core_api.models.auth import (
     AlembicVersion,
