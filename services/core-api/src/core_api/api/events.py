@@ -58,7 +58,7 @@ async def event_stream(
         finally:
             with contextlib.suppress(Exception):
                 await pubsub.unsubscribe(channel)
-                await pubsub.aclose()
+                await pubsub.close()
 
     return StreamingResponse(
         _generate(),
