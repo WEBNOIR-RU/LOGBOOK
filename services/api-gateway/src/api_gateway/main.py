@@ -49,7 +49,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.redis = redis.from_url(settings.redis_url, decode_responses=True)
     app.state.http = httpx.AsyncClient(
         base_url=settings.core_api_url.rstrip("/"),
-        timeout=httpx.Timeout(60.0),
+        # Large multipart audio uploads need a long write/read window.
+        timeout=httpx.Timeout(300.0, connect=10.0),
         follow_redirects=False,
     )
 

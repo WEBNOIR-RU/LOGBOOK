@@ -1,0 +1,65 @@
+# Host nginx — single public entry for LOGBOOK.
+#
+# Traffic: Internet :443 → this server → 127.0.0.1:8088 (Docker web)
+# Docker web already proxies /api/ → api-gateway on the internal edge network.
+#
+# Setup (as root):
+#   1. In /opt/logbook/.env set:
+#        PROD_WEB_PORT=8088
+#        PUBLIC_APP_URL=https://your.domain.example
+#        VK_REDIRECT_URI=https://your.domain.example/api/v1/auth/vk/callback
+#        VK_FRONTEND_COMPLETE_URL=https://your.domain.example/auth/vk/complete
+#   2. Recreate web: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d web
+#   3. Copy this file to /etc/nginx/sites-available/logbook
+#      replace your.domain.example
+#   4. ln -s /etc/nginx/sites-available/logbook /etc/nginx/sites-enabled/
+#   5. certbot --nginx -d your.domain.example
+#   6. ufw allow 22,80,443 — do NOT open 8088/8000 to the world
+#
+# See also: docs/runbooks/prod.md , docs/runbooks/cicd.md §10
+
+upstream logbook_web {
+    server 127.0.0.1:8088;
+    keepalive 16;
+}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name your.domain.example;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/html;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name your.domain.example;
+
+    # Managed by certbot (or paste paths manually):
+    # ssl_certificate     /etc/letsencrypt/live/your.domain.example/fullchain.pem;
+    # ssl_certificate_key /etc/letsencrypt/live/your.domain.example/privkey.pem;
+    # include /etc/letsencrypt/options-ssl-nginx.conf;
+    # ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+
+    client_max_body_size 100m;
+
+    location / {
+        proxy_pass http://logbook_web;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Connection "";
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+        proxy_request_buffering off;
+    }
+}

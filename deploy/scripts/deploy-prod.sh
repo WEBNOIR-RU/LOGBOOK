@@ -14,8 +14,8 @@
 #
 # Env:
 #   COMPOSE_PROJECT_NAME  default: logbook
-#   DEPLOY_HEALTH_URL     default: http://127.0.0.1:${PROD_GATEWAY_PORT:-8000}/health
-#   DEPLOY_WEB_HEALTH_URL default: http://127.0.0.1:${PROD_WEB_PORT:-80}/health
+#   DEPLOY_HEALTH_URL     optional override; default = in-container gateway /health
+#   DEPLOY_WEB_HEALTH_URL default: http://127.0.0.1:${PROD_WEB_PORT:-8088}/health
 #   DEPLOY_WAIT_TIMEOUT   default: 180
 
 set -euo pipefail
@@ -40,13 +40,12 @@ COMPOSE=(
   docker compose
   -f docker-compose.yml
   -f docker-compose.prod.yml
-  --profile web
 )
 
 WAIT_TIMEOUT="${DEPLOY_WAIT_TIMEOUT:-180}"
-GATEWAY_PORT="${PROD_GATEWAY_PORT:-8000}"
-WEB_PORT="${PROD_WEB_PORT:-80}"
-HEALTH_URL="${DEPLOY_HEALTH_URL:-http://127.0.0.1:${GATEWAY_PORT}/health}"
+WEB_PORT="${PROD_WEB_PORT:-8088}"
+# Gateway is not published on the host in prod — probe inside the container unless overridden.
+HEALTH_URL="${DEPLOY_HEALTH_URL:-}"
 WEB_HEALTH_URL="${DEPLOY_WEB_HEALTH_URL:-http://127.0.0.1:${WEB_PORT}/health}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -131,6 +130,21 @@ wait_http() {
   return 1
 }
 
+wait_gateway_internal() {
+  local i
+  for i in $(seq 1 60); do
+    if "${COMPOSE[@]}" exec -T api-gateway \
+      python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)" \
+      >/dev/null 2>&1; then
+      echo "gateway health OK (in-container)"
+      return 0
+    fi
+    sleep 3
+  done
+  echo "gateway health FAILED (in-container)" >&2
+  return 1
+}
+
 post_deploy_health() {
   local services=("$@")
   local need_gateway=0
@@ -145,11 +159,36 @@ post_deploy_health() {
   done
 
   if [[ "${need_gateway}" -eq 1 ]]; then
-    wait_http "${HEALTH_URL}" "gateway health"
+    if [[ -n "${HEALTH_URL}" ]]; then
+      wait_http "${HEALTH_URL}" "gateway health"
+    else
+      wait_gateway_internal
+    fi
   fi
   if [[ "${need_web}" -eq 1 ]]; then
     wait_http "${WEB_HEALTH_URL}" "web health"
+    assert_web_production
   fi
+}
+
+assert_web_production() {
+  local cid cmd mode
+  cid="$("${COMPOSE[@]}" ps -q web 2>/dev/null || true)"
+  if [[ -z "${cid}" ]]; then
+    echo "web container not running" >&2
+    return 1
+  fi
+  cmd="$(docker inspect -f '{{json .Config.Cmd}}' "${cid}")"
+  mode="$(docker inspect -f '{{index .Config.Labels "logbook.web.mode"}}' "${cid}" 2>/dev/null || true)"
+  if [[ "${cmd}" != *nginx* ]]; then
+    echo "web is not nginx production image (Cmd=${cmd}). Refusing Vite/dev frontend on prod." >&2
+    return 1
+  fi
+  if [[ -n "${mode}" && "${mode}" != "production" ]]; then
+    echo "web label logbook.web.mode=${mode} (expected production)" >&2
+    return 1
+  fi
+  echo "web production OK (nginx, label=${mode:-unset})"
 }
 
 deploy_services() {

@@ -26,6 +26,11 @@ const proxyTarget =
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    sourcemap: false,
+    target: "es2022",
+    cssCodeSplit: true,
+  },
   server: {
     host: "0.0.0.0",
     port: 5173,

@@ -9,8 +9,8 @@ import tempfile
 logger = logging.getLogger("transcription.audio")
 
 MAX_CHUNK_BYTES = 16 * 1024 * 1024  # 16 MB raw → ~21 MB base64
-# AMQP payload budget (raw audio after base64 decode)
-MAX_AUDIO_BYTES = 12 * 1024 * 1024
+# Whole-file cap before chunking (aligned with core-api / nginx).
+MAX_AUDIO_BYTES = 100 * 1024 * 1024
 
 
 def split_audio(data: bytes, ext: str) -> tuple[list[bytes], str]:

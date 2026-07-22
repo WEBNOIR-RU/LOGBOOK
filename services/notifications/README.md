@@ -17,11 +17,13 @@
 |------------|------------|
 | `PUBLIC_APP_URL` | Базовый URL UI для кнопок «Принять» / «Отклонить» |
 | `SMTP_HOST` | SMTP-сервер (пустой = email не отправляется) |
-| `SMTP_PORT` | Обычно `587` (STARTTLS) или `465` (SSL) |
-| `SMTP_USER` / `SMTP_PASSWORD` | Учётка SMTP |
-| `SMTP_FROM_AUTH` | From для OTP (регистрация / смена email) |
-| `SMTP_FROM_NOTIFY` | From для инвайтов и уведомлений |
-| `SMTP_USE_TLS` / `SMTP_USE_SSL` | TLS mode |
+| `SMTP_PORT` | Обычно `465` (SSL) или `587` (STARTTLS) |
+| `SMTP_USE_SSL` / `SMTP_USE_TLS` | Для 465: SSL=true, TLS=false |
+| `MAIL_LOGIN_AUTH` / `MAIL_PASSWORD_AUTH` | Ящик OTP (регистрация) |
+| `MAIL_LOGIN_NOTIFY` / `MAIL_PASSWORD_NOTIFY` | Ящик инвайтов / уведомлений |
+
+Пароли со спецсимволами (в т.ч. начинающиеся с `=`) пишите в кавычках:
+`MAIL_PASSWORD_AUTH="=secret"`.
 
 Источник команд: outbox `core-api` после инвайтов / OTP.
 

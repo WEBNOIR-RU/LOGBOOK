@@ -19,17 +19,19 @@ async def send_email(
     subject: str,
     text_body: str,
     html_body: str,
-    from_addr: str,
+    login: str,
+    password: str,
 ) -> bool:
     """Send a multipart text/HTML email.
 
     Args:
-        settings: Service settings with SMTP credentials.
+        settings: Service settings with SMTP host / TLS.
         to: Recipient address.
         subject: Subject line.
         text_body: Plain-text fallback.
         html_body: HTML body.
-        from_addr: From header (auth vs notify mailbox).
+        login: SMTP mailbox login (also used as From).
+        password: SMTP mailbox password.
 
     Returns:
         True when the message was accepted by the SMTP server.
@@ -40,13 +42,22 @@ async def send_email(
     """
     if not settings.smtp_configured:
         logger.warning(
-            "smtp_skipped reason=not_configured to=%s subject=%s from=%s",
+            "smtp_skipped reason=not_configured to=%s subject=%s login=%s",
             to,
             subject,
-            from_addr,
+            login or "(empty)",
         )
         return False
 
+    if not login.strip():
+        logger.warning(
+            "smtp_skipped reason=empty_login to=%s subject=%s",
+            to,
+            subject,
+        )
+        return False
+
+    from_addr = Settings.from_header(login)
     message = EmailMessage()
     message["From"] = from_addr
     message["To"] = to
@@ -66,8 +77,8 @@ async def send_email(
         message,
         hostname=settings.smtp_host,
         port=settings.smtp_port,
-        username=settings.smtp_user or None,
-        password=settings.smtp_password or None,
+        username=login,
+        password=password or None,
         start_tls=settings.smtp_use_tls and not settings.smtp_use_ssl,
         use_tls=settings.smtp_use_ssl,
     )

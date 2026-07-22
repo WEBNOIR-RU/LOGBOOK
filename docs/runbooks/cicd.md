@@ -186,13 +186,18 @@ chown deploy:deploy /opt/logbook/.env
 chmod 600 /opt/logbook/.env
 ```
 
-Значения с пробелами — **в кавычках**:
+Значения с пробелами и «опасными» символами — **в двойных кавычках**:
 
 ```env
 VK_SCOPE="email vkid.personal_info"
+# пароль, начинающийся с '='
+MAIL_PASSWORD_AUTH="=your-actual-password"
+# символ $ в пароле — удваивать для Docker Compose (иначе `$mbE` станет пустой подстановкой)
+MAIL_PASSWORD_NOTIFY="xx$$mbEyy"
 ```
 
-Не делайте `source .env` в bash — Compose читает `.env` сам.  
+Compose предупреждение `The "mbE" variable is not set` = в `.env` есть `$mbE` без экранирования.  
+Не делайте `source .env` в bash — Compose читает `.env` сам.
 Смена портов (`PROD_WEB_PORT` и т.п.) применяется только после **пересоздания** контейнера:
 
 ```bash
@@ -204,11 +209,11 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile web \
 
 ```bash
 grep PROD_WEB_PORT /opt/logbook/.env
-docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile web ps
-# в PORTS должно быть, например: 0.0.0.0:8088->80/tcp
+docker compose -f docker-compose.yml -f docker-compose.prod.yml ps
+# в PORTS должно быть: 127.0.0.1:8088->80/tcp
 ```
 
-Если хостовый nginx уже занял `:80`, задайте другой порт, например `PROD_WEB_PORT=8088`, и открывайте `http://IP:8088`.
+Docker `web` слушает только loopback. Снаружи — хостовый nginx/caddy на 80/443 → `127.0.0.1:8088` ([deploy/nginx/host-edge.conf.example](../../deploy/nginx/host-edge.conf.example)).
 
 ### Что делать от root, а что от deploy
 
@@ -248,13 +253,12 @@ ufw default allow outgoing
 ufw allow OpenSSH
 ufw allow 80/tcp
 ufw allow 443/tcp
-# api-gateway с хоста наружу нужен только если не идёте через web/nginx:
-# ufw allow 8000/tcp
+# не открывайте 8088 (Docker web) и 8000 (gateway) наружу — только loopback / Docker network
 ufw enable
 ufw status
 ```
 
-В prod UI (`web`) проксирует `/api/` на `api-gateway` внутри Docker-сети — снаружи достаточно **80/443**.
+В prod UI (`web`) проксирует `/api/` на `api-gateway` внутри Docker-сети — снаружи достаточно **80/443** на хосте.
 
 ---
 
@@ -297,26 +301,26 @@ nano .env
 | `RABBITMQ_PASSWORD` / `RABBITMQ_URL` | пароль брокера |
 | `ROUTERAI_API_KEY` | транскрипция (Whisper) |
 | `DEEPSEEK_API_KEY` | LLM-отчёты (официальный DeepSeek) |
-| `PUBLIC_APP_URL` | URL фронта для кнопок в письмах |
-| `SMTP_FROM_AUTH` / `SMTP_FROM_NOTIFY` | From: OTP vs уведомления |
-| `SMTP_*` (host/user/…) | SMTP-сервер |
+| `PUBLIC_APP_URL` | URL фронта для кнопок в письмах (`https://…`) |
+| `MAIL_LOGIN_AUTH` / `MAIL_PASSWORD_AUTH` | ящик OTP |
+| `MAIL_LOGIN_NOTIFY` / `MAIL_PASSWORD_NOTIFY` | ящик уведомлений |
+| `SMTP_HOST` / `SMTP_PORT` (часто 465) | SMTP-сервер |
 | `VK_*` | OAuth, если используете |
 | `ENVIRONMENT` | `production` |
-| `PROD_WEB_PORT` | порт UI на хосте (`80`, или `8088` если 80 занят nginx) |
-| `PROD_GATEWAY_PORT` | обычно `8000` (можно не публиковать наружу) |
+| `PROD_WEB_PORT` | loopback-порт Docker web (`8088`); хост-nginx → сюда |
 | `VK_REDIRECT_URI` / `VK_FRONTEND_COMPLETE_URL` | публичные URL вашего домена |
 
 Первый подъём стека:
 
 ```bash
 chmod +x deploy/scripts/*.sh
-docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile web up -d --build
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 # или
 ./deploy/scripts/deploy-prod.sh ALL
 
-curl -sS "http://127.0.0.1:${PROD_WEB_PORT:-80}/health"
-curl -sS "http://127.0.0.1:${PROD_GATEWAY_PORT:-8000}/health"
-docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile web ps
+curl -sS "http://127.0.0.1:${PROD_WEB_PORT:-8088}/health"
+curl -sS "http://127.0.0.1:${PROD_WEB_PORT:-8088}/api/v1/status"
+docker compose -f docker-compose.yml -f docker-compose.prod.yml ps
 ```
 
 ---
@@ -388,29 +392,42 @@ git pull --ff-only
 
 ---
 
-## 10. HTTPS (рекомендуется)
+## 10. HTTPS — одна точка входа (хостовый nginx)
 
-Проще всего — Caddy или Nginx на хосте как reverse proxy на `web:80`, либо отдельный контейнер.
+Схема: **интернет → хост :443 → `127.0.0.1:8088` (Docker `web`)**.  
+`api-gateway` с хоста не публикуется; UI ходит в API через `/api/` внутри контейнера `web`.
 
-Пример с Caddy на хосте:
+Готовый конфиг: [`deploy/nginx/host-edge.conf.example`](../../deploy/nginx/host-edge.conf.example).
 
 ```bash
-apt-get install -y caddy
+# в /opt/logbook/.env
+PROD_WEB_PORT=8088
+PUBLIC_APP_URL=https://your.domain.example
+VK_REDIRECT_URI=https://your.domain.example/api/v1/auth/vk/callback
+VK_FRONTEND_COMPLETE_URL=https://your.domain.example/auth/vk/complete
+
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --force-recreate web
+
+# как root
+cp /opt/logbook/deploy/nginx/host-edge.conf.example /etc/nginx/sites-available/logbook
+# замените your.domain.example
+ln -sf /etc/nginx/sites-available/logbook /etc/nginx/sites-enabled/
+nginx -t && systemctl reload nginx
+certbot --nginx -d your.domain.example
+
+ufw allow OpenSSH
+ufw allow 80/tcp
+ufw allow 443/tcp
+# не открывайте 8088/8000 наружу
 ```
 
-`/etc/caddy/Caddyfile`:
+Альтернатива — Caddy:
 
 ```text
 your.domain.example {
-    reverse_proxy 127.0.0.1:80
+    reverse_proxy 127.0.0.1:8088
 }
 ```
-
-```bash
-systemctl reload caddy
-```
-
-Тогда в `.env` выставьте `VK_*` и фронтовые URL на `https://your.domain.example`.
 
 ---
 
@@ -423,8 +440,8 @@ systemctl reload caddy
 - [ ] `./deploy/scripts/deploy-prod.sh ALL` уже поднимал стек вручную
 - [ ] SSH-ключ CI в `authorized_keys`, `docker ps` по SSH ок
 - [ ] Environment `production` + secrets в GitHub
-- [ ] Firewall: 22 + порты web/gateway (или 80/443 через reverse proxy)
-- [ ] (Опционально) HTTPS и домен
+- [ ] Firewall: 22 + 80/443 (не открывать 8088/8000 наружу)
+- [ ] (Опционально) HTTPS: `deploy/nginx/host-edge.conf.example` + certbot
 
 Шпаргалка по пользователю: [§ 3.1](#31-шпаргалка-как-зайти-и-что-делать-под-deploy).
 

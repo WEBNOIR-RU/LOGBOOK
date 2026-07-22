@@ -13,20 +13,34 @@ class Settings(BaseServiceSettings):
     # Public web origin for CTA links in emails (no trailing slash).
     public_app_url: str = "http://localhost:5173"
 
+    # Shared SMTP server (typical: port 465 + SSL, or 587 + STARTTLS).
     smtp_host: str = ""
-    smtp_port: int = 587
-    smtp_user: str = ""
-    smtp_password: str = ""
-    # Shared SMTP; From addresses are split by purpose (auth vs notifications).
-    smtp_from_auth: str = "LOGBOOK <noreply@logbook.local>"
-    smtp_from_notify: str = "LOGBOOK <notify@logbook.local>"
-    smtp_use_tls: bool = True
-    smtp_use_ssl: bool = False
+    smtp_port: int = 465
+    smtp_use_tls: bool = False
+    smtp_use_ssl: bool = True
+
+    # Registration / email-change OTP mailbox
+    mail_login_auth: str = ""
+    mail_password_auth: str = ""
+
+    # Invites / product notifications mailbox
+    mail_login_notify: str = ""
+    mail_password_notify: str = ""
 
     @property
     def smtp_configured(self) -> bool:
         """Return True when SMTP host is set (email delivery enabled)."""
         return bool(self.smtp_host.strip())
+
+    @staticmethod
+    def from_header(login: str) -> str:
+        """Build a From header from a mailbox login."""
+        addr = login.strip()
+        if not addr:
+            return "LOGBOOK <noreply@logbook.local>"
+        if "<" in addr:
+            return addr
+        return f"LOGBOOK <{addr}>"
 
 
 @lru_cache

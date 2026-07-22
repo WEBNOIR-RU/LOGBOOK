@@ -1,5 +1,6 @@
 COMPOSE_DEV = docker compose -f docker-compose.yml -f docker-compose.dev.yml
-COMPOSE_PROD = docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile web
+# Prod overlay resets web profiles — frontend is always nginx production.
+COMPOSE_PROD = docker compose -f docker-compose.yml -f docker-compose.prod.yml
 
 .PHONY: up-dev down-dev logs-dev up-prod down-prod logs-prod lint test sync env db-migrate db-migrate-prod ci deploy-prod
 

@@ -14,10 +14,15 @@ import {
 import type { Document } from "../../types";
 import { Icon } from "../ui/Icon";
 import { Modal } from "../ui/Modal";
+import { Skeleton } from "../ui/Skeleton";
 
 type DocTab = "report" | "transcription";
 
 const toolbarEase = [0.2, 1, 0.2, 1] as const;
+
+function isPipelinePending(status?: string): boolean {
+  return status === "uploaded" || status === "processing";
+}
 
 const toolbarItemMotion = {
   initial: { opacity: 0, scale: 0.88, x: 8 },
@@ -58,11 +63,83 @@ function speakerInitials(name: string): string {
 }
 
 function ReportArticle({ html }: { html: string }) {
+  if (!html.trim()) {
+    return (
+      <div className="flex h-full min-h-[240px] items-center justify-center px-6 text-center">
+        <p className="text-[12px] text-on-surface-variant opacity-55">
+          Отчёт для этого файла пока отсутствует.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <article
       className="report-article px-4 py-5 min-[1920px]:px-5 min-[1920px]:py-6"
       dangerouslySetInnerHTML={{ __html: html }}
     />
+  );
+}
+
+function AnalyzingPanel({
+  title,
+  subtitle,
+}: {
+  title: string;
+  subtitle: string;
+}) {
+  return (
+    <div
+      className="flex min-h-full flex-col px-4 py-5 min-[1920px]:px-5 min-[1920px]:py-6"
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+    >
+      <div className="mb-6 flex items-start gap-3">
+        <motion.div
+          className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-container text-on-surface-variant"
+          animate={{ rotate: 360 }}
+          transition={{ duration: 1.4, ease: "linear", repeat: Infinity }}
+          aria-hidden
+        >
+          <Icon name="progress_activity" className="text-[18px]" />
+        </motion.div>
+        <div className="min-w-0">
+          <motion.p
+            className="text-[13px] font-bold text-on-surface"
+            animate={{ opacity: [0.72, 1, 0.72] }}
+            transition={{ duration: 2.2, ease: "easeInOut", repeat: Infinity }}
+          >
+            {title}
+          </motion.p>
+          <p className="mt-1 text-[11px] leading-relaxed text-on-surface-variant opacity-65">
+            {subtitle}
+          </p>
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        <Skeleton className="h-3 w-28" />
+        <Skeleton className="h-5 w-[72%]" />
+        <div className="space-y-2.5 pt-1">
+          <Skeleton className="h-3 w-full" />
+          <Skeleton className="h-3 w-[94%]" />
+          <Skeleton className="h-3 w-[88%]" />
+          <Skeleton className="h-3 w-[61%]" />
+        </div>
+        <div className="space-y-2.5 pt-3">
+          <Skeleton className="h-3 w-24" />
+          <Skeleton className="h-3 w-full" />
+          <Skeleton className="h-3 w-[90%]" />
+          <Skeleton className="h-3 w-[76%]" />
+        </div>
+        <div className="space-y-2.5 pt-3">
+          <Skeleton className="h-3 w-32" />
+          <Skeleton className="h-3 w-[85%]" />
+          <Skeleton className="h-3 w-[70%]" />
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -339,6 +416,16 @@ export function DocumentView({
   const tabsId = useId();
 
   const reportHtml = markdownToReportHtml(document.reportMarkdown ?? "");
+  const hasReport = Boolean(document.reportMarkdown?.trim());
+  const hasTranscription = Boolean(document.transcription?.trim());
+  const pipelinePending = isPipelinePending(document.apiStatus);
+  const reportAnalyzing = pipelinePending && !hasReport;
+  const transcriptionAnalyzing = pipelinePending && !hasTranscription;
+  const statusLabel = reportAnalyzing
+    ? "Анализ"
+    : transcriptionAnalyzing && tab === "transcription"
+      ? "Анализ"
+      : document.tag;
 
   useEffect(() => {
     setTab("report");
@@ -347,6 +434,7 @@ export function DocumentView({
   }, [document.id, document.reportMarkdown]);
 
   const startEditing = () => {
+    if (reportAnalyzing) return;
     setEditorHtml(markdownToReportHtml(document.reportMarkdown ?? ""));
     setIsEditing(true);
     setTab("report");
@@ -460,12 +548,24 @@ export function DocumentView({
             </h1>
             <div className="flex h-3.5 items-center gap-1.5 min-[1920px]:h-4">
               <p className="min-w-0 truncate text-[9px] font-medium uppercase tracking-[0.12em] text-on-surface-variant opacity-50 min-[1920px]:text-[10px]">
-                {document.tag}
+                {statusLabel}
                 {folderTitle ? ` · ${folderTitle}` : ""}
                 {" · "}
                 {document.dateLabel}
               </p>
               <AnimatePresence initial={false}>
+                {pipelinePending && (
+                  <motion.span
+                    key="analyzing-label"
+                    initial={{ opacity: 0, scale: 0.92 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.92 }}
+                    transition={{ duration: 0.2, ease: toolbarEase }}
+                    className="shrink-0 rounded-full bg-secondary-container px-1.5 text-[8px] font-light leading-[14px] text-secondary min-[1920px]:text-[9px] min-[1920px]:leading-[16px]"
+                  >
+                    идёт анализ
+                  </motion.span>
+                )}
                 {isEditing && (
                   <motion.span
                     key="editing-label"
@@ -539,7 +639,10 @@ export function DocumentView({
               type="button"
               layout
               onClick={downloadCurrent}
-              disabled={isEditing}
+              disabled={
+                isEditing ||
+                (tab === "report" ? reportAnalyzing || !hasReport : transcriptionAnalyzing || !hasTranscription)
+              }
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border-muted bg-white transition-colors hover:bg-surface-container disabled:opacity-40 min-[1920px]:h-9 min-[1920px]:w-9"
               aria-label={
                 tab === "report" ? "Скачать отчёт" : "Скачать транскрибацию"
@@ -583,7 +686,8 @@ export function DocumentView({
                     key="edit-start"
                     type="button"
                     onClick={startEditing}
-                    className="flex h-8 shrink-0 items-center gap-1 rounded-full border border-border-muted bg-white px-3 text-[10px] font-bold transition-colors hover:bg-surface-container min-[1920px]:h-9 min-[1920px]:px-3.5 min-[1920px]:text-[11px]"
+                    disabled={reportAnalyzing || !hasReport}
+                    className="flex h-8 shrink-0 items-center gap-1 rounded-full border border-border-muted bg-white px-3 text-[10px] font-bold transition-colors hover:bg-surface-container disabled:opacity-40 min-[1920px]:h-9 min-[1920px]:px-3.5 min-[1920px]:text-[11px]"
                     {...toolbarItemMotion}
                   >
                     <Icon name="pencil" className="text-[14px]" />
@@ -605,7 +709,13 @@ export function DocumentView({
         >
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
-              key={`${tab}-${isEditing ? "edit" : "view"}`}
+              key={`${tab}-${
+                isEditing
+                  ? "edit"
+                  : (tab === "report" ? reportAnalyzing : transcriptionAnalyzing)
+                    ? "analyzing"
+                    : "view"
+              }`}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
@@ -619,9 +729,19 @@ export function DocumentView({
                     html={editorHtml}
                     onChangeHtml={setEditorHtml}
                   />
+                ) : reportAnalyzing ? (
+                  <AnalyzingPanel
+                    title="Готовим отчёт"
+                    subtitle="Распознаём речь и собираем протокол. Это может занять пару минут — экран обновится сам."
+                  />
                 ) : (
                   <ReportArticle html={reportHtml} />
                 )
+              ) : transcriptionAnalyzing ? (
+                <AnalyzingPanel
+                  title="Готовим транскрибацию"
+                  subtitle="Идёт распознавание речи. Текст появится здесь автоматически."
+                />
               ) : (
                 <TranscriptionTimeline raw={document.transcription ?? ""} />
               )}

@@ -29,7 +29,7 @@ Payload: `document_id`, `filename`, и **`storage_key`** (предпочтите
 
 Аудио по `storage_key` читается из shared `MEDIA_ROOT` (volume с `core-api`).
 
-Лимит: ~12 MB. Результат — event с `ok`, `text`, `language`, `elapsed`, `chunks`.
+Лимит: ~100 MB (чанкование для RouterAI). Результат — event с `ok`, `text`, `language`, `elapsed`, `chunks`.
 
 ```bash
 # debug (base64); в проде команды идут из core-api outbox со storage_key

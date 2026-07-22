@@ -23,8 +23,8 @@ from core_api.settings import Settings
 
 logger = logging.getLogger("core-api.documents")
 
-# ~12 MB — matches transcription worker limit
-MAX_UPLOAD_BYTES = 12 * 1024 * 1024
+# Matches transcription worker limit (chunked ASR for large files).
+MAX_UPLOAD_BYTES = 100 * 1024 * 1024
 
 
 def _utcnow() -> datetime:

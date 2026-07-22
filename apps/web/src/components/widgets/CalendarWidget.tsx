@@ -343,28 +343,44 @@ export function CalendarWidget({
         >
           {previewEvent || previewRecord ? (
             <>
-              <div className="flex min-h-0 items-start gap-2">
-                <div
-                  className={[
-                    "mt-1 h-1.5 w-1.5 shrink-0 rounded-full",
-                    previewEvent
-                      ? "bg-accent-blue"
-                      : previewRecord?.kind === "protocol"
+              {previewRecord && !previewEvent ? (
+                <button
+                  type="button"
+                  onClick={() => onOpenDayRecord?.(previewRecord)}
+                  className="-mx-1 flex min-h-0 w-[calc(100%+0.5rem)] items-start gap-2 rounded-lg px-1 py-0.5 text-left transition-colors hover:bg-accent-blue/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue/40"
+                >
+                  <div
+                    className={[
+                      "mt-1 h-1.5 w-1.5 shrink-0 rounded-full",
+                      previewRecord.kind === "protocol"
                         ? "bg-accent-blue"
                         : "bg-accent-emerald",
-                  ].join(" ")}
-                />
-                <div className="min-w-0">
-                  <p className="truncate text-[11px] font-bold leading-snug min-[1800px]:text-[12px]">
-                    {previewEvent?.title ?? previewRecord?.title}
-                  </p>
-                  <p className="truncate text-[10px] text-on-surface/50">
-                    {previewEvent
-                      ? `${previewEvent.time} • ${previewEvent.status}`
-                      : previewRecord?.tag ?? "Запись"}
-                  </p>
+                    ].join(" ")}
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate text-[11px] font-bold leading-snug min-[1800px]:text-[12px]">
+                      {previewRecord.title}
+                    </p>
+                    <p className="truncate text-[10px] text-on-surface/50">
+                      {previewRecord.tag ?? "Запись"}
+                    </p>
+                  </div>
+                </button>
+              ) : (
+                <div className="flex min-h-0 items-start gap-2">
+                  <div className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-accent-blue" />
+                  <div className="min-w-0">
+                    <p className="truncate text-[11px] font-bold leading-snug min-[1800px]:text-[12px]">
+                      {previewEvent?.title}
+                    </p>
+                    <p className="truncate text-[10px] text-on-surface/50">
+                      {previewEvent
+                        ? `${previewEvent.time} • ${previewEvent.status}`
+                        : null}
+                    </p>
+                  </div>
                 </div>
-              </div>
+              )}
               <div className="flex h-5 items-center">
                 {hasMultipleItems ? (
                   <button

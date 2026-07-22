@@ -58,6 +58,7 @@ const ICON_MAP: Record<string, string> = {
   speedometer: "speedometer2",
   add: "plus-lg",
   pencil: "pencil",
+  progress_activity: "arrow-repeat",
   undo: "arrow-counterclockwise",
   redo: "arrow-clockwise",
   format_bold: "type-bold",

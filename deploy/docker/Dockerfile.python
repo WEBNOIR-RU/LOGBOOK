@@ -42,8 +42,13 @@ WORKDIR /app
 
 COPY --from=builder --chown=appuser:appuser /app/libs/common /app/libs/common
 COPY --from=builder --chown=appuser:appuser /app/services/${SERVICE_NAME} /app/services/${SERVICE_NAME}
+COPY deploy/docker/docker-entrypoint.sh /docker-entrypoint.sh
+RUN chmod +x /docker-entrypoint.sh \
+    && mkdir -p /data/media \
+    && chown appuser:appuser /data/media
 
-USER appuser
+# Stay root so entrypoint can chown mounted media volumes, then drop to appuser.
+ENTRYPOINT ["/docker-entrypoint.sh"]
 WORKDIR /app/services/${SERVICE_NAME}
 EXPOSE 8000
 

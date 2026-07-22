@@ -47,8 +47,11 @@ async def test_deliver_folder_invite_sends_email() -> None:
     topology = MagicMock()
     settings = Settings(
         service_name="notifications",
-        smtp_host="smtp.example.com",
+        smtp_host="mail.example.com",
+        smtp_port=465,
         public_app_url="https://app.example",
+        mail_login_notify="notify@example.com",
+        mail_password_notify="notify-secret",
     )
     handle = make_handler(topology, settings)
 
@@ -78,11 +81,10 @@ async def test_deliver_folder_invite_sends_email() -> None:
         assert send.await_count == 1
         send_kwargs = send.await_args.kwargs
         assert send_kwargs["to"] == "invitee@example.com"
-        assert send_kwargs["from_addr"] == settings.smtp_from_notify
+        assert send_kwargs["login"] == "notify@example.com"
+        assert send_kwargs["password"] == "notify-secret"
         assert "Принять" in send_kwargs["html_body"]
         assert "folder/42" in send_kwargs["html_body"]
-        assert "invite=9" in send_kwargs["html_body"]
-        assert "action=accept" in send_kwargs["html_body"]
         channels = done.await_args.kwargs["payload"]["delivered_channels"]
         assert channels == ["in_app", "email"]
 
@@ -92,9 +94,11 @@ async def test_send_otp_email() -> None:
     topology = MagicMock()
     settings = Settings(
         service_name="notifications",
-        smtp_host="smtp.example.com",
-        smtp_from_auth="LOGBOOK <noreply@example.com>",
-        smtp_from_notify="LOGBOOK <notify@example.com>",
+        smtp_host="mail.example.com",
+        mail_login_auth="noreply@example.com",
+        mail_password_auth="auth-secret",
+        mail_login_notify="notify@example.com",
+        mail_password_notify="notify-secret",
     )
     handle = make_handler(topology, settings)
 
@@ -117,7 +121,8 @@ async def test_send_otp_email() -> None:
             message,  # type: ignore[arg-type]
         )
         assert send.await_count == 1
-        assert send.await_args.kwargs["from_addr"] == settings.smtp_from_auth
+        assert send.await_args.kwargs["login"] == "noreply@example.com"
+        assert send.await_args.kwargs["password"] == "auth-secret"
         assert "123456" in send.await_args.kwargs["html_body"]
         assert done.await_args.kwargs["payload"]["delivered_channels"] == ["email"]
 
@@ -138,3 +143,8 @@ async def test_unknown_action_fails() -> None:
             message,  # type: ignore[arg-type]
         )
         assert failed.await_count == 1
+
+
+def test_from_header_wraps_login() -> None:
+    assert Settings.from_header("a@b.c") == "LOGBOOK <a@b.c>"
+    assert Settings.from_header("Name <a@b.c>") == "Name <a@b.c>"

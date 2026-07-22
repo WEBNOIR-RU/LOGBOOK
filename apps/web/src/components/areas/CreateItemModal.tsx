@@ -56,6 +56,9 @@ const PROTOCOL_TO_TAG: Record<ProtocolType, DocumentTag> = {
 const MEDIA_ACCEPT =
   "audio/*,video/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.mp4,.webm,.mov,.mkv,.avi";
 
+/** Keep in sync with core-api / transcription / nginx (100 MiB). */
+const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
+
 function isAudioOrVideoFile(file: File): boolean {
   if (file.type.startsWith("audio/") || file.type.startsWith("video/")) {
     return true;
@@ -204,6 +207,12 @@ export function CreateItemModal({
       setAttachedFile(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
       showFileError("Можно прикрепить только аудио или видео");
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setAttachedFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      showFileError("Файл слишком большой (макс. 100 МБ)");
       return;
     }
     setFileError(null);

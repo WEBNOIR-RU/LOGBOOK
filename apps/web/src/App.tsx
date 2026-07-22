@@ -378,6 +378,7 @@ function AppLayout() {
 
     let cancelled = false;
     let timer: number | null = null;
+    let previousStatus: string | undefined;
 
     const applyDetail = (mapped: Document) => {
       setDocumentsList((current) =>
@@ -397,6 +398,12 @@ function AppLayout() {
             : doc,
         ),
       );
+      const wasPending =
+        previousStatus === "processing" || previousStatus === "uploaded";
+      if (wasPending && mapped.apiStatus === "ready") {
+        setToastMessage("Отчёт готов");
+      }
+      previousStatus = mapped.apiStatus;
       return mapped.apiStatus === "processing" || mapped.apiStatus === "uploaded";
     };
 
@@ -409,7 +416,7 @@ function AppLayout() {
         if (shouldPoll && !cancelled) {
           timer = window.setTimeout(() => {
             void loadDetail();
-          }, 3000);
+          }, 2500);
         }
       } catch {
         /* keep list item without content */
@@ -423,6 +430,67 @@ function AppLayout() {
       if (timer != null) window.clearTimeout(timer);
     };
   }, [archiveLoadState, selectedDocumentId]);
+
+  useEffect(() => {
+    if (!selectedCompanyDocumentId) return;
+    const numericId = Number(selectedCompanyDocumentId);
+    if (!Number.isFinite(numericId)) return;
+
+    let cancelled = false;
+    let timer: number | null = null;
+    let previousStatus: string | undefined;
+
+    const applyDetail = (mapped: Document) => {
+      setCompanyDocumentsList((current) =>
+        current.map((doc) =>
+          doc.id === mapped.id
+            ? {
+                ...doc,
+                transcription: mapped.transcription,
+                reportMarkdown: mapped.reportMarkdown,
+                title: mapped.title,
+                tag: mapped.tag,
+                dateLabel: mapped.dateLabel,
+                hasReport: mapped.hasReport,
+                apiStatus: mapped.apiStatus,
+                companyFolderId: doc.companyFolderId,
+                areaId: undefined,
+              }
+            : doc,
+        ),
+      );
+      const wasPending =
+        previousStatus === "processing" || previousStatus === "uploaded";
+      if (wasPending && mapped.apiStatus === "ready") {
+        setToastMessage("Отчёт готов");
+      }
+      previousStatus = mapped.apiStatus;
+      return mapped.apiStatus === "processing" || mapped.apiStatus === "uploaded";
+    };
+
+    const loadDetail = async () => {
+      try {
+        const detail = await fetchDocumentDetail(numericId);
+        if (cancelled) return;
+        const mapped = mapDocumentDetail(detail);
+        const shouldPoll = applyDetail(mapped);
+        if (shouldPoll && !cancelled) {
+          timer = window.setTimeout(() => {
+            void loadDetail();
+          }, 2500);
+        }
+      } catch {
+        /* keep list item without content */
+      }
+    };
+
+    void loadDetail();
+
+    return () => {
+      cancelled = true;
+      if (timer != null) window.clearTimeout(timer);
+    };
+  }, [selectedCompanyDocumentId]);
 
   useEffect(() => {
     if (archiveLoadState !== "ready") return;
@@ -1024,6 +1092,12 @@ function AppLayout() {
         const mapped = mapDocumentDetail(created);
         setDocumentsList((current) => [mapped, ...current]);
         setToastMessage("Файл загружен, идёт обработка");
+        const qs = folderFilterQuery();
+        if (mapped.areaId) {
+          navigate(`/folder/${mapped.areaId}/doc/${mapped.id}${qs}`);
+        } else {
+          navigate(`/doc/${mapped.id}${qs}`);
+        }
       } catch (error) {
         const message =
           error instanceof Error ? error.message : "Не удалось загрузить файл";
@@ -1031,7 +1105,7 @@ function AppLayout() {
         throw error instanceof Error ? error : new Error(message);
       }
     },
-    [workspaceId],
+    [folderFilterQuery, navigate, workspaceId],
   );
 
   const handleDeleteFile = useCallback(
@@ -1170,6 +1244,11 @@ function AppLayout() {
           ...current,
         ]);
         setToastMessage("Файл загружен, идёт обработка");
+        if (targetFolderId) {
+          navigate(`/company/folder/${targetFolderId}/doc/${mapped.id}`);
+        } else {
+          navigate(`/company/doc/${mapped.id}`);
+        }
       } catch (error) {
         const message =
           error instanceof Error ? error.message : "Не удалось загрузить файл";
@@ -1177,7 +1256,7 @@ function AppLayout() {
         throw error instanceof Error ? error : new Error(message);
       }
     },
-    [teamCompany],
+    [navigate, teamCompany],
   );
 
   const handleDeleteCompanyFile = useCallback(

@@ -100,7 +100,8 @@ async def _deliver_invite_email(
         subject=subject,
         text_body=text,
         html_body=html,
-        from_addr=settings.smtp_from_notify,
+        login=settings.mail_login_notify,
+        password=settings.mail_password_notify,
     )
 
 
@@ -128,7 +129,8 @@ async def _deliver_otp_email(
         subject=subject,
         text_body=text,
         html_body=html,
-        from_addr=settings.smtp_from_auth,
+        login=settings.mail_login_auth,
+        password=settings.mail_password_auth,
     )
 
 
@@ -200,6 +202,17 @@ def make_handler(
 
             if emailed:
                 channels.append("email")
+                logger.info(
+                    "notification_email_sent notification_id=%s to=%s channels=%s",
+                    notification_id,
+                    payload.get("email"),
+                    channels,
+                )
+            else:
+                logger.warning(
+                    "notification_email_not_sent notification_id=%s reason=skipped_or_unconfigured",
+                    notification_id,
+                )
 
             await publish_action_done(
                 topology,
