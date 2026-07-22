@@ -33,7 +33,13 @@ const CARD_LAYOUT_TRANSITION = {
 type FormMode = "folder" | "file" | null;
 
 type DeleteTarget =
-  | { type: "folder"; id: string; title: string; fileCount: number }
+  | {
+      type: "folder";
+      id: string;
+      title: string;
+      fileCount: number;
+      isLeave: boolean;
+    }
   | { type: "file"; id: string; title: string }
   | null;
 
@@ -57,7 +63,7 @@ interface AreasViewProps {
   onAreaSelect: (areaId: string | null) => void;
   onFolderFilterChange?: (filter: "all" | "shared") => void;
   onCreateFolder: (title: string, subtitle: string, coverUrl?: string) => void;
-  onDeleteFolder: (areaId: string) => void;
+  onDeleteFolder: (areaId: string) => void | Promise<void>;
   onShareFolder: (areaId: string, userId: number, displayName: string) => void;
   onRemoveMember: (areaId: string, memberId: string) => void;
   onEditFolder?: (areaId: string) => void;
@@ -187,11 +193,13 @@ export function AreasView({
 
   const promptDeleteFolder = (areaId: string, areaTitle: string) => {
     const fileCount = documents.filter((doc) => doc.areaId === areaId).length;
+    const area = areas.find((item) => item.id === areaId);
     setDeleteTarget({
       type: "folder",
       id: areaId,
       title: areaTitle,
       fileCount,
+      isLeave: area?.origin === "invited",
     });
   };
 
@@ -210,6 +218,10 @@ export function AreasView({
       return `Удалить «${deleteTarget.title}»? Это действие нельзя отменить.`;
     }
 
+    if (deleteTarget.isLeave) {
+      return `Покинуть «${deleteTarget.title}»? Папка исчезнет из вашего списка.`;
+    }
+
     if (deleteTarget.fileCount > 0) {
       const filesLabel =
         deleteTarget.fileCount === 1
@@ -223,19 +235,39 @@ export function AreasView({
     return `Удалить «${deleteTarget.title}»? Это действие нельзя отменить.`;
   }, [deleteTarget]);
 
+  const deleteModalTitle = useMemo(() => {
+    if (!deleteTarget) return "Удалить элемент?";
+    if (deleteTarget.type === "folder" && deleteTarget.isLeave) {
+      return "Покинуть папку?";
+    }
+    return "Удалить элемент?";
+  }, [deleteTarget]);
+
+  const deleteConfirmLabel = useMemo(() => {
+    if (deleteTarget?.type === "folder" && deleteTarget.isLeave) {
+      return "Покинуть";
+    }
+    return "Удалить";
+  }, [deleteTarget]);
+
   const handleConfirmDelete = () => {
     if (!deleteTarget) return;
+    const target = deleteTarget;
+    closeDeleteModal();
 
-    if (deleteTarget.type === "folder") {
-      onDeleteFolder(deleteTarget.id);
-      if (selectedAreaId === deleteTarget.id) {
-        onAreaSelect(null);
-      }
-    } else {
-      onDeleteFile(deleteTarget.id);
+    if (target.type === "folder") {
+      void Promise.resolve(onDeleteFolder(target.id)).then(() => {
+        if (selectedAreaId === target.id) {
+          onAreaSelect(null);
+        }
+        showToast(
+          target.isLeave ? "Вы покинули папку" : "Успешно удалено",
+        );
+      });
+      return;
     }
 
-    closeDeleteModal();
+    onDeleteFile(target.id);
     showToast("Успешно удалено");
   };
 
@@ -322,7 +354,7 @@ export function AreasView({
 
     if (contextMenu.target.type === "folder") {
       const area = contextMenu.target.area;
-      return [
+      const items: ContextMenuAction[] = [
         {
           id: "open-folder",
           label: "Открыть",
@@ -335,27 +367,34 @@ export function AreasView({
           icon: area.pinned ? "pin_fill" : "pin",
           onSelect: () => onTogglePinFolder(area.id),
         },
-        {
+      ];
+      if (area.origin !== "invited") {
+        items.push({
           id: "share-folder",
           label: "Поделиться",
           icon: "share",
           onSelect: () => setShareAreaId(area.id),
-        },
-        {
-          id: "delete-folder",
-          label: "Удалить",
-          icon: "delete",
-          danger: true,
-          separatorBefore: true,
-          onSelect: () => promptDeleteFolder(area.id, area.title),
-        },
-      ];
+        });
+      }
+      items.push({
+        id: "delete-folder",
+        label: area.origin === "invited" ? "Покинуть" : "Удалить",
+        icon: "delete",
+        danger: true,
+        separatorBefore: true,
+        onSelect: () => promptDeleteFolder(area.id, area.title),
+      });
+      return items;
     }
 
     const doc = contextMenu.target.document;
+    const sourceArea = doc.areaId
+      ? areas.find((area) => area.id === doc.areaId)
+      : null;
+    const canMove = sourceArea?.origin !== "invited";
     const moveTargets: ContextMenuAction[] = [];
 
-    if (doc.areaId) {
+    if (canMove && doc.areaId) {
       moveTargets.push({
         id: "move-home",
         label: "На главную",
@@ -364,14 +403,17 @@ export function AreasView({
       });
     }
 
-    for (const area of areas) {
-      if (area.id === doc.areaId) continue;
-      moveTargets.push({
-        id: `move-${area.id}`,
-        label: area.title,
-        icon: "folder",
-        onSelect: () => onMoveFile(doc.id, area.id),
-      });
+    if (canMove) {
+      for (const area of areas) {
+        if (area.id === doc.areaId) continue;
+        if (area.origin === "invited") continue;
+        moveTargets.push({
+          id: `move-${area.id}`,
+          label: area.title,
+          icon: "folder",
+          onSelect: () => onMoveFile(doc.id, area.id),
+        });
+      }
     }
 
     return [
@@ -505,7 +547,13 @@ export function AreasView({
                     draggedDocumentId !== doc.id
                   }
                   onClick={() => onOpenDocument(doc.id)}
-                  onDragStart={onDragStart}
+                  onDragStart={
+                    (doc.areaId
+                      ? areas.find((area) => area.id === doc.areaId)?.origin
+                      : undefined) === "invited"
+                      ? undefined
+                      : onDragStart
+                  }
                   onDragEnd={onDragEnd}
                   onDragEnter={
                     canMergeOnHome && draggedDocumentId !== doc.id
@@ -579,8 +627,9 @@ export function AreasView({
 
       <DeleteConfirmModal
         open={deleteTarget !== null}
-        title="Удалить элемент?"
+        title={deleteModalTitle}
         description={deleteDescription}
+        confirmLabel={deleteConfirmLabel}
         onClose={closeDeleteModal}
         onConfirm={handleConfirmDelete}
       />

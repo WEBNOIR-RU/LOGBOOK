@@ -19,6 +19,7 @@ from sqlalchemy import text
 from core_api.api import auth as auth_routes
 from core_api.api import calendar as calendar_routes
 from core_api.api import companies as company_routes
+from core_api.api import events as event_routes
 from core_api.api import folders as folder_routes
 from core_api.api import notifications as notification_routes
 from core_api.api import profile as profile_routes
@@ -28,6 +29,7 @@ from core_api.api import workspaces as workspace_routes
 from core_api.db import SessionLocal, engine
 from core_api.events import make_platform_events_handler
 from core_api.outbox import start_outbox_publisher
+from core_api.realtime import close_redis
 from core_api.schemas import HealthResponse
 from core_api.settings import get_settings
 
@@ -77,6 +79,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await outbox_task
 
     await supervisor.stop()
+    await close_redis()
     await engine.dispose()
 
 
@@ -99,6 +102,7 @@ api.include_router(calendar_routes.router)
 api.include_router(folder_routes.router)
 api.include_router(notification_routes.router)
 api.include_router(company_routes.router)
+api.include_router(event_routes.router)
 
 
 @api.get("/health", response_model=HealthResponse)

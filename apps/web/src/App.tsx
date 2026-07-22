@@ -54,6 +54,7 @@ import { PrivacyPage, TermsPage } from "./components/auth/LegalPages";
 import { AuthLayout } from "./components/auth/AuthLayout";
 import { VkCompletePage } from "./components/auth/VkCompletePage";
 import { useDragSession } from "./hooks/useDragSession";
+import { useRealtimeEvents } from "./hooks/useRealtimeEvents";
 import { getAuthSnapshot, subscribeAuth } from "./lib/auth";
 import {
   createCalendarEventApi,
@@ -75,6 +76,7 @@ import {
   fetchNotifications,
   fetchWorkspaces,
   inviteFolderMember,
+  leaveFolder,
   removeFolderMember,
   updateCalendarEventApi,
   type ApiNotification,
@@ -710,8 +712,21 @@ function AppLayout() {
   }, []);
 
   const handleDeleteFolder = useCallback(
-    (deleteAreaId: string) => {
-      setAreasList((current) => current.filter((area) => area.id !== deleteAreaId));
+    async (deleteAreaId: string) => {
+      const area = areasList.find((item) => item.id === deleteAreaId);
+      if (area?.origin === "invited") {
+        const folderId = Number(deleteAreaId);
+        if (Number.isFinite(folderId)) {
+          try {
+            await leaveFolder(folderId);
+          } catch {
+            setToastMessage("Не удалось покинуть папку");
+            return;
+          }
+        }
+      }
+
+      setAreasList((current) => current.filter((item) => item.id !== deleteAreaId));
       setDocumentsList((current) =>
         current.filter((doc) => doc.areaId !== deleteAreaId),
       );
@@ -719,7 +734,7 @@ function AppLayout() {
         navigate(areasHomePath());
       }
     },
-    [areasHomePath, navigate, selectedAreaId],
+    [areasHomePath, areasList, navigate, selectedAreaId],
   );
 
   const refreshFolderFromApi = useCallback(
@@ -727,7 +742,18 @@ function AppLayout() {
       if (workspaceId == null) return;
       const folders = await fetchFolders(workspaceId);
       const folder = folders.find((item) => item.id === folderId);
-      if (!folder) return;
+      if (!folder) {
+        setAreasList((current) =>
+          current.filter((area) => area.id !== String(folderId)),
+        );
+        setDocumentsList((current) =>
+          current.filter((doc) => doc.areaId !== String(folderId)),
+        );
+        if (selectedAreaId === String(folderId)) {
+          navigate(areasHomePath());
+        }
+        return;
+      }
       setAreasList((current) => {
         const index = current.findIndex((area) => area.id === String(folderId));
         const mapped = mapFolderToArea(
@@ -756,8 +782,20 @@ function AppLayout() {
         return current.map((area, i) => (i === index ? nextArea : area));
       });
     },
-    [workspaceId],
+    [areasHomePath, navigate, selectedAreaId, workspaceId],
   );
+
+  const [notificationsRefreshKey, setNotificationsRefreshKey] = useState(0);
+
+  useRealtimeEvents(archiveLoadState === "ready" && workspaceId != null, (event) => {
+    if (event.type === "folder.members_changed") {
+      void refreshFolderFromApi(event.payload.folder_id);
+      return;
+    }
+    if (event.type === "notification.created") {
+      setNotificationsRefreshKey((current) => current + 1);
+    }
+  });
 
   const reloadFoldersAfterInvite = useCallback(async () => {
     if (workspaceId == null) return;
@@ -1154,14 +1192,20 @@ function AppLayout() {
 
   const handleUpdateDocumentReport = useCallback(
     (updateDocumentId: string, reportMarkdown: string) => {
+      const doc = documentsList.find((item) => item.id === updateDocumentId);
+      if (!doc) return;
+      if (doc.areaId) {
+        const area = areasList.find((item) => item.id === doc.areaId);
+        if (area?.origin === "invited") return;
+      }
       setDocumentsList((current) =>
-        current.map((doc) =>
-          doc.id === updateDocumentId ? { ...doc, reportMarkdown } : doc,
+        current.map((item) =>
+          item.id === updateDocumentId ? { ...item, reportMarkdown } : item,
         ),
       );
       setToastMessage("Отчёт обновлён");
     },
-    [],
+    [areasList, documentsList],
   );
 
   const handleCompanyFolderSelect = useCallback(
@@ -1311,6 +1355,15 @@ function AppLayout() {
 
       const currentAreaId = doc.areaId ?? null;
       if (currentAreaId === targetAreaId) return;
+
+      if (currentAreaId) {
+        const source = areasList.find((area) => area.id === currentAreaId);
+        if (source?.origin === "invited") return;
+      }
+      if (targetAreaId) {
+        const target = areasList.find((area) => area.id === targetAreaId);
+        if (target?.origin === "invited") return;
+      }
 
       setDocumentsList((current) => moveDocument(current, documentId, targetAreaId));
 
@@ -1514,14 +1567,15 @@ function AppLayout() {
     switch (activeNav) {
       case "areas":
         if (selectedDocument) {
-          const folderTitle = selectedDocument.areaId
-            ? (areas.find((area) => area.id === selectedDocument.areaId)
-                ?.title ?? null)
+          const docArea = selectedDocument.areaId
+            ? areas.find((area) => area.id === selectedDocument.areaId)
             : null;
+          const folderTitle = docArea?.title ?? null;
           return (
             <DocumentView
               document={selectedDocument}
               folderTitle={folderTitle}
+              canEditReport={docArea?.origin !== "invited"}
               onBack={handleCloseDocument}
               onUpdateReport={(reportMarkdown) =>
                 handleUpdateDocumentReport(selectedDocument.id, reportMarkdown)
@@ -1689,6 +1743,7 @@ function AppLayout() {
             onNavigateHome={handleNavigateHome}
             userPlan={userProfile.plan}
             onUpgradePro={() => navigate("/profile/plans")}
+            notificationsRefreshKey={notificationsRefreshKey}
             onInviteAccepted={() => {
               void reloadFoldersAfterInvite();
               void reloadTeamCompany();

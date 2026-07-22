@@ -87,7 +87,8 @@ class Notification(Base):
     __table_args__ = (
         CheckConstraint(
             "kind IN ("
-            "'folder_invite', 'company_invite', 'system', 'update', 'news', 'share'"
+            "'folder_invite', 'company_invite', 'folder_invite_accepted', "
+            "'system', 'update', 'news', 'share'"
             ")",
             name="ck_notifications_kind",
         ),

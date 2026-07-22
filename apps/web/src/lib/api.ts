@@ -297,6 +297,12 @@ export function removeFolderMember(
   });
 }
 
+export function leaveFolder(folderId: number): Promise<void> {
+  return apiFetch<void>(`/api/v1/folders/${folderId}/leave`, {
+    method: "POST",
+  });
+}
+
 export interface ApiInvite {
   id: number;
   kind: "folder" | "company";
@@ -364,6 +370,7 @@ export function fetchCompanyMembers(
 export type ApiNotificationKind =
   | "folder_invite"
   | "company_invite"
+  | "folder_invite_accepted"
   | "system"
   | "update"
   | "news"

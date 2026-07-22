@@ -36,6 +36,8 @@ interface DocumentViewProps {
   folderTitle?: string | null;
   /** company — корпоративный тон оформления */
   tone?: "personal" | "company";
+  /** Owner-only report editing (default true) */
+  canEditReport?: boolean;
   onBack: () => void;
   onUpdateReport: (reportMarkdown: string) => void;
 }
@@ -405,6 +407,7 @@ export function DocumentView({
   document,
   folderTitle,
   tone = "personal",
+  canEditReport = true,
   onBack,
   onUpdateReport,
 }: DocumentViewProps) {
@@ -660,6 +663,7 @@ export function DocumentView({
 
             <AnimatePresence mode="popLayout" initial={false}>
               {tab === "report" &&
+                canEditReport &&
                 (isEditing ? (
                   <motion.div
                     key="edit-actions"

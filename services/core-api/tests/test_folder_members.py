@@ -6,7 +6,7 @@ from collections.abc import AsyncIterator, Generator
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -298,7 +298,11 @@ async def test_remove_folder_member(client: AsyncClient) -> None:
     app.dependency_overrides[get_current_user] = _current
     app.dependency_overrides[get_db] = _get_db
 
-    response = await client.delete("/api/v1/folders/5/members/2")
+    with patch(
+        "core_api.api.folders.publish_folder_members_changed",
+        new_callable=AsyncMock,
+    ):
+        response = await client.delete("/api/v1/folders/5/members/2")
     assert response.status_code == 204
     assert db.delete.await_count == 1
 
@@ -322,6 +326,60 @@ async def test_remove_owner_forbidden(client: AsyncClient) -> None:
     response = await client.delete("/api/v1/folders/5/members/1")
     assert response.status_code == 400
 
+
+
+
+@pytest.mark.asyncio
+async def test_leave_folder(client: AsyncClient) -> None:
+    owner = _user()
+    member = _member_user()
+    membership = _folder_member(member, role_id=ROLE_MEMBER)
+    folder = _folder(
+        owner,
+        [
+            _folder_member(owner, role_id=ROLE_OWNER),
+            membership,
+        ],
+    )
+
+    async def _current() -> SimpleNamespace:
+        return member
+
+    db = _mock_db(execute_results=[_FakeResult(one=folder)])
+
+    async def _get_db() -> AsyncIterator[MagicMock]:
+        yield db
+
+    app.dependency_overrides[get_current_user] = _current
+    app.dependency_overrides[get_db] = _get_db
+
+    with patch(
+        "core_api.api.folders.publish_folder_members_changed",
+        new_callable=AsyncMock,
+    ):
+        response = await client.post("/api/v1/folders/5/leave")
+    assert response.status_code == 204
+    assert db.delete.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_leave_folder_owner_forbidden(client: AsyncClient) -> None:
+    owner = _user()
+    folder = _folder(owner, [_folder_member(owner, role_id=ROLE_OWNER)])
+
+    async def _current() -> SimpleNamespace:
+        return owner
+
+    db = _mock_db(execute_results=[_FakeResult(one=folder)])
+
+    async def _get_db() -> AsyncIterator[MagicMock]:
+        yield db
+
+    app.dependency_overrides[get_current_user] = _current
+    app.dependency_overrides[get_db] = _get_db
+
+    response = await client.post("/api/v1/folders/5/leave")
+    assert response.status_code == 400
 
 @pytest.mark.asyncio
 async def test_create_folder(client: AsyncClient) -> None:

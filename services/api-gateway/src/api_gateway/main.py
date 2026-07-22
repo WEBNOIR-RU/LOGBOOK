@@ -25,6 +25,7 @@ from logbook_common.messaging import (
     publish_command,
 )
 from pydantic import BaseModel, Field
+from starlette.responses import StreamingResponse
 
 from api_gateway.settings import Settings, get_settings
 
@@ -32,6 +33,7 @@ logger = logging.getLogger("api-gateway")
 
 # Paths handled locally (not proxied to core-api)
 _LOCAL_API_PREFIXES = ("/api/v1/commands/",)
+_SSE_PATH = "events/stream"
 
 
 class CommandRequest(BaseModel):
@@ -171,6 +173,62 @@ async def enqueue_command(
     }
 
 
+def _proxy_headers(request: Request) -> dict[str, str]:
+    return {
+        key: value
+        for key, value in request.headers.items()
+        if key.lower() not in {"host", "content-length", "transfer-encoding"}
+    }
+
+
+async def _proxy_sse(path: str, request: Request) -> StreamingResponse:
+    """Stream SSE from core-api without buffering the body."""
+    settings: Settings = app.state.settings
+    query = request.url.query
+    url = f"{settings.core_api_url.rstrip('/')}/api/v1/{path}"
+    if query:
+        url = f"{url}?{query}"
+
+    headers = _proxy_headers(request)
+    client = httpx.AsyncClient(
+        timeout=httpx.Timeout(None, connect=10.0),
+        follow_redirects=False,
+    )
+    try:
+        upstream = await client.send(
+            client.build_request("GET", url, headers=headers),
+            stream=True,
+        )
+    except httpx.RequestError as exc:
+        await client.aclose()
+        logger.exception("core_api_sse_proxy_failed")
+        raise HTTPException(status_code=502, detail="core-api unavailable") from exc
+
+    excluded = {"content-encoding", "content-length", "transfer-encoding", "connection"}
+    response_headers = {
+        key: value
+        for key, value in upstream.headers.items()
+        if key.lower() not in excluded
+    }
+    response_headers.setdefault("Cache-Control", "no-cache")
+    response_headers.setdefault("X-Accel-Buffering", "no")
+
+    async def _stream() -> AsyncIterator[bytes]:
+        try:
+            async for chunk in upstream.aiter_bytes():
+                yield chunk
+        finally:
+            await upstream.aclose()
+            await client.aclose()
+
+    return StreamingResponse(
+        _stream(),
+        status_code=upstream.status_code,
+        headers=response_headers,
+        media_type=upstream.headers.get("content-type", "text/event-stream"),
+    )
+
+
 @app.api_route(
     "/api/v1/{path:path}",
     methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
@@ -181,15 +239,14 @@ async def proxy_core_api(path: str, request: Request) -> Response:
     if full_path.startswith(_LOCAL_API_PREFIXES) or full_path == "/api/v1/status":
         raise HTTPException(status_code=404, detail="Not found")
 
+    if path == _SSE_PATH and request.method == "GET":
+        return await _proxy_sse(path, request)
+
     client: httpx.AsyncClient = app.state.http
     query = request.url.query
     url = full_path if not query else f"{full_path}?{query}"
     body = await request.body()
-    headers = {
-        key: value
-        for key, value in request.headers.items()
-        if key.lower() not in {"host", "content-length", "transfer-encoding"}
-    }
+    headers = _proxy_headers(request)
     try:
         upstream = await client.request(
             request.method,

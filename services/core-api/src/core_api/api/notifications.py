@@ -23,6 +23,7 @@ from core_api.models import (
     Notification,
     User,
 )
+from core_api.realtime import publish_folder_members_changed, publish_user_event
 from core_api.schemas import NotificationOut
 
 router = APIRouter(tags=["notifications"])
@@ -166,6 +167,10 @@ async def accept_notification(
         )
 
     now = datetime.now(UTC)
+    accepted_notification_id: int | None = None
+    accepted_folder_id: int | None = None
+    inviter_id: int | None = None
+
     if invite.kind == "folder":
         assert invite.folder_id is not None
         folder = await db.get(Folder, invite.folder_id)
@@ -189,6 +194,30 @@ async def accept_notification(
                     joined_at=now,
                 )
             )
+
+        invitee_name = user_display_name(user)
+        accepted_payload: dict[str, Any] = {
+            "folder_id": folder.id,
+            "folder_title": folder.title,
+            "invitee_id": user.id,
+            "invitee_name": invitee_name,
+            "invite_id": invite.id,
+        }
+        accepted_row = Notification(
+            user_id=invite.inviter_id,
+            kind="folder_invite_accepted",
+            title="Приглашение принято",
+            body=(f"{invitee_name} принял(а) приглашение в папку «{folder.title}»"),
+            invite_id=invite.id,
+            payload=accepted_payload,
+            is_read=False,
+            created_at=now,
+        )
+        db.add(accepted_row)
+        await db.flush()
+        accepted_notification_id = accepted_row.id
+        accepted_folder_id = folder.id
+        inviter_id = invite.inviter_id
     elif invite.kind == "company":
         assert invite.company_id is not None
         company = await db.get(Company, invite.company_id)
@@ -229,6 +258,18 @@ async def accept_notification(
     invite.responded_at = now
     _mark_read(notification, now=now)
     await db.commit()
+
+    if (
+        accepted_folder_id is not None
+        and accepted_notification_id is not None
+        and inviter_id is not None
+    ):
+        await publish_folder_members_changed(db, accepted_folder_id)
+        await publish_user_event(
+            inviter_id,
+            "notification.created",
+            {"notification_id": accepted_notification_id},
+        )
 
     notification = await _load_user_notification(
         db,

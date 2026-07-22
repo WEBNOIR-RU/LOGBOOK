@@ -379,6 +379,7 @@ class NotificationOut(BaseModel):
     kind: Literal[
         "folder_invite",
         "company_invite",
+        "folder_invite_accepted",
         "system",
         "update",
         "news",

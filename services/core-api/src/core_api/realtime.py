@@ -1,0 +1,82 @@
+"""User-scoped realtime events via Redis pub/sub (SSE fan-out)."""
+
+from __future__ import annotations
+
+import json
+import logging
+from typing import Any
+
+import redis.asyncio as redis
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from core_api.models import Folder, FolderMember
+from core_api.settings import get_settings
+
+logger = logging.getLogger(__name__)
+
+_redis: redis.Redis | None = None
+
+
+def user_channel(user_id: int) -> str:
+    """Redis pub/sub channel for a single user."""
+    return f"user:{user_id}"
+
+
+async def get_redis() -> redis.Redis:
+    """Return a shared async Redis client."""
+    global _redis
+    if _redis is None:
+        settings = get_settings()
+        _redis = redis.from_url(settings.redis_url, decode_responses=True)
+    return _redis
+
+
+async def close_redis() -> None:
+    """Close the shared Redis client (app shutdown)."""
+    global _redis
+    if _redis is not None:
+        await _redis.aclose()
+        _redis = None
+
+
+async def publish_user_event(
+    user_id: int,
+    event_type: str,
+    payload: dict[str, Any],
+) -> None:
+    """Publish a JSON event to one user's channel (best-effort)."""
+    try:
+        client = await get_redis()
+        message = json.dumps({"type": event_type, "payload": payload})
+        await client.publish(user_channel(user_id), message)
+    except Exception:  # noqa: BLE001
+        logger.exception(
+            "realtime_publish_failed user_id=%s type=%s",
+            user_id,
+            event_type,
+        )
+
+
+async def publish_folder_members_changed(
+    db: AsyncSession,
+    folder_id: int,
+    *,
+    extra_user_ids: set[int] | None = None,
+) -> None:
+    """Notify folder members (and optional extras) that membership changed."""
+    result = await db.execute(
+        select(FolderMember.user_id).where(FolderMember.folder_id == folder_id)
+    )
+    user_ids: set[int] = {int(row[0]) for row in result.all()}
+    folder = await db.get(Folder, folder_id)
+    if folder is not None:
+        user_ids.add(folder.owner_id)
+    if extra_user_ids:
+        user_ids.update(extra_user_ids)
+    for uid in user_ids:
+        await publish_user_event(
+            uid,
+            "folder.members_changed",
+            {"folder_id": folder_id},
+        )

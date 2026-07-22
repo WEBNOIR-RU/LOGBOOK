@@ -53,6 +53,9 @@ export function FolderCard({
   const isPinned = Boolean(area.pinned);
   const accessLabel = area.origin === "invited" ? "Участник" : "Общая";
   const displaySubtitle = getAreaDisplaySubtitle(area);
+  const deleteLabel =
+    area.origin === "invited" ? "Покинуть папку" : "Удалить папку";
+  const canReceiveDrop = area.origin !== "invited" && Boolean(onDrop);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!onClick) return;
@@ -63,7 +66,7 @@ export function FolderCard({
   };
 
   const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
-    if (!onDragOver && !onDrop) return;
+    if (!canReceiveDrop) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = "move";
     onDragOver?.(event);
@@ -74,14 +77,18 @@ export function FolderCard({
       className={`group relative aspect-square w-full rounded-xl transition-shadow duration-200 ${
         isSelected ? "ring-2 ring-primary ring-offset-2" : ""
       } ${isDropTarget ? "drag-over" : ""}`}
-      onDragOver={handleDragOver}
-      onDragEnter={onDragEnter}
-      onDragLeave={(event) => {
-        const next = event.relatedTarget as Node | null;
-        if (next && event.currentTarget.contains(next)) return;
-        onDragLeave?.(event);
-      }}
-      onDrop={onDrop}
+      onDragOver={canReceiveDrop ? handleDragOver : undefined}
+      onDragEnter={canReceiveDrop ? onDragEnter : undefined}
+      onDragLeave={
+        canReceiveDrop
+          ? (event) => {
+              const next = event.relatedTarget as Node | null;
+              if (next && event.currentTarget.contains(next)) return;
+              onDragLeave?.(event);
+            }
+          : undefined
+      }
+      onDrop={canReceiveDrop ? onDrop : undefined}
       onContextMenu={(event) => {
         if (!onContextMenu) return;
         event.preventDefault();
@@ -193,8 +200,8 @@ export function FolderCard({
             onDelete();
           }}
           className="card-action-reveal absolute right-1 top-1 z-30 hidden h-8 w-8 items-center justify-center rounded-full bg-black/50 text-white opacity-0 transition-opacity hover:bg-error group-hover:opacity-100 md:flex md:h-6 md:w-6"
-          aria-label={`Удалить папку ${area.title}`}
-          title="Удалить папку"
+          aria-label={`${deleteLabel} ${area.title}`}
+          title={deleteLabel}
         >
           <Icon name="delete" className="text-[14px]" />
         </button>

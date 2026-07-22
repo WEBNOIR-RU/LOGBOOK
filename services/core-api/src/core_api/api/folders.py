@@ -20,6 +20,7 @@ from core_api.folder_access import (
     user_display_name,
 )
 from core_api.models import Document, Folder, FolderMember, User
+from core_api.realtime import publish_folder_members_changed
 from core_api.schemas import (
     DocumentListItem,
     FolderMemberAdd,
@@ -280,6 +281,52 @@ async def remove_folder_member(
 
     await db.delete(membership)
     await db.commit()
+    await publish_folder_members_changed(
+        db,
+        folder_id,
+        extra_user_ids={user_id},
+    )
+
+
+@router.post(
+    "/folders/{folder_id}/leave",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def leave_folder(
+    folder_id: int,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> None:
+    """Leave a shared folder (non-owner members only)."""
+    folder = await _load_folder_with_members(db, folder_id)
+    if folder is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+
+    if folder.owner_id == user.id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Folder owner cannot leave; delete the folder instead",
+        )
+
+    membership = next(
+        (m for m in folder.members if m.user_id == user.id),
+        None,
+    )
+    if membership is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+    if membership.role_id == ROLE_OWNER:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Folder owner cannot leave; delete the folder instead",
+        )
+
+    await db.delete(membership)
+    await db.commit()
+    await publish_folder_members_changed(
+        db,
+        folder_id,
+        extra_user_ids={user.id},
+    )
 
 
 @router.get(

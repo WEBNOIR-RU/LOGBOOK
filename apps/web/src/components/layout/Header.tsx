@@ -22,6 +22,8 @@ interface HeaderProps {
   onUpgradePro?: () => void;
   /** Called after accepting a folder/company invite */
   onInviteAccepted?: () => void;
+  /** Bump to refetch inbox (e.g. SSE notification.created) */
+  notificationsRefreshKey?: number;
 }
 
 function isFreePlan(plan: string | undefined): boolean {
@@ -48,7 +50,7 @@ function formatRelativeTime(iso: string): string {
 
 function mapApiKind(kind: ApiNotification["kind"]): NotificationKind {
   if (kind === "folder_invite" || kind === "company_invite") return "invite";
-  if (kind === "share") return "share";
+  if (kind === "share" || kind === "folder_invite_accepted") return "share";
   if (kind === "update") return "update";
   if (kind === "news") return "news";
   return "system";
@@ -76,6 +78,7 @@ export function Header({
   userPlan,
   onUpgradePro,
   onInviteAccepted,
+  notificationsRefreshKey = 0,
 }: HeaderProps) {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
@@ -93,6 +96,11 @@ export function Header({
   useEffect(() => {
     void loadNotifications();
   }, [loadNotifications]);
+
+  useEffect(() => {
+    if (notificationsRefreshKey <= 0) return;
+    void loadNotifications();
+  }, [notificationsRefreshKey, loadNotifications]);
 
   useEffect(() => {
     if (!notificationsOpen) return;

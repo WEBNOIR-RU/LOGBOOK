@@ -275,6 +275,7 @@ async def test_accept_folder_invite_adds_member(client: AsyncClient) -> None:
         folder_id=5,
         company_id=None,
         invitee_id=2,
+        inviter_id=1,
         status="pending",
         responded_at=None,
     )
@@ -304,6 +305,7 @@ async def test_accept_folder_invite_adds_member(client: AsyncClient) -> None:
         ]
     )
     db.get = AsyncMock(return_value=folder)
+    db.flush = AsyncMock()
 
     async def _get_db() -> AsyncIterator[MagicMock]:
         yield db
@@ -311,13 +313,26 @@ async def test_accept_folder_invite_adds_member(client: AsyncClient) -> None:
     app.dependency_overrides[get_current_user] = _current
     app.dependency_overrides[get_db] = _get_db
 
-    response = await client.post("/api/v1/notifications/9/accept")
+    with (
+        patch(
+            "core_api.api.notifications.publish_folder_members_changed",
+            new_callable=AsyncMock,
+        ),
+        patch(
+            "core_api.api.notifications.publish_user_event",
+            new_callable=AsyncMock,
+        ),
+    ):
+        response = await client.post("/api/v1/notifications/9/accept")
     assert response.status_code == 200
     assert invite.status == "accepted"
-    assert db.add.call_count == 1
-    added = db.add.call_args.args[0]
-    assert added.folder_id == 5
-    assert added.user_id == 2
+    assert db.add.call_count == 2
+    member_add = db.add.call_args_list[0].args[0]
+    assert member_add.folder_id == 5
+    assert member_add.user_id == 2
+    accepted_notif = db.add.call_args_list[1].args[0]
+    assert accepted_notif.kind == "folder_invite_accepted"
+    assert accepted_notif.user_id == 1
 
 
 @pytest.mark.asyncio

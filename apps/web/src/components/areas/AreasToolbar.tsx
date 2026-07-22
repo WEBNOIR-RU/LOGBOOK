@@ -442,7 +442,8 @@ export function AreasToolbar({
 
   const overflowItems: FolderActionItem[] = [];
   if (selectedArea) {
-    if (onEditFolder) {
+    const isInvited = selectedArea.origin === "invited";
+    if (onEditFolder && !isInvited) {
       overflowItems.push({
         id: "edit",
         label: "Редактировать",
@@ -464,7 +465,7 @@ export function AreasToolbar({
       icon: "upload",
       onSelect: onAddFile,
     });
-    if (onAddFromHome) {
+    if (onAddFromHome && !isInvited) {
       overflowItems.push({
         id: "add-from-home",
         label: "Добавить файл",
@@ -474,7 +475,7 @@ export function AreasToolbar({
     }
     overflowItems.push({
       id: "delete",
-      label: "Удалить",
+      label: isInvited ? "Покинуть" : "Удалить",
       icon: "delete",
       danger: true,
       onSelect: onDeleteFolder,
@@ -526,7 +527,7 @@ export function AreasToolbar({
               onRemoveMember={onRemoveMember}
             />
           )}
-          {onShareFolder && (
+          {onShareFolder && selectedArea.origin !== "invited" && (
             <button
               type="button"
               onClick={onShareFolder}
@@ -550,7 +551,7 @@ export function AreasToolbar({
         Папка
       </button>
 
-      {selectedArea && onAddFromHome && (
+      {selectedArea && onAddFromHome && selectedArea.origin !== "invited" && (
         <button
           type="button"
           onClick={onAddFromHome}
@@ -591,8 +592,16 @@ export function AreasToolbar({
           <button
             type="button"
             onClick={onDeleteFolder}
-            aria-label={`Удалить папку «${selectedArea.title}»`}
-            title="Удалить папку"
+            aria-label={
+              selectedArea.origin === "invited"
+                ? `Покинуть папку «${selectedArea.title}»`
+                : `Удалить папку «${selectedArea.title}»`
+            }
+            title={
+              selectedArea.origin === "invited"
+                ? "Покинуть папку"
+                : "Удалить папку"
+            }
             className="hidden h-[29px] w-[29px] items-center justify-center rounded-full border border-error/20 bg-error-container/40 text-on-error-container transition-colors hover:bg-error-container/70 md:flex"
           >
             <Icon name="delete" className="text-[14px]" />

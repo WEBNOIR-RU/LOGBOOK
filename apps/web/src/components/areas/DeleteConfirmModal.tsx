@@ -5,6 +5,7 @@ interface DeleteConfirmModalProps {
   open: boolean;
   title: string;
   description: string;
+  confirmLabel?: string;
   onClose: () => void;
   onConfirm: () => void;
 }
@@ -13,6 +14,7 @@ export function DeleteConfirmModal({
   open,
   title,
   description,
+  confirmLabel = "Удалить",
   onClose,
   onConfirm,
 }: DeleteConfirmModalProps) {
@@ -38,7 +40,7 @@ export function DeleteConfirmModal({
           onClick={onConfirm}
           className="rounded-xl bg-red-500 px-5 py-2.5 text-sm font-medium text-white shadow-md shadow-red-500/20 transition-colors hover:bg-red-600"
         >
-          Удалить
+          {confirmLabel}
         </button>
       </div>
     </Modal>
