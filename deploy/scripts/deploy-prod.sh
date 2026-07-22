@@ -248,6 +248,10 @@ deploy_services() {
 
   if ! post_deploy_health "${services[@]}"; then
     echo "health check failed — rolling back built services" >&2
+    echo "Hint: on server run:" >&2
+    echo "  docker compose -f docker-compose.yml -f docker-compose.prod.yml ps -a" >&2
+    echo "  curl -fsS http://127.0.0.1:\${PROD_WEB_PORT:-8088}/health" >&2
+    echo "  docker compose -f docker-compose.yml -f docker-compose.prod.yml logs --tail=80 web api-gateway core-api" >&2
     for svc in "${built[@]}"; do
       restore_predeploy "${svc}" || true
     done

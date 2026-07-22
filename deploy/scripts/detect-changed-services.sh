@@ -56,8 +56,11 @@ for path in "${CHANGED[@]}"; do
     services/telegram-bot/*) NEED[telegram-bot]=1 ;;
     services/notifications/*) NEED[notifications]=1 ;;
     apps/web/*) NEED[web]=1 ;;
-    .env.example)
-      # Env template only — no image rebuild.
+    .env.example|.gitignore|.gitattributes|STRUCTURE.md|LICENSE|LICENSE.*|README.md)
+      # Repo meta / env template — no image rebuild.
+      ;;
+    docs/*|*.md|deploy/scripts/*|deploy/nginx/*|deploy/db/*)
+      # Docs, markdown, deploy helpers — no image rebuild.
       ;;
     *)
       # Unknown path: rebuild everything to be safe.
