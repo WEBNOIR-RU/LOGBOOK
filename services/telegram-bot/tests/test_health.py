@@ -20,7 +20,17 @@ def client() -> Iterator[TestClient]:
     supervisor = MagicMock()
     supervisor.connected = True
     supervisor.topology = MagicMock()
+    supervisor.start = AsyncMock()
+    supervisor.stop = AsyncMock()
     bot = MagicMock()
+    bot.start = AsyncMock()
+    bot.stop = AsyncMock()
+    sessions = MagicMock()
+    sessions.close = AsyncMock()
+    api_client = MagicMock()
+    api_client.close = AsyncMock()
+    tracker = MagicMock()
+    tracker.stop = AsyncMock()
 
     with (
         patch(
@@ -33,12 +43,15 @@ def client() -> Iterator[TestClient]:
         ),
         patch(
             "telegram_bot.main.DocumentTracker",
+            return_value=tracker,
         ),
         patch(
             "telegram_bot.main.UserSessions",
+            return_value=sessions,
         ),
         patch(
             "telegram_bot.main.LogBookClient",
+            return_value=api_client,
         ),
         patch(
             "telegram_bot.main.set_send_message_impl",
@@ -117,46 +130,49 @@ async def test_sessions_roundtrip() -> None:
     from telegram_bot.sessions import UserSessions
 
     sessions = UserSessions("redis://localhost:6379/0")
+    redis = MagicMock()
+    redis.get = AsyncMock(return_value=None)
+    redis.set = AsyncMock()
+    redis.delete = AsyncMock()
 
-    with patch.object(sessions, "_client") as mock_redis:
-        mock_redis.get = AsyncMock(return_value=None)
-        mock_redis.set = AsyncMock()
-        mock_redis.delete = AsyncMock()
+    data: dict[str, Any] = {
+        "access_token": "tok",
+        "refresh_token": "ref",
+        "ws_id": 1,
+        "email": "test@example.com",
+        "lang": "ru",
+    }
 
-        data: dict[str, Any] = {
-            "access_token": "tok",
-            "refresh_token": "ref",
-            "ws_id": 1,
-            "email": "test@example.com",
-            "lang": "ru",
-        }
+    with patch.object(sessions, "_client", new=AsyncMock(return_value=redis)):
         await sessions.save(42, data)
-
-        mock_redis.get = AsyncMock(
-            return_value=json.dumps(data, ensure_ascii=False)
-        )
+        redis.get = AsyncMock(return_value=json.dumps(data, ensure_ascii=False))
         result = await sessions.get(42)
         assert result is not None
         assert result["email"] == "test@example.com"
-
         await sessions.delete(42)
 
 
 @pytest.mark.asyncio
-async def test_api_client_login_error() -> None:
+async def test_api_client_session_error() -> None:
     from telegram_bot.api_client import LogBookClient
 
-    client = LogBookClient("http://test:8000")
-    client._client = MagicMock()
-    client._client.is_closed = False
-    client._client.post = AsyncMock(
+    client = LogBookClient("http://test:8000", bot_secret="secret")
+    http = MagicMock()
+    http.is_closed = False
+    http.aclose = AsyncMock()
+    response = MagicMock(status_code=404, text="not linked")
+    response.json = MagicMock(return_value={"detail": "Telegram не привязан"})
+    http.post = AsyncMock(
         side_effect=httpx.HTTPStatusError(
             "nope",
             request=MagicMock(),
-            response=MagicMock(status_code=401),
+            response=response,
         )
     )
+    client._client = http
 
-    result = await client.login("test@test.com", "wrong")
-    assert result is None
+    result = await client.telegram_session(telegram_user_id="123")
+    assert result is not None
+    assert result.get("_error") is True
+    assert result.get("status") == 404
     await client.close()

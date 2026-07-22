@@ -201,6 +201,22 @@ export function unlinkVkIdentity(): Promise<void> {
   return apiFetch<void>("/api/v1/me/identities/vk", { method: "DELETE" });
 }
 
+export function unlinkTelegramIdentity(): Promise<void> {
+  return apiFetch<void>("/api/v1/me/identities/telegram", { method: "DELETE" });
+}
+
+export interface TelegramLinkStart {
+  deep_link: string;
+  bot_username: string;
+  expires_in_seconds: number;
+}
+
+export function startTelegramLink(): Promise<TelegramLinkStart> {
+  return apiFetch<TelegramLinkStart>("/api/v1/me/telegram/link", {
+    method: "POST",
+  });
+}
+
 export function updateProfile(payload: {
   name: string;
   surname: string;

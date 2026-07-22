@@ -18,8 +18,15 @@ RETRY_DELAY = 2.0
 class LogBookClient:
     """Async HTTP client for LogBook API via api-gateway."""
 
-    def __init__(self, base_url: str, timeout: float = 30.0) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        *,
+        bot_secret: str = "",
+        timeout: float = 30.0,
+    ) -> None:
         self._base = base_url.rstrip("/")
+        self._bot_secret = bot_secret
         self._timeout = timeout
         self._client: httpx.AsyncClient | None = None
 
@@ -28,6 +35,7 @@ class LogBookClient:
             self._client = httpx.AsyncClient(
                 base_url=self._base,
                 timeout=self._timeout,
+                headers={"User-Agent": "LogBook-Telegram-Bot/1.0"},
             )
         return self._client
 
@@ -36,18 +44,27 @@ class LogBookClient:
             await self._client.aclose()
             self._client = None
 
+    def _bot_headers(self) -> dict[str, str]:
+        headers: dict[str, str] = {}
+        if self._bot_secret:
+            headers["X-Telegram-Bot-Secret"] = self._bot_secret
+        return headers
+
     async def _post(
         self,
         path: str,
         json_body: dict[str, Any] | None = None,
         *,
         token: str | None = None,
+        bot_auth: bool = False,
     ) -> dict[str, Any] | None:
         """POST with retries. Returns parsed JSON or None."""
         client = await self._ensure_client()
         headers: dict[str, str] = {}
         if token:
             headers["Authorization"] = f"Bearer {token}"
+        if bot_auth:
+            headers.update(self._bot_headers())
 
         last_error: Exception | None = None
         for attempt in range(MAX_RETRIES):
@@ -71,6 +88,7 @@ class LogBookClient:
                     last_error = exc
                     if attempt < MAX_RETRIES - 1:
                         import asyncio
+
                         await asyncio.sleep(RETRY_DELAY * (attempt + 1))
                     continue
                 logger.error(
@@ -79,6 +97,12 @@ class LogBookClient:
                     exc.response.status_code,
                     exc.response.text[:300],
                 )
+                if bot_auth:
+                    return {
+                        "_error": True,
+                        "status": exc.response.status_code,
+                        "body": _safe_error_body(exc),
+                    }
                 return None
             except httpx.RequestError as exc:
                 logger.warning(
@@ -91,6 +115,7 @@ class LogBookClient:
                 last_error = exc
                 if attempt < MAX_RETRIES - 1:
                     import asyncio
+
                     await asyncio.sleep(RETRY_DELAY * (attempt + 1))
                 continue
 
@@ -120,6 +145,7 @@ class LogBookClient:
                     )
                     if attempt < MAX_RETRIES - 1:
                         import asyncio
+
                         await asyncio.sleep(RETRY_DELAY * (attempt + 1))
                     continue
                 logger.error(
@@ -139,26 +165,49 @@ class LogBookClient:
                 )
                 if attempt < MAX_RETRIES - 1:
                     import asyncio
+
                     await asyncio.sleep(RETRY_DELAY * (attempt + 1))
                 continue
 
         return None
 
-    # -- Auth ----------------------------------------------------------------
+    # -- Telegram link / session --------------------------------------------
 
-    async def login(self, email: str, password: str) -> dict[str, Any] | None:
-        """POST /api/v1/auth/login (JSON body). Returns token pair or None."""
+    async def confirm_telegram_link(
+        self,
+        *,
+        token: str,
+        telegram_user_id: str,
+        telegram_username: str | None,
+        chat_id: int,
+    ) -> dict[str, Any] | None:
+        """POST /api/v1/auth/telegram/confirm — bind TG identity and get JWT."""
         result = await self._post(
-            "/api/v1/auth/login",
-            json_body={"email": email, "password": password},
+            "/api/v1/auth/telegram/confirm",
+            json_body={
+                "token": token,
+                "telegram_user_id": telegram_user_id,
+                "telegram_username": telegram_username,
+                "chat_id": chat_id,
+            },
+            bot_auth=True,
         )
         if result and result.get("access_token"):
             return result
-        return None
+        return result
 
-    async def refresh_token(
-        self, refresh_token: str
-    ) -> dict[str, Any] | None:
+    async def telegram_session(self, *, telegram_user_id: str) -> dict[str, Any] | None:
+        """POST /api/v1/auth/telegram/session — JWT for already linked TG."""
+        result = await self._post(
+            "/api/v1/auth/telegram/session",
+            json_body={"telegram_user_id": telegram_user_id},
+            bot_auth=True,
+        )
+        if result and result.get("access_token"):
+            return result
+        return result
+
+    async def refresh_token(self, refresh_token: str) -> dict[str, Any] | None:
         """POST /api/v1/auth/refresh."""
         result = await self._post(
             "/api/v1/auth/refresh",
@@ -223,9 +272,7 @@ class LogBookClient:
             logger.exception("upload_failed")
             return {"status": 0, "body": str(exc)}
 
-    async def get_document(
-        self, token: str, doc_id: int
-    ) -> dict[str, Any] | None:
+    async def get_document(self, token: str, doc_id: int) -> dict[str, Any] | None:
         """GET /api/v1/documents/{doc_id}."""
         result = await self._get(f"/api/v1/documents/{doc_id}", token=token)
         if isinstance(result, dict):
@@ -243,3 +290,10 @@ class LogBookClient:
         if isinstance(result, list):
             return result
         return []
+
+
+def _safe_error_body(exc: httpx.HTTPStatusError) -> Any:
+    try:
+        return exc.response.json()
+    except Exception:
+        return exc.response.text[:300]

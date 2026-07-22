@@ -11,6 +11,8 @@ class Settings(BaseServiceSettings):
     # Telegram Bot API
     telegram_bot_token: str = ""
     telegram_proxy: str | None = None
+    telegram_bot_username: str = ""
+    telegram_bot_internal_secret: str = ""
 
     # LogBook API (internal Docker network)
     api_gateway_url: str = "http://api-gateway:8000"

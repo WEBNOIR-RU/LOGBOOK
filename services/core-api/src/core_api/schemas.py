@@ -127,6 +127,40 @@ class IdentityOut(BaseModel):
     created_at: datetime
 
 
+class TelegramLinkStartResponse(BaseModel):
+    """Deep-link for binding Telegram in the bot."""
+
+    deep_link: str
+    bot_username: str
+    expires_in_seconds: int
+
+
+class TelegramConfirmRequest(BaseModel):
+    """Bot confirms a pending link token with Telegram user data."""
+
+    token: str = Field(min_length=8, max_length=128)
+    telegram_user_id: str = Field(min_length=1, max_length=64)
+    telegram_username: str | None = Field(default=None, max_length=64)
+    chat_id: int | None = None
+
+
+class TelegramSessionRequest(BaseModel):
+    """Bot asks for JWT session for an already-linked Telegram user."""
+
+    telegram_user_id: str = Field(min_length=1, max_length=64)
+
+
+class TelegramSessionResponse(BaseModel):
+    """JWT pair issued for a linked Telegram identity."""
+
+    access_token: str
+    refresh_token: str
+    session_id: int
+    user_id: int
+    email: str
+    handle: str
+
+
 class UpdateProfileRequest(BaseModel):
     """Update display name fields."""
 

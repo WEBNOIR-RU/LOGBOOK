@@ -31,7 +31,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     # -- Subsystems ---------------------------------------------------------
     sessions = UserSessions(settings.redis_url)
-    api_client = LogBookClient(settings.api_gateway_url)
+    api_client = LogBookClient(
+        settings.api_gateway_url,
+        bot_secret=settings.telegram_bot_internal_secret,
+    )
 
     supervisor: BrokerSupervisor | None = None
     bot: TelegramBot | None = None
@@ -44,6 +47,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         sessions=sessions,
         document_tracker=None,  # wired after tracker is created
         proxy=settings.telegram_proxy,
+        public_app_url=settings.public_app_url,
     )
 
     # -- RabbitMQ supervisor (custom _on_ready for dual consumer) -----------

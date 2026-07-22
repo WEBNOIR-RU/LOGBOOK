@@ -6,126 +6,147 @@ from typing import Any
 
 _TEXTS: dict[str, dict[str, str]] = {
     "ru": {
-        "not_logged": "Сначала `/login`",
-        "profile": "**Профиль:**\n• Email: `{email}`",
+        "not_linked": (
+            "Telegram не привязан к аккаунту LogBook.\n\n"
+            "Открой приложение → Профиль → Привязанные аккаунты → Telegram."
+        ),
+        "profile": ("**Профиль LogBook**\n• Email: `{email}`\n• Telegram: `{handle}`"),
         "docs_loading": "Загружаю...",
         "docs_empty": "Нет документов.",
         "menu_title": "**Меню LogBook бота**\n\n",
-        "menu_auth": "**{email}**",
-        "menu_guest": "Не авторизован",
+        "menu_auth": "**{email}** · {handle}",
+        "menu_guest": "Telegram не привязан",
         "menu_choose": "\n\nВыбери действие:",
         "start_auth": (
             "**Привет! Я бот LogBook.**\n\n"
             "Отправь голосовое, видео или аудио — я создам протокол встречи.\n\n"
-            "Вошёл как **{email}**"
+            "Аккаунт: **{email}**\nTelegram: **{handle}**"
         ),
         "start_guest": (
             "**Привет! Я бот LogBook.**\n\n"
-            "Отправь голосовое, видео или аудио — я создам протокол встречи.\n\n"
-            "Используй `/login email пароль` чтобы войти"
+            "Чтобы пользоваться ботом, привяжи Telegram в приложении:\n"
+            "Профиль → Привязанные аккаунты → Telegram.\n\n"
+            "После привязки просто отправь голосовое сообщение."
         ),
+        "link_ok": (
+            "**Telegram привязан!**\n\n"
+            "Аккаунт: **{email}**\n"
+            "Telegram: **{handle}**\n\n"
+            "Теперь отправь голосовое, видео или аудио."
+        ),
+        "link_fail": (
+            "Не удалось привязать Telegram. Запроси новую ссылку в приложении."
+        ),
+        "link_taken": "Этот Telegram уже привязан к другому аккаунту LogBook.",
         "help": (
             "**Помощь**\n"
-            "`/login` — войти\n`/logout` — выйти\n`/me` — профиль\n"
-            "`/docs` — документы\n`/menu` — меню\n`/lang` — язык\n\n"
-            "1⃣ Войди: `/login email пароль`\n"
-            "2⃣ Отправь голосовое\n3⃣ Получи протокол"
+            "`/start` — статус привязки\n"
+            "`/me` — профиль\n"
+            "`/docs` — документы\n"
+            "`/menu` — меню\n"
+            "`/lang` — язык\n"
+            "`/reset` — сбросить сессию бота\n\n"
+            "1⃣ Привяжи Telegram в приложении LogBook\n"
+            "2⃣ Отправь голосовое\n"
+            "3⃣ Получи протокол"
         ),
         "lang_prompt": "**Выбери язык / Choose language:**",
         "lang_ru": "Русский",
         "lang_en": "English",
         "lang_set": "Язык: Русский",
-        "logged_out": "Вышел.",
-        "login_format": "**Формат:** `/login email пароль`",
-        "logging_in": "Вхожу...",
-        "login_ok": "**Успешный вход!**\n{email}",
-        "login_fail": "Ошибка входа. Проверь данные.",
-        "login_fail_ws": (
-            "Не смогла определить workspace.\n"
-            "Укажи вручную: `/login email пароль НОМЕР`"
+        "session_reset": (
+            "Сессия бота сброшена. При следующем сообщении проверю привязку снова."
         ),
         "uploading": "Загружаю ({size} MB)...",
         "sent": (
-            "**Отправлено!**\n{title}\n{dur}\n\n"
-            "Транскрибация... пришлю результат."
+            "**Отправлено!**\n{title}\n{dur}\n\nТранскрибация... пришлю результат."
         ),
         "ready": (
             "**{title}**\n\n**Транскрипт:**\n{transcript}\n\n"
             "**Отчёт:**\n{report}\n\n[Открыть в LogBook]({url})"
         ),
-        "ready_long": (
-            "**{title}**\n\n"
-            "[Открыть в LogBook]({url})"
-        ),
+        "ready_long": ("**{title}**\n\n[Открыть в LogBook]({url})"),
         "token_expired": (
-            "**Токен истёк.**\nПерелогинься: `/login email пароль`"
+            "**Сессия истекла.**\n"
+            "Если Telegram всё ещё привязан — отправь сообщение снова."
+        ),
+        "limit_denied": (
+            "**Не удалось загрузить.**\n{detail}\n\n"
+            "Проверь тариф и лимиты в приложении LogBook."
         ),
         "btn_profile": "Профиль",
-        "btn_logout": "Выйти",
+        "btn_reset": "Сброс сессии",
         "btn_docs": "Документы",
-        "btn_login": "Войти",
+        "btn_app": "Открыть LogBook",
         "btn_lang": "Язык",
         "btn_help": "Помощь",
     },
     "en": {
-        "not_logged": "Please `/login` first",
-        "profile": "**Profile:**\n• Email: `{email}`",
+        "not_linked": (
+            "Telegram is not linked to a LogBook account.\n\n"
+            "Open the app → Profile → Linked accounts → Telegram."
+        ),
+        "profile": ("**LogBook profile**\n• Email: `{email}`\n• Telegram: `{handle}`"),
         "docs_loading": "Loading...",
         "docs_empty": "No documents.",
         "menu_title": "**LogBook Bot Menu**\n\n",
-        "menu_auth": "**{email}**",
-        "menu_guest": "Not logged in",
+        "menu_auth": "**{email}** · {handle}",
+        "menu_guest": "Telegram not linked",
         "menu_choose": "\n\nChoose an action:",
         "start_auth": (
             "**Hi! I'm LogBook Bot.**\n\n"
             "Send voice, video or audio — I'll create a meeting transcript.\n\n"
-            "Logged in as **{email}**"
+            "Account: **{email}**\nTelegram: **{handle}**"
         ),
         "start_guest": (
             "**Hi! I'm LogBook Bot.**\n\n"
-            "Send voice, video or audio — I'll create a meeting transcript.\n\n"
-            "Use `/login email password` to sign in"
+            "To use the bot, link Telegram in the app:\n"
+            "Profile → Linked accounts → Telegram.\n\n"
+            "After linking, just send a voice message."
         ),
+        "link_ok": (
+            "**Telegram linked!**\n\n"
+            "Account: **{email}**\n"
+            "Telegram: **{handle}**\n\n"
+            "Now send voice, video or audio."
+        ),
+        "link_fail": "Could not link Telegram. Request a new link in the app.",
+        "link_taken": "This Telegram is already linked to another LogBook account.",
         "help": (
             "**Help**\n"
-            "`/login` — sign in\n`/logout` — sign out\n`/me` — profile\n"
-            "`/docs` — documents\n`/menu` — menu\n`/lang` — language\n\n"
-            "1⃣ Login: `/login email password`\n"
-            "2⃣ Send voice message\n3⃣ Get the transcript"
+            "`/start` — link status\n"
+            "`/me` — profile\n"
+            "`/docs` — documents\n"
+            "`/menu` — menu\n"
+            "`/lang` — language\n"
+            "`/reset` — clear bot session\n\n"
+            "1⃣ Link Telegram in the LogBook app\n"
+            "2⃣ Send a voice message\n"
+            "3⃣ Get the transcript"
         ),
         "lang_prompt": "**Choose language:**",
         "lang_ru": "Русский",
         "lang_en": "English",
         "lang_set": "Language: English",
-        "logged_out": "Logged out.",
-        "login_format": "**Format:** `/login email password`",
-        "logging_in": "Logging in...",
-        "login_ok": "**Logged in!**\n{email}",
-        "login_fail": "Login failed. Check credentials.",
-        "login_fail_ws": (
-            "Could not detect workspace.\n"
-            "Specify manually: `/login email password NUMBER`"
-        ),
+        "session_reset": "Bot session cleared. Next message will re-check the link.",
         "uploading": "Uploading ({size} MB)...",
-        "sent": (
-            "**Uploaded!**\n{title}\n{dur}\n\n"
-            "Transcribing... will notify you."
-        ),
+        "sent": ("**Uploaded!**\n{title}\n{dur}\n\nTranscribing... will notify you."),
         "ready": (
             "**{title}**\n\n**Transcript:**\n{transcript}\n\n"
             "**Report:**\n{report}\n\n[Open in LogBook]({url})"
         ),
-        "ready_long": (
-            "**{title}**\n\n"
-            "[Open in LogBook]({url})"
-        ),
+        "ready_long": ("**{title}**\n\n[Open in LogBook]({url})"),
         "token_expired": (
-            "**Token expired.**\nRe-login: `/login email password`"
+            "**Session expired.**\nIf Telegram is still linked — send a message again."
+        ),
+        "limit_denied": (
+            "**Upload denied.**\n{detail}\n\n"
+            "Check your plan and limits in the LogBook app."
         ),
         "btn_profile": "Profile",
-        "btn_logout": "Logout",
+        "btn_reset": "Reset session",
         "btn_docs": "Documents",
-        "btn_login": "Sign In",
+        "btn_app": "Open LogBook",
         "btn_lang": "Language",
         "btn_help": "Help",
     },

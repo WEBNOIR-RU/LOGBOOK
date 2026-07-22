@@ -30,6 +30,11 @@ class Settings(BaseServiceSettings):
     vk_frontend_complete_url: str = "http://localhost:5173/auth/vk/complete"
     vk_scope: str = "email vkid.personal_info"
 
+    # Telegram bot account linking (deep-link bind, not OAuth login)
+    telegram_bot_username: str = ""
+    telegram_bot_internal_secret: str = ""
+    telegram_link_ttl_seconds: int = 600
+
     @model_validator(mode="after")
     def _reject_default_jwt_secret_in_production(self) -> Self:
         env = self.environment.lower()

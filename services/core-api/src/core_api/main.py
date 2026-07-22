@@ -22,6 +22,7 @@ from core_api.api import companies as company_routes
 from core_api.api import folders as folder_routes
 from core_api.api import notifications as notification_routes
 from core_api.api import profile as profile_routes
+from core_api.api import telegram_auth as telegram_auth_routes
 from core_api.api import vk_auth as vk_auth_routes
 from core_api.api import workspaces as workspace_routes
 from core_api.db import SessionLocal, engine
@@ -91,6 +92,7 @@ app.add_middleware(
 api = APIRouter(prefix="/api/v1")
 api.include_router(auth_routes.router)
 api.include_router(vk_auth_routes.router)
+api.include_router(telegram_auth_routes.router)
 api.include_router(profile_routes.router)
 api.include_router(workspace_routes.router)
 api.include_router(calendar_routes.router)

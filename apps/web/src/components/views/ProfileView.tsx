@@ -10,6 +10,8 @@ import {
   fetchIdentities,
   resendEmailChange,
   startEmailChange,
+  startTelegramLink,
+  unlinkTelegramIdentity,
   unlinkVkIdentity,
   updateProfile,
   verifyEmailChange,
@@ -333,7 +335,11 @@ function InfoTab({
                   {provider.title}
                 </p>
                 <p className="truncate text-[12px] text-on-surface-variant opacity-60">
-                  {linked ? linked.handle : "Не привязан"}
+                  {linked
+                    ? provider.id === "telegram"
+                      ? `Привязан: ${linked.handle}`
+                      : linked.handle
+                    : "Не привязан"}
                 </p>
               </div>
               {linked ? (
@@ -757,22 +763,34 @@ export function ProfileView({
 
   useEffect(() => {
     let cancelled = false;
-    void fetchIdentities()
-      .then((rows) => {
-        if (cancelled) return;
-        setLinkedAccounts(
-          rows.map((row) => ({
-            id: `linked-${row.provider}-${row.id}`,
-            provider: row.provider as LinkedProvider,
-            handle: row.email || `id${row.provider_user_id}`,
-          })),
-        );
-      })
-      .catch(() => {
-        if (!cancelled) setLinkedAccounts([]);
-      });
+
+    const loadIdentities = () => {
+      void fetchIdentities()
+        .then((rows) => {
+          if (cancelled) return;
+          setLinkedAccounts(
+            rows.map((row) => ({
+              id: `linked-${row.provider}-${row.id}`,
+              provider: row.provider as LinkedProvider,
+              handle: row.email || `id${row.provider_user_id}`,
+            })),
+          );
+        })
+        .catch(() => {
+          if (!cancelled) setLinkedAccounts([]);
+        });
+    };
+
+    loadIdentities();
+
+    const onVisible = () => {
+      if (document.visibilityState === "visible") loadIdentities();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+
     return () => {
       cancelled = true;
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
 
@@ -793,10 +811,24 @@ export function ProfileView({
         });
       return;
     }
-    setLinkedAccounts((current) =>
-      current.filter((item) => item.provider !== provider),
-    );
-    setToast(`${meta?.title ?? "Аккаунт"} отвязан`);
+    if (provider === "telegram") {
+      void unlinkTelegramIdentity()
+        .then(() => {
+          setLinkedAccounts((current) =>
+            current.filter((item) => item.provider !== provider),
+          );
+          setToast("Telegram отвязан");
+        })
+        .catch((err: unknown) => {
+          setToast(
+            err instanceof Error
+              ? err.message
+              : "Не удалось отвязать Telegram",
+          );
+        });
+      return;
+    }
+    setToast(`${meta?.title ?? "Аккаунт"} скоро будет доступен для отвязки`);
   };
 
   const handleLink = (provider: LinkedProvider) => {
@@ -811,6 +843,38 @@ export function ProfileView({
         .catch((err: unknown) => {
           setToast(
             err instanceof Error ? err.message : "Не удалось начать привязку VK",
+          );
+        });
+      return;
+    }
+
+    if (provider === "telegram") {
+      void startTelegramLink()
+        .then((result) => {
+          setToast(
+            `Откройте Telegram-бота @${result.bot_username} для подтверждения привязки`,
+          );
+          window.open(result.deep_link, "_blank", "noopener,noreferrer");
+          // Refresh identities after user returns from Telegram
+          window.setTimeout(() => {
+            void fetchIdentities()
+              .then((rows) => {
+                setLinkedAccounts(
+                  rows.map((row) => ({
+                    id: `linked-${row.provider}-${row.id}`,
+                    provider: row.provider as LinkedProvider,
+                    handle: row.email || `id${row.provider_user_id}`,
+                  })),
+                );
+              })
+              .catch(() => undefined);
+          }, 2500);
+        })
+        .catch((err: unknown) => {
+          setToast(
+            err instanceof Error
+              ? err.message
+              : "Не удалось начать привязку Telegram",
           );
         });
       return;

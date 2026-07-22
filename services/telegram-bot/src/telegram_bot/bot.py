@@ -35,36 +35,51 @@ MAX_TG_CAPTION = 1024
 MAX_TG_MESSAGE = 4096
 
 
-# ---------------------------------------------------------------------------
-# Inline keyboard builders
-# ---------------------------------------------------------------------------
-
-def _menu_keyboard(user: dict[str, Any] | None) -> InlineKeyboardMarkup:
+def _menu_keyboard(
+    user: dict[str, Any] | None,
+    *,
+    app_url: str,
+) -> InlineKeyboardMarkup:
     lang = lang_of(user)
     buttons: list[list[InlineKeyboardButton]] = []
     if user:
-        buttons.append([
-            InlineKeyboardButton(t("btn_profile", lang), callback_data="me"),
-            InlineKeyboardButton(t("btn_docs", lang), callback_data="docs"),
-        ])
-        buttons.append([
-            InlineKeyboardButton(t("btn_lang", lang), callback_data="lang"),
-            InlineKeyboardButton(t("btn_logout", lang), callback_data="logout"),
-        ])
+        buttons.append(
+            [
+                InlineKeyboardButton(t("btn_profile", lang), callback_data="me"),
+                InlineKeyboardButton(t("btn_docs", lang), callback_data="docs"),
+            ]
+        )
+        buttons.append(
+            [
+                InlineKeyboardButton(t("btn_lang", lang), callback_data="lang"),
+                InlineKeyboardButton(t("btn_reset", lang), callback_data="reset"),
+            ]
+        )
     else:
-        buttons.append([
-            InlineKeyboardButton(t("btn_login", lang), callback_data="login"),
-        ])
-        buttons.append([
-            InlineKeyboardButton(t("btn_lang", lang), callback_data="lang"),
-        ])
+        buttons.append(
+            [
+                InlineKeyboardButton(t("btn_app", lang), url=app_url),
+            ]
+        )
+        buttons.append(
+            [
+                InlineKeyboardButton(t("btn_lang", lang), callback_data="lang"),
+            ]
+        )
     buttons.append([InlineKeyboardButton(t("btn_help", lang), callback_data="help")])
     return InlineKeyboardMarkup(buttons)
 
 
-# ---------------------------------------------------------------------------
-# TelegramBot
-# ---------------------------------------------------------------------------
+def _error_detail(payload: Any) -> str:
+    if isinstance(payload, dict):
+        detail = payload.get("detail")
+        if isinstance(detail, str):
+            return detail
+        if isinstance(detail, list):
+            return "; ".join(str(item) for item in detail)
+        return str(payload)
+    return str(payload)
+
 
 class TelegramBot:
     """Wraps python-telegram-bot Application with LogBook integration."""
@@ -77,11 +92,13 @@ class TelegramBot:
         sessions: Any,  # UserSessions
         document_tracker: Any,  # DocumentTracker
         proxy: str | None = None,
+        public_app_url: str = "https://app.log-book.tech",
     ) -> None:
         self._token = token
         self._api = api_client
         self._sessions = sessions
         self._tracker = document_tracker
+        self._app_url = public_app_url.rstrip("/")
 
         defaults = Defaults(parse_mode="Markdown")
         builder = (
@@ -102,6 +119,9 @@ class TelegramBot:
     @property
     def app(self) -> Application:
         return self._app
+
+    def _kb(self, user: dict[str, Any] | None) -> InlineKeyboardMarkup:
+        return _menu_keyboard(user, app_url=self._app_url)
 
     # -- lifecycle ----------------------------------------------------------
 
@@ -132,8 +152,8 @@ class TelegramBot:
             ("start", self._start),
             ("help", self._help),
             ("menu", self._menu),
-            ("login", self._login),
-            ("logout", self._logout),
+            ("reset", self._reset),
+            ("logout", self._reset),
             ("me", self._me),
             ("docs", self._docs_cmd),
             ("lang", self._lang_cmd),
@@ -154,110 +174,190 @@ class TelegramBot:
             )
         )
 
+    # -- session helpers ----------------------------------------------------
+
+    async def _save_session_from_api(
+        self,
+        chat_id: int,
+        payload: dict[str, Any],
+        *,
+        lang: str,
+        telegram_user_id: str,
+        report_type: int | None = None,
+    ) -> dict[str, Any]:
+        token = payload["access_token"]
+        ws_id = 1
+        workspaces = await self._api.get_workspaces(token)
+        if workspaces:
+            ws_id = int(workspaces[0].get("id") or 1)
+
+        existing = await self._sessions.get(chat_id) or {}
+        user_data: dict[str, Any] = {
+            "access_token": token,
+            "refresh_token": payload.get("refresh_token", ""),
+            "ws_id": ws_id,
+            "email": payload.get("email", existing.get("email", "?")),
+            "handle": payload.get("handle", existing.get("handle", "")),
+            "telegram_user_id": telegram_user_id,
+            "lang": lang,
+            "report_type": report_type
+            if report_type is not None
+            else existing.get("report_type", DEFAULT_REPORT_TYPE),
+        }
+        await self._sessions.save(chat_id, user_data)
+        return user_data
+
+    async def _resolve_user(
+        self,
+        chat_id: int,
+        telegram_user_id: str,
+        *,
+        lang_hint: str | None = None,
+    ) -> dict[str, Any] | None:
+        """Return linked session, refreshing or re-issuing tokens as needed."""
+        user = await self._sessions.get(chat_id)
+        lang = lang_hint or lang_of(user)
+
+        if user:
+            token, ws_id = await self._ensure_valid_token(chat_id)
+            if token:
+                user["access_token"] = token
+                if ws_id is not None:
+                    user["ws_id"] = ws_id
+                return user
+            await self._sessions.delete(chat_id)
+
+        result = await self._api.telegram_session(telegram_user_id=telegram_user_id)
+        if not result or result.get("_error") or not result.get("access_token"):
+            return None
+        return await self._save_session_from_api(
+            chat_id,
+            result,
+            lang=lang,
+            telegram_user_id=telegram_user_id,
+        )
+
     # -- command handlers ---------------------------------------------------
 
     async def _start(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-        chat_id = update.effective_chat.id
-        user = await self._sessions.get(chat_id)
-        lang = lang_of(user)
-        text = t(
-            "start_auth" if user else "start_guest",
-            lang,
-            email=user.get("email", "?") if user else "",
-        )
-        await update.message.reply_text(text, reply_markup=_menu_keyboard(user))
+        if not update.message or not update.effective_chat or not update.effective_user:
+            return
 
-    async def _help(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         chat_id = update.effective_chat.id
-        user = await self._sessions.get(chat_id)
-        lang = lang_of(user)
-        await update.message.reply_text(
-            t("help", lang), reply_markup=_menu_keyboard(user)
-        )
-
-    async def _menu(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-        chat_id = update.effective_chat.id
-        user = await self._sessions.get(chat_id)
-        lang = lang_of(user)
-        text = t("menu_title", lang)
-        text += t(
-            "menu_auth" if user else "menu_guest",
-            lang,
-            email=user.get("email", "?") if user else "",
-        )
-        text += t("menu_choose", lang)
-        await update.message.reply_text(text, reply_markup=_menu_keyboard(user))
-
-    async def _login(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-        chat_id = update.effective_chat.id
+        tg_user = update.effective_user
+        telegram_user_id = str(tg_user.id)
         args = context.args or []
-        user = await self._sessions.get(chat_id)
-        lang = lang_of(user)
+        existing = await self._sessions.get(chat_id)
+        lang = lang_of(existing)
 
-        if len(args) < 2:
-            await update.message.reply_text(t("login_format", lang))
-            return
-
-        email = args[0]
-        # Password may contain spaces; last numeric arg is optional ws_id
-        ws_id: int | None = None
-        if len(args) >= 3 and args[-1].isdigit():
-            ws_id = int(args[-1])
-            password = "".join(args[1:-1])
-        else:
-            password = "".join(args[1:])
-
-        msg = await update.message.reply_text(t("logging_in", lang))
-        result = await self._api.login(email, password)
-
-        if not result:
-            await msg.edit_text(t("login_fail", lang))
-            return
-
-        token = result.get("access_token", "")
-        refresh_tok = result.get("refresh_token", "")
-
-        # Auto-detect workspace
-        if ws_id is None:
-            workspaces = await self._api.get_workspaces(token)
-            if workspaces:
-                ws_id = workspaces[0].get("id")
-            if ws_id is None:
-                await msg.edit_text(t("login_fail_ws", lang))
+        if args:
+            token = args[0].strip()
+            msg = await update.message.reply_text("…")
+            result = await self._api.confirm_telegram_link(
+                token=token,
+                telegram_user_id=telegram_user_id,
+                telegram_username=tg_user.username,
+                chat_id=chat_id,
+            )
+            if result and result.get("access_token"):
+                user = await self._save_session_from_api(
+                    chat_id,
+                    result,
+                    lang=lang,
+                    telegram_user_id=telegram_user_id,
+                )
+                await msg.edit_text(
+                    t(
+                        "link_ok",
+                        lang,
+                        email=user.get("email", "?"),
+                        handle=user.get("handle", ""),
+                    ),
+                    reply_markup=self._kb(user),
+                )
                 return
 
-        user_data: dict[str, Any] = {
-            "access_token": token,
-            "refresh_token": refresh_tok,
-            "ws_id": ws_id,
-            "email": email,
-            "lang": lang,
-            "report_type": DEFAULT_REPORT_TYPE,
-        }
-        await self._sessions.save(chat_id, user_data)
-        await msg.edit_text(t("login_ok", lang, email=email))
+            status = result.get("status") if isinstance(result, dict) else None
+            key = "link_taken" if status == 409 else "link_fail"
+            await msg.edit_text(t(key, lang), reply_markup=self._kb(None))
+            return
 
-    async def _logout(
-        self, update: Update, context: ContextTypes.DEFAULT_TYPE
-    ) -> None:
+        user = await self._resolve_user(chat_id, telegram_user_id, lang_hint=lang)
+        if user:
+            text = t(
+                "start_auth",
+                lang_of(user),
+                email=user.get("email", "?"),
+                handle=user.get("handle", ""),
+            )
+            await update.message.reply_text(text, reply_markup=self._kb(user))
+        else:
+            await update.message.reply_text(
+                t("start_guest", lang),
+                reply_markup=self._kb(None),
+            )
+
+    async def _help(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        if not update.message or not update.effective_chat:
+            return
         chat_id = update.effective_chat.id
         user = await self._sessions.get(chat_id)
         lang = lang_of(user)
-        if not user:
-            await update.message.reply_text(t("not_logged", lang))
+        await update.message.reply_text(t("help", lang), reply_markup=self._kb(user))
+
+    async def _menu(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        if not update.message or not update.effective_chat or not update.effective_user:
             return
+        chat_id = update.effective_chat.id
+        telegram_user_id = str(update.effective_user.id)
+        user = await self._resolve_user(chat_id, telegram_user_id)
+        lang = lang_of(user)
+        text = t("menu_title", lang)
+        if user:
+            text += t(
+                "menu_auth",
+                lang,
+                email=user.get("email", "?"),
+                handle=user.get("handle", ""),
+            )
+        else:
+            text += t("menu_guest", lang)
+        text += t("menu_choose", lang)
+        await update.message.reply_text(text, reply_markup=self._kb(user))
+
+    async def _reset(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        if not update.message or not update.effective_chat:
+            return
+        chat_id = update.effective_chat.id
+        user = await self._sessions.get(chat_id)
+        lang = lang_of(user)
         await self._sessions.delete(chat_id)
-        await update.message.reply_text(t("logged_out", lang))
+        await update.message.reply_text(
+            t("session_reset", lang),
+            reply_markup=self._kb(None),
+        )
 
     async def _me(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        if not update.message or not update.effective_chat or not update.effective_user:
+            return
         chat_id = update.effective_chat.id
-        user = await self._sessions.get(chat_id)
+        telegram_user_id = str(update.effective_user.id)
+        user = await self._resolve_user(chat_id, telegram_user_id)
         lang = lang_of(user)
         if not user:
-            await update.message.reply_text(t("not_logged", lang))
+            await update.message.reply_text(
+                t("not_linked", lang),
+                reply_markup=self._kb(None),
+            )
             return
         await update.message.reply_text(
-            t("profile", lang, email=user.get("email", "?"))
+            t(
+                "profile",
+                lang,
+                email=user.get("email", "?"),
+                handle=user.get("handle", ""),
+            ),
+            reply_markup=self._kb(user),
         )
 
     async def _docs_cmd(
@@ -268,36 +368,46 @@ class TelegramBot:
     async def _lang_cmd(
         self, update: Update, context: ContextTypes.DEFAULT_TYPE
     ) -> None:
+        if not update.message or not update.effective_chat:
+            return
         chat_id = update.effective_chat.id
         user = await self._sessions.get(chat_id)
         lang = lang_of(user)
-        kb = InlineKeyboardMarkup([
+        kb = InlineKeyboardMarkup(
             [
-                InlineKeyboardButton(t("lang_ru", lang), callback_data="lang_ru"),
-                InlineKeyboardButton(t("lang_en", lang), callback_data="lang_en"),
-            ],
-        ])
+                [
+                    InlineKeyboardButton(t("lang_ru", lang), callback_data="lang_ru"),
+                    InlineKeyboardButton(t("lang_en", lang), callback_data="lang_en"),
+                ],
+            ]
+        )
         await update.message.reply_text(t("lang_prompt", lang), reply_markup=kb)
 
     async def _type_cmd(
         self, update: Update, context: ContextTypes.DEFAULT_TYPE
     ) -> None:
+        if not update.message or not update.effective_chat or not update.effective_user:
+            return
         chat_id = update.effective_chat.id
-        user = await self._sessions.get(chat_id)
+        telegram_user_id = str(update.effective_user.id)
+        user = await self._resolve_user(chat_id, telegram_user_id)
         lang = lang_of(user)
         if not user:
-            await update.message.reply_text(t("not_logged", lang))
+            await update.message.reply_text(
+                t("not_linked", lang),
+                reply_markup=self._kb(None),
+            )
             return
 
         args = (update.message.text or "").split()
         if len(args) < 2:
             rtypes = dict(DEFAULT_REPORT_TYPES)
             lines = ["**Типы протоколов:**\n"]
-            for num, (tid, tname) in enumerate(
-                sorted(rtypes.items()), start=1
-            ):
+            for num, (tid, tname) in enumerate(sorted(rtypes.items()), start=1):
                 current = (
-                    "(текущий)" if user.get("report_type", DEFAULT_REPORT_TYPE) == tid else ""
+                    "(текущий)"
+                    if user.get("report_type", DEFAULT_REPORT_TYPE) == tid
+                    else ""
                 )
                 lines.append(f" {num} — {tname} {current}")
             lines.append("\nСменить: `/type НОМЕР`")
@@ -333,48 +443,61 @@ class TelegramBot:
         self, update: Update, context: ContextTypes.DEFAULT_TYPE
     ) -> None:
         query = update.callback_query
+        if query is None or update.effective_chat is None:
+            return
         await query.answer()
         chat_id = update.effective_chat.id
+        tg_user = update.effective_user
+        telegram_user_id = str(tg_user.id) if tg_user else ""
         user = await self._sessions.get(chat_id)
         lang = lang_of(user)
-
         data = query.data
 
         if data == "me":
-            if user:
+            resolved = (
+                await self._resolve_user(chat_id, telegram_user_id, lang_hint=lang)
+                if telegram_user_id
+                else None
+            )
+            if resolved:
                 await query.edit_message_text(
-                    t("profile", lang, email=user.get("email", "?")),
-                    reply_markup=_menu_keyboard(user),
+                    t(
+                        "profile",
+                        lang_of(resolved),
+                        email=resolved.get("email", "?"),
+                        handle=resolved.get("handle", ""),
+                    ),
+                    reply_markup=self._kb(resolved),
                 )
             else:
                 await query.edit_message_text(
-                    t("not_logged", lang), reply_markup=_menu_keyboard(None)
+                    t("not_linked", lang),
+                    reply_markup=self._kb(None),
                 )
 
-        elif data == "logout":
-            if user:
-                await self._sessions.delete(chat_id)
-                await query.edit_message_text(
-                    t("logged_out", lang), reply_markup=_menu_keyboard(None)
-                )
-            else:
-                await query.edit_message_text(t("not_logged", lang))
-
-        elif data == "login":
+        elif data == "reset":
+            await self._sessions.delete(chat_id)
             await query.edit_message_text(
-                t("login_format", lang), reply_markup=_menu_keyboard(None)
+                t("session_reset", lang),
+                reply_markup=self._kb(None),
             )
 
         elif data == "docs":
             await self._show_docs(update, edit=True)
 
         elif data == "lang":
-            kb = InlineKeyboardMarkup([
+            kb = InlineKeyboardMarkup(
                 [
-                    InlineKeyboardButton(t("lang_ru", lang), callback_data="lang_ru"),
-                    InlineKeyboardButton(t("lang_en", lang), callback_data="lang_en"),
-                ],
-            ])
+                    [
+                        InlineKeyboardButton(
+                            t("lang_ru", lang), callback_data="lang_ru"
+                        ),
+                        InlineKeyboardButton(
+                            t("lang_en", lang), callback_data="lang_en"
+                        ),
+                    ],
+                ]
+            )
             await query.edit_message_text(t("lang_prompt", lang), reply_markup=kb)
 
         elif data in ("lang_ru", "lang_en"):
@@ -383,12 +506,14 @@ class TelegramBot:
                 user["lang"] = new_lang
                 await self._sessions.save(chat_id, user)
             await query.edit_message_text(
-                t("lang_set", new_lang), reply_markup=_menu_keyboard(user)
+                t("lang_set", new_lang),
+                reply_markup=self._kb(user),
             )
 
         elif data == "help":
             await query.edit_message_text(
-                t("help", lang), reply_markup=_menu_keyboard(user)
+                t("help", lang),
+                reply_markup=self._kb(user),
             )
 
         elif data is not None and data.startswith("type:"):
@@ -404,27 +529,31 @@ class TelegramBot:
 
     # -- document listing ---------------------------------------------------
 
-    async def _show_docs(
-        self, update: Update, *, edit: bool = False
-    ) -> None:
-        chat_id = update.effective_chat.id
-        user = await self._sessions.get(chat_id)
+    async def _show_docs(self, update: Update, *, edit: bool = False) -> None:
+        chat = update.effective_chat
+        tg_user = update.effective_user
+        if chat is None or tg_user is None:
+            return
+
+        chat_id = chat.id
+        telegram_user_id = str(tg_user.id)
+        user = await self._resolve_user(chat_id, telegram_user_id)
         lang = lang_of(user)
 
         if not user:
-            txt = t("not_logged", lang)
-            await (
-                update.callback_query.edit_message_text(txt)
-                if edit
-                else update.message.reply_text(txt)
-            )
+            txt = t("not_linked", lang)
+            if edit and update.callback_query:
+                await update.callback_query.edit_message_text(txt)
+            elif update.message:
+                await update.message.reply_text(txt, reply_markup=self._kb(None))
             return
 
-        msg = await (
-            update.callback_query.edit_message_text(t("docs_loading", lang))
-            if edit
-            else update.message.reply_text(t("docs_loading", lang))
-        )
+        if edit and update.callback_query:
+            msg = await update.callback_query.edit_message_text(t("docs_loading", lang))
+        elif update.message:
+            msg = await update.message.reply_text(t("docs_loading", lang))
+        else:
+            return
 
         token, ws_id = await self._ensure_valid_token(chat_id)
         if not token:
@@ -432,7 +561,7 @@ class TelegramBot:
             return
 
         try:
-            docs = await self._api.list_documents(token, ws_id)
+            docs = await self._api.list_documents(token, ws_id or 1)
             if not docs:
                 await msg.edit_text(t("docs_empty", lang))
                 return
@@ -442,10 +571,9 @@ class TelegramBot:
                 if not isinstance(d, dict):
                     continue
                 sid = d.get("id", "?")
-                icon = "" if d.get("status") == "ready" else ""
                 title = (d.get("title") or "?").replace("[", "(").replace("]", ")")
                 date = (d.get("created_at") or "")[:10]
-                lines.append(f"#{sid} {icon} {title} — {date}")
+                lines.append(f"#{sid} {title} — {date}")
             await msg.edit_text("\n".join(lines))
         except Exception as exc:
             await msg.edit_text(f"{exc}")
@@ -456,21 +584,27 @@ class TelegramBot:
         self, update: Update, context: ContextTypes.DEFAULT_TYPE
     ) -> None:
         message = update.message
-        if not message:
+        if not message or not update.effective_chat or not update.effective_user:
             return
 
         chat_id = update.effective_chat.id
-        user = await self._sessions.get(chat_id)
+        telegram_user_id = str(update.effective_user.id)
+        user = await self._resolve_user(chat_id, telegram_user_id)
         if not user:
-            await message.reply_text("`/login email пароль`")
+            await message.reply_text(
+                t("not_linked", "ru"),
+                reply_markup=self._kb(None),
+            )
             return
 
         token, ws_id = await self._ensure_valid_token(chat_id)
         if not token:
-            await message.reply_text(t("token_expired", lang_of(user)))
+            await message.reply_text(
+                t("token_expired", lang_of(user)),
+                reply_markup=self._kb(None),
+            )
             return
 
-        # Determine file to download
         file_id: str | None = None
         file_ext = ".ogg"
         title_prefix = ""
@@ -519,9 +653,7 @@ class TelegramBot:
 
         try:
             tg_file = await context.bot.get_file(file_id)
-            with tempfile.NamedTemporaryFile(
-                suffix=file_ext, delete=False
-            ) as tmp:
+            with tempfile.NamedTemporaryFile(suffix=file_ext, delete=False) as tmp:
                 tmp_path = tmp.name
             await tg_file.download_to_drive(tmp_path)
             size_mb = os.path.getsize(tmp_path) / (1024 * 1024)
@@ -535,7 +667,7 @@ class TelegramBot:
 
             result = await self._api.upload_document(
                 token,
-                ws_id,
+                ws_id or 1,
                 tmp_path,
                 title,
                 user.get("report_type", DEFAULT_REPORT_TYPE),
@@ -547,20 +679,24 @@ class TelegramBot:
                 return
 
             status_code = (
-                result.get("status")
-                if isinstance(result.get("status"), int)
-                else 0
+                result.get("status") if isinstance(result.get("status"), int) else 0
             )
             body = result if status_code == 0 else result.get("body", result)
+
+            if status_code in (401, 403, 402, 429):
+                await status_msg.edit_text(
+                    t(
+                        "limit_denied",
+                        lang_of(user),
+                        detail=_error_detail(body),
+                    )
+                )
+                return
 
             if status_code in (200, 201) or (
                 status_code == 0 and isinstance(result.get("id"), int)
             ):
-                doc_id = (
-                    body.get("id")
-                    if isinstance(body, dict)
-                    else result.get("id")
-                )
+                doc_id = body.get("id") if isinstance(body, dict) else result.get("id")
                 if isinstance(doc_id, int):
                     logger.info(
                         "upload user=%s doc=%s title=%s",
@@ -570,32 +706,34 @@ class TelegramBot:
                     )
                     self._tracker.add(
                         doc_id,
-                        {"chat_id": chat_id, "title": title, "duration": duration},
+                        {
+                            "chat_id": chat_id,
+                            "title": title,
+                            "duration": duration,
+                        },
                     )
-                dur = (
-                    duration_str
-                    if message.voice
-                    else f"{size_mb:.1f} MB"
-                )
+                dur = duration_str if message.voice else f"{size_mb:.1f} MB"
                 await status_msg.edit_text(
                     t("sent", lang_of(user), title=title, dur=dur)
                 )
             else:
                 await status_msg.edit_text(
-                    f"Ошибка: {status_code}\n{body}"
+                    t(
+                        "limit_denied",
+                        lang_of(user),
+                        detail=_error_detail(body),
+                    )
                 )
         except Exception as exc:
             logger.exception("audio_handler_error")
             try:
                 await status_msg.edit_text(f"{exc}")
             except Exception:
-                pass
+                logger.debug("status_edit_failed", exc_info=True)
 
     # -- token management ---------------------------------------------------
 
-    async def _ensure_valid_token(
-        self, chat_id: int
-    ) -> tuple[str | None, int | None]:
+    async def _ensure_valid_token(self, chat_id: int) -> tuple[str | None, int | None]:
         """Return (token, ws_id) or (None, None) if token is expired."""
         user = await self._sessions.get(chat_id)
         if not user:
@@ -605,23 +743,17 @@ class TelegramBot:
         refresh_tok = user.get("refresh_token")
         ws_id = user.get("ws_id", 1)
 
-        # Quick check
         me = await self._api.get_me(token)
         if me is not None:
             return token, ws_id
 
-        # Try refresh
         if refresh_tok:
             new_tokens = await self._api.refresh_token(refresh_tok)
             if new_tokens:
                 user["access_token"] = new_tokens["access_token"]
-                user["refresh_token"] = new_tokens.get(
-                    "refresh_token", refresh_tok
-                )
+                user["refresh_token"] = new_tokens.get("refresh_token", refresh_tok)
                 await self._sessions.save(chat_id, user)
-                logger.info(
-                    "token_refreshed user=%s", user.get("email")
-                )
+                logger.info("token_refreshed user=%s", user.get("email"))
                 return user["access_token"], ws_id
 
         return None, None
