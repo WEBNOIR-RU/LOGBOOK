@@ -88,7 +88,7 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={labelledBy ?? titleId}
         data-scroll-lock-exempt
-        className={`w-full rounded-3xl bg-white p-6 shadow-2xl transition-all duration-300 ease-gemini max-md:max-h-[90dvh] max-md:overflow-y-auto max-md:rounded-b-none max-md:rounded-t-2xl max-md:p-5 ${panelClassName} ${
+        className={`w-full rounded-3xl bg-white p-6 shadow-2xl transition-all duration-300 ease-gemini max-md:max-h-[90svh] max-md:overflow-y-auto max-md:rounded-b-none max-md:rounded-t-2xl max-md:p-5 max-md:pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] ${panelClassName} ${
           isActive
             ? "translate-y-0 scale-100 opacity-100"
             : "translate-y-3 scale-95 opacity-0"

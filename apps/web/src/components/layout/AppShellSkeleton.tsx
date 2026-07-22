@@ -59,7 +59,7 @@ export function AppShellSkeleton({
   return (
     <>
       <div className="mesh-gradient" aria-hidden="true" />
-      <div className="app-shell relative z-10 flex w-screen overflow-hidden">
+      <div className="app-shell relative z-10 flex w-full overflow-hidden">
         <aside className="hidden h-full w-[56px] shrink-0 flex-col border-r border-transparent bg-gemini-bg px-2 py-4 min-[1920px]:w-[64px] md:flex">
           <Skeleton className="mx-auto mb-6 h-8 w-8 rounded-[9px]" />
           <div className="flex flex-1 flex-col gap-2">

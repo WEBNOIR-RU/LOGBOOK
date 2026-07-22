@@ -1,27 +1,10 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { formatMemberCount, getMemberInitials } from "../../lib/archive";
+import { useIsMobileViewport } from "../../hooks/useIsMobileViewport";
 import { useScrollLock } from "../../hooks/useScrollLock";
 import type { Area, FolderMember } from "../../types";
 import { Icon } from "../ui/Icon";
-
-function useIsMobileViewport() {
-  const [isMobile, setIsMobile] = useState(() =>
-    typeof window !== "undefined"
-      ? window.matchMedia("(max-width: 767px)").matches
-      : false,
-  );
-
-  useEffect(() => {
-    const media = window.matchMedia("(max-width: 767px)");
-    const onChange = () => setIsMobile(media.matches);
-    onChange();
-    media.addEventListener("change", onChange);
-    return () => media.removeEventListener("change", onChange);
-  }, []);
-
-  return isMobile;
-}
 
 interface AreasToolbarProps {
   selectedArea: Area | null;
@@ -207,7 +190,7 @@ function MembersPopover({
               aria-modal="true"
               aria-labelledby={titleId}
               data-scroll-lock-exempt
-              className="absolute inset-x-0 top-0 flex max-h-[min(78dvh,640px)] flex-col overflow-hidden rounded-b-3xl border border-border-muted bg-white shadow-[0_12px_40px_rgba(0,0,0,0.12)]"
+              className="absolute inset-x-0 top-0 flex max-h-[min(78svh,640px)] flex-col overflow-hidden rounded-b-3xl border border-border-muted bg-white shadow-[0_12px_40px_rgba(0,0,0,0.12)]"
               style={{ paddingTop: "env(safe-area-inset-top)" }}
             >
               <div className="flex items-center justify-between gap-3 border-b border-border-muted px-5 pb-3 pt-3">
@@ -350,7 +333,7 @@ function FolderOverflowMenu({
               aria-modal="true"
               aria-labelledby={titleId}
               data-scroll-lock-exempt
-              className="absolute inset-x-0 top-0 flex max-h-[min(78dvh,640px)] flex-col overflow-hidden rounded-b-3xl border border-border-muted bg-white shadow-[0_12px_40px_rgba(0,0,0,0.12)]"
+              className="absolute inset-x-0 top-0 flex max-h-[min(78svh,640px)] flex-col overflow-hidden rounded-b-3xl border border-border-muted bg-white shadow-[0_12px_40px_rgba(0,0,0,0.12)]"
               style={{ paddingTop: "env(safe-area-inset-top)" }}
             >
               <div className="flex items-center justify-between gap-3 border-b border-border-muted px-5 pb-3 pt-3">

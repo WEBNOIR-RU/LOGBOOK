@@ -41,7 +41,7 @@ export function VkCompletePage() {
   }, [params, navigate]);
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center bg-[radial-gradient(ellipse_at_top,_#e8eefc_0%,_#f5f6fb_55%,_#eceff7_100%)] px-6">
+    <div className="flex min-h-[var(--app-height)] flex-col items-center justify-center bg-[radial-gradient(ellipse_at_top,_#e8eefc_0%,_#f5f6fb_55%,_#eceff7_100%)] px-6">
       <div className="w-full max-w-sm rounded-3xl bg-white px-7 py-9 text-center shadow-[0_24px_80px_rgba(40,45,120,0.18)]">
         <img
           src="/logo.png"

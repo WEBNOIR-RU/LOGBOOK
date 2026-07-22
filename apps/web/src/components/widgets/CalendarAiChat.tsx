@@ -364,7 +364,10 @@ export function CalendarAiChat({
         ].join(" ")}
         style={
           flush
-            ? { paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }
+            ? {
+                paddingBottom:
+                  "max(0.5rem, env(safe-area-inset-bottom, 0px), var(--keyboard-inset, 0px))",
+              }
             : undefined
         }
       >

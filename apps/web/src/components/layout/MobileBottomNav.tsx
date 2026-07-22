@@ -78,7 +78,9 @@ function CreateActionSheet({
         className={`absolute inset-x-0 bottom-0 rounded-t-2xl border border-border-muted bg-white transition-transform duration-300 ease-gemini ${
           isActive ? "translate-y-0" : "translate-y-full"
         }`}
-        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+        style={{
+          paddingBottom: "env(safe-area-inset-bottom, 0px)",
+        }}
       >
         <div className="flex justify-center pt-2.5 pb-1">
           <div className="h-1 w-10 rounded-full bg-black/10" aria-hidden="true" />
@@ -188,7 +190,9 @@ export function MobileBottomNav({
       <nav
         aria-label="Основная навигация"
         className="safe-x pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center px-3 pt-2 md:hidden"
-        style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
+        style={{
+          paddingBottom: "max(0.5rem, env(safe-area-inset-bottom, 0px))",
+        }}
       >
         <div className="pointer-events-auto w-full max-w-[360px]">
           <LiquidGlassSwitcher

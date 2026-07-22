@@ -522,6 +522,19 @@ export function DocumentView({
         isCompany ? "border-r border-blue-50" : "",
       ].join(" ")}
     >
+      {/*
+        View mode: one scroll root so the toolbar (back / tabs / actions)
+        moves with the report. Edit mode keeps the toolbar fixed and scrolls
+        only inside the editor.
+      */}
+      <div
+        data-workspace-scroll={!isEditing ? "true" : undefined}
+        className={
+          isEditing
+            ? "flex min-h-0 flex-1 flex-col overflow-hidden"
+            : "no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-y-contain"
+        }
+      >
       <LayoutGroup id={`${tabsId}-toolbar`}>
         <div className="mb-3 flex shrink-0 flex-wrap items-center gap-1.5 min-[1920px]:gap-2">
           <button
@@ -703,12 +716,18 @@ export function DocumentView({
         </div>
       </LayoutGroup>
 
-      <div className="relative min-h-0 flex-1 overflow-hidden rounded-2xl border border-border-muted bg-white shadow-sm">
+      <div
+        className={[
+          "relative rounded-2xl border border-border-muted bg-white shadow-sm",
+          isEditing
+            ? "min-h-0 flex-1 overflow-hidden"
+            : "mb-1 overflow-visible md:mb-0",
+        ].join(" ")}
+      >
         <div
-          data-workspace-scroll={!isEditing ? "true" : undefined}
           className={[
-            "h-full bg-[linear-gradient(180deg,#fff_0%,#fafaf9_100%)]",
-            isEditing ? "overflow-hidden" : "overflow-y-auto",
+            "bg-[linear-gradient(180deg,#fff_0%,#fafaf9_100%)]",
+            isEditing ? "h-full overflow-hidden" : "",
           ].join(" ")}
         >
           <AnimatePresence mode="wait" initial={false}>
@@ -724,7 +743,7 @@ export function DocumentView({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.22, ease: toolbarEase }}
-              className={isEditing ? "h-full" : "min-h-full"}
+              className={isEditing ? "h-full" : undefined}
             >
               {tab === "report" ? (
                 isEditing ? (
@@ -752,6 +771,7 @@ export function DocumentView({
             </motion.div>
           </AnimatePresence>
         </div>
+      </div>
       </div>
 
       <Modal

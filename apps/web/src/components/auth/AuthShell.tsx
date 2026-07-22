@@ -19,14 +19,14 @@ export function AuthShell({
   withPanel = true,
 }: AuthShellProps) {
   return (
-    <div className="relative h-dvh w-full overflow-hidden">
+    <div className="relative h-[var(--app-height)] w-full overflow-x-hidden overflow-y-auto overscroll-y-contain">
       <div className="auth-area" aria-hidden="true">
         <AuthFloatField />
       </div>
 
-      <div className="relative z-10 flex h-full w-full items-stretch">
+      <div className="relative z-10 flex min-h-full w-full items-stretch">
         <div className="flex w-full max-w-lg flex-col justify-center lg:pl-8 lg:pr-4">
-          <div className="auth-panel-slot my-auto w-full px-4 py-6 sm:px-6 sm:py-8">
+          <div className="auth-panel-slot my-auto w-full px-4 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom,0px),var(--keyboard-inset,0px))] sm:px-6 sm:py-8">
             {withPanel ? (
               <div className="auth-panel w-full rounded-3xl bg-white px-4 py-6 shadow-[0_24px_80px_rgba(40,45,120,0.28)] sm:px-6 sm:py-7">
                 {children}

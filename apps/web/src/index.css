@@ -76,6 +76,13 @@ html.scroll-locked [data-workspace-scroll] {
 }
 
 @layer base {
+  html,
+  body,
+  #root {
+    /* pan only — pinch-zoom is not allowed (unlike `manipulation`). */
+    touch-action: pan-x pan-y;
+  }
+
   body {
     @apply bg-background text-on-surface font-sans antialiased;
   }
@@ -83,7 +90,9 @@ html.scroll-locked [data-workspace-scroll] {
   input,
   textarea,
   select {
+    /* >=16px avoids iOS focus auto-zoom on form fields. */
     @apply text-base md:text-sm;
+    touch-action: manipulation;
   }
 
   button,
@@ -95,6 +104,19 @@ html.scroll-locked [data-workspace-scroll] {
 
   ::selection {
     @apply bg-accent-blue/20;
+  }
+}
+
+:root {
+  /* Overridden by useAppViewportHeight when visualViewport differs. */
+  --app-height: 100dvh;
+  --keyboard-inset: 0px;
+  --mobile-dock-clearance: calc(5rem + env(safe-area-inset-bottom, 0px));
+}
+
+@supports not (height: 100dvh) {
+  :root {
+    --app-height: 100vh;
   }
 }
 
@@ -112,16 +134,16 @@ html.scroll-locked [data-workspace-scroll] {
   }
 
   .safe-top {
-    padding-top: env(safe-area-inset-top);
+    padding-top: env(safe-area-inset-top, 0px);
   }
 
   .safe-bottom {
-    padding-bottom: env(safe-area-inset-bottom);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
   .safe-x {
-    padding-left: env(safe-area-inset-left);
-    padding-right: env(safe-area-inset-right);
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
   }
 
   .touch-target {
@@ -130,13 +152,17 @@ html.scroll-locked [data-workspace-scroll] {
   }
 
   .app-shell {
-    height: 100dvh;
+    height: var(--app-height);
+    width: 100%;
   }
-}
 
-@supports not (height: 100dvh) {
-  .app-shell {
-    height: 100vh;
+  /* Composer / sheet footers: clear home indicator and soft keyboard. */
+  .keyboard-safe-bottom {
+    padding-bottom: max(
+      0.5rem,
+      env(safe-area-inset-bottom, 0px),
+      var(--keyboard-inset, 0px)
+    );
   }
 }
 
@@ -169,7 +195,6 @@ html.scroll-locked [data-workspace-scroll] {
   --saturation: 150%;
 
   position: relative;
-  z-index: 1;
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   align-items: center;
@@ -181,6 +206,23 @@ html.scroll-locked [data-workspace-scroll] {
   padding: 6px;
   margin: 0 auto 8px;
   border: none;
+  border-radius: 99em;
+  /* Glass lives on ::before so icon mix-blend can sample the frosted backdrop. */
+  background: transparent;
+  isolation: auto;
+}
+
+/*
+ * Frosted chrome as a sibling layer (not on the fieldset itself).
+ * backdrop-filter on the fieldset would isolate children and break
+ * mix-blend-mode against page content (icons stuck white on reports).
+ */
+.lg-switcher::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
   border-radius: 99em;
   background-color: color-mix(in srgb, var(--c-glass) 12%, transparent);
   backdrop-filter: blur(8px) saturate(var(--saturation));
@@ -500,6 +542,7 @@ html.scroll-locked [data-workspace-scroll] {
 
 @media (prefers-reduced-motion: reduce) {
   .lg-switcher,
+  .lg-switcher::before,
   .lg-switcher::after,
   .lg-switcher__icon {
     transition: none !important;
@@ -646,18 +689,22 @@ html.scroll-locked [data-workspace-scroll] {
  */
 @media (max-width: 767.98px) {
   [data-workspace-scroll] {
-    padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+    padding-bottom: var(--mobile-dock-clearance);
+  }
+
+  [data-mobile-dock-clear] {
+    padding-bottom: var(--mobile-dock-clearance);
   }
 }
 
 .workspace-card-grid {
   padding: 6px 2px 8px;
-  scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  scroll-padding-bottom: var(--mobile-dock-clearance);
 }
 
 .workspace-card-grid--airy {
   padding: 6px 2px 8px;
-  scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  scroll-padding-bottom: var(--mobile-dock-clearance);
 }
 
 @media (min-width: 768px) {

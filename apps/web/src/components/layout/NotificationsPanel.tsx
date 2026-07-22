@@ -123,10 +123,13 @@ export function NotificationsPanel({
         aria-modal="true"
         aria-labelledby={titleId}
         data-scroll-lock-exempt
-        className={`absolute inset-x-0 bottom-0 flex max-h-[min(78dvh,640px)] flex-col rounded-t-3xl border border-border-muted bg-white shadow-[0_-12px_40px_rgba(0,0,0,0.12)] transition-transform duration-300 ease-gemini ${
+        className={`absolute inset-x-0 bottom-0 flex max-h-[min(78svh,640px)] flex-col rounded-t-3xl border border-border-muted bg-white shadow-[0_-12px_40px_rgba(0,0,0,0.12)] transition-transform duration-300 ease-gemini ${
           isActive ? "translate-y-0" : "translate-y-full"
         }`}
-        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+        style={{
+          paddingBottom:
+            "max(env(safe-area-inset-bottom, 0px), var(--keyboard-inset, 0px))",
+        }}
       >
         <div className="flex justify-center pt-2.5 pb-1">
           <div className="h-1 w-10 rounded-full bg-black/10" aria-hidden="true" />

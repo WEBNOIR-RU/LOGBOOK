@@ -120,7 +120,7 @@ export function CookieConsent() {
   return createPortal(
     <>
       <div
-        className={`safe-x fixed inset-x-0 bottom-0 z-[220] p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] transition-all duration-300 ease-gemini sm:p-4 md:pb-4 ${
+        className={`safe-x fixed inset-x-0 bottom-0 z-[220] p-3 pb-[calc(0.75rem+var(--mobile-dock-clearance))] transition-all duration-300 ease-gemini sm:p-4 md:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] ${
           isActive ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
         }`}
         role="dialog"

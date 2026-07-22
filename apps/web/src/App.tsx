@@ -1730,7 +1730,7 @@ function AppLayout() {
   return (
     <>
       <div className="mesh-gradient" aria-hidden="true" />
-      <div className="app-shell relative z-10 flex w-screen overflow-hidden">
+      <div className="app-shell relative z-10 flex w-full overflow-hidden">
         <div className="hidden h-full shrink-0 md:flex">
           <Sidebar
             user={userProfile}

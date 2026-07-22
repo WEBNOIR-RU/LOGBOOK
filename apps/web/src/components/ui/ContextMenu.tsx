@@ -7,6 +7,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
+import { useIsMobileViewport } from "../../hooks/useIsMobileViewport";
 import { useScrollLock } from "../../hooks/useScrollLock";
 import { Icon } from "./Icon";
 
@@ -44,29 +45,11 @@ const ITEM_TRANSITION = {
   damping: 32,
 };
 
-function useIsMobileMenu() {
-  const [isMobile, setIsMobile] = useState(() =>
-    typeof window !== "undefined"
-      ? window.matchMedia("(max-width: 767px)").matches
-      : false,
-  );
-
-  useEffect(() => {
-    const media = window.matchMedia("(max-width: 767px)");
-    const onChange = () => setIsMobile(media.matches);
-    onChange();
-    media.addEventListener("change", onChange);
-    return () => media.removeEventListener("change", onChange);
-  }, []);
-
-  return isMobile;
-}
-
 export function ContextMenu({ open, x, y, items, onClose }: ContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ left: x, top: y });
   const [openSubmenuId, setOpenSubmenuId] = useState<string | null>(null);
-  const isMobile = useIsMobileMenu();
+  const isMobile = useIsMobileViewport();
 
   useScrollLock(open);
 
@@ -158,8 +141,11 @@ export function ContextMenu({ open, x, y, items, onClose }: ContextMenuProps) {
               role="menu"
               aria-label="Действия"
               data-scroll-lock-exempt
-              className="absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto overscroll-contain rounded-t-2xl border border-border-muted bg-white"
-              style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+              className="absolute inset-x-0 bottom-0 max-h-[85svh] overflow-y-auto overscroll-contain rounded-t-2xl border border-border-muted bg-white"
+              style={{
+                paddingBottom:
+                  "max(env(safe-area-inset-bottom, 0px), var(--keyboard-inset, 0px))",
+              }}
               onContextMenu={(event) => event.preventDefault()}
               initial={{ y: "100%" }}
               animate={{ y: 0 }}

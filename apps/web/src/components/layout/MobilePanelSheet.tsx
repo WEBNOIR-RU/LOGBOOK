@@ -55,7 +55,10 @@ export function MobilePanelSheet({
   if (!isMounted || typeof document === "undefined") return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[60] lg:hidden" role="presentation">
+    <div
+      className="fixed inset-x-0 top-0 z-[60] h-[var(--app-height)] lg:hidden"
+      role="presentation"
+    >
       <div
         role="dialog"
         aria-modal="true"

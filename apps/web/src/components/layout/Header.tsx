@@ -177,8 +177,7 @@ export function Header({
   return (
     <>
       <header
-        className="safe-top sticky top-0 z-40 flex h-12 w-full shrink-0 items-center justify-between border-b border-border-muted bg-white/40 px-3 backdrop-blur-lg sm:px-4 lg:h-[35px] min-[1920px]:h-10"
-        style={{ paddingTop: "max(0px, env(safe-area-inset-top))" }}
+        className="sticky top-0 z-40 flex w-full shrink-0 items-center justify-between border-b border-border-muted bg-white/40 px-3 pt-[env(safe-area-inset-top,0px)] backdrop-blur-lg sm:px-4 min-h-[calc(3rem+env(safe-area-inset-top,0px))] lg:min-h-[calc(35px+env(safe-area-inset-top,0px))] min-[1920px]:min-h-[calc(2.5rem+env(safe-area-inset-top,0px))]"
       >
         <div className="flex min-w-0 flex-1 items-center gap-1 leading-none lg:translate-y-[1px] min-[1920px]:translate-y-[1.5px]">
           <button
