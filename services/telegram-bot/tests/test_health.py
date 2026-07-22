@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -112,8 +114,6 @@ async def test_handler_unknown_action() -> None:
 
 @pytest.mark.asyncio
 async def test_sessions_roundtrip() -> None:
-    import json
-
     from telegram_bot.sessions import UserSessions
 
     sessions = UserSessions("redis://localhost:6379/0")
@@ -144,7 +144,6 @@ async def test_sessions_roundtrip() -> None:
 
 @pytest.mark.asyncio
 async def test_api_client_login_error() -> None:
-    import httpx
     from telegram_bot.api_client import LogBookClient
 
     client = LogBookClient("http://test:8000")
