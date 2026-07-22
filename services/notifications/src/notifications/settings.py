@@ -17,7 +17,9 @@ class Settings(BaseServiceSettings):
     smtp_port: int = 587
     smtp_user: str = ""
     smtp_password: str = ""
-    smtp_from: str = "LOGBOOK <noreply@logbook.local>"
+    # Shared SMTP; From addresses are split by purpose (auth vs notifications).
+    smtp_from_auth: str = "LOGBOOK <noreply@logbook.local>"
+    smtp_from_notify: str = "LOGBOOK <notify@logbook.local>"
     smtp_use_tls: bool = True
     smtp_use_ssl: bool = False
 

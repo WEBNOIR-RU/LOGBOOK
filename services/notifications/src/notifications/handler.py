@@ -100,6 +100,7 @@ async def _deliver_invite_email(
         subject=subject,
         text_body=text,
         html_body=html,
+        from_addr=settings.smtp_from_notify,
     )
 
 
@@ -127,6 +128,7 @@ async def _deliver_otp_email(
         subject=subject,
         text_body=text,
         html_body=html,
+        from_addr=settings.smtp_from_auth,
     )
 
 

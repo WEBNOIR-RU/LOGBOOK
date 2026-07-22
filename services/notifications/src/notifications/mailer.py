@@ -19,6 +19,7 @@ async def send_email(
     subject: str,
     text_body: str,
     html_body: str,
+    from_addr: str,
 ) -> bool:
     """Send a multipart text/HTML email.
 
@@ -28,6 +29,7 @@ async def send_email(
         subject: Subject line.
         text_body: Plain-text fallback.
         html_body: HTML body.
+        from_addr: From header (auth vs notify mailbox).
 
     Returns:
         True when the message was accepted by the SMTP server.
@@ -38,22 +40,24 @@ async def send_email(
     """
     if not settings.smtp_configured:
         logger.warning(
-            "smtp_skipped reason=not_configured to=%s subject=%s",
+            "smtp_skipped reason=not_configured to=%s subject=%s from=%s",
             to,
             subject,
+            from_addr,
         )
         return False
 
     message = EmailMessage()
-    message["From"] = settings.smtp_from
+    message["From"] = from_addr
     message["To"] = to
     message["Subject"] = subject
     message.set_content(text_body)
     message.add_alternative(html_body, subtype="html")
 
     logger.info(
-        "smtp_send to=%s subject=%s host=%s port=%s",
+        "smtp_send to=%s from=%s subject=%s host=%s port=%s",
         to,
+        from_addr,
         subject,
         settings.smtp_host,
         settings.smtp_port,

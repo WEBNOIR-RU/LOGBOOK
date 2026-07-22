@@ -19,7 +19,8 @@
 | `SMTP_HOST` | SMTP-сервер (пустой = email не отправляется) |
 | `SMTP_PORT` | Обычно `587` (STARTTLS) или `465` (SSL) |
 | `SMTP_USER` / `SMTP_PASSWORD` | Учётка SMTP |
-| `SMTP_FROM` | From, напр. `LOGBOOK <noreply@domain>` |
+| `SMTP_FROM_AUTH` | From для OTP (регистрация / смена email) |
+| `SMTP_FROM_NOTIFY` | From для инвайтов и уведомлений |
 | `SMTP_USE_TLS` / `SMTP_USE_SSL` | TLS mode |
 
 Источник команд: outbox `core-api` после инвайтов / OTP.

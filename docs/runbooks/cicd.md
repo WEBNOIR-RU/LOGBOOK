@@ -75,16 +75,22 @@ mkdir -p /home/deploy/.ssh
 chmod 700 /home/deploy/.ssh
 ```
 
+> Пароля у `deploy` нет (`--disabled-password`).  
+> `sudo` от имени `deploy` **не сработает** (и не нужен): Docker — через группу `docker`, файлы проекта — через `chown deploy`.
+
 На **своей машине** сгенерируйте ключ только для CI (без passphrase — GitHub Secrets так проще):
 
 ```bash
 ssh-keygen -t ed25519 -f logbook-deploy -C "github-actions-logbook" -N ""
 ```
 
+- `logbook-deploy` — **приватный** → GitHub secret `DEPLOY_SSH_KEY`
+- `logbook-deploy.pub` — **публичный** → на сервер в `authorized_keys`
+
 На сервере:
 
 ```bash
-# вставьте содержимое logbook-deploy.pub
+# вставьте содержимое logbook-deploy.pub (одна строка ssh-ed25519 ...)
 nano /home/deploy/.ssh/authorized_keys
 chown -R deploy:deploy /home/deploy/.ssh
 chmod 600 /home/deploy/.ssh/authorized_keys
@@ -96,14 +102,141 @@ chmod 600 /home/deploy/.ssh/authorized_keys
 ssh -i logbook-deploy deploy@YOUR_SERVER_IP 'docker ps'
 ```
 
-Рекомендуется запретить парольный SSH и root-login в `/etc/ssh/sshd_config`:
+Рекомендуется запретить парольный SSH и root-login в **серверном** конфиге  
+(`/etc/ssh/sshd_config` или `/etc/ssh/sshd_config.d/99-hardening.conf`), **не** в `/etc/ssh/ssh_config` (это клиент):
 
 ```text
 PasswordAuthentication no
 PermitRootLogin no
 ```
 
-затем `systemctl reload ssh`.
+затем `sshd -t && systemctl reload ssh`.
+
+**Важно:** пока GitHub Actions ходит как `DEPLOY_USER=root`, не ставьте `PermitRootLogin no`. Сначала убедитесь, что вход `deploy@…` по ключу работает.
+
+---
+
+## 3.1. Шпаргалка: как зайти и что делать под `deploy`
+
+### Канонический путь проекта
+
+| | Путь |
+|--|------|
+| Код + `.env` + compose | **`/opt/logbook`** |
+| Домашняя папка `deploy` | `/home/deploy` (`~`) — **не** сюда клонировать прод |
+
+Не держите второй клон в `~/LOGBOOK` — правки `.env` от root в одном месте не попадут в другое, и вы будете «менять файл впустую».
+
+### Как зайти в `deploy`
+
+**С ПК (MobaXterm / терминал)** — отдельная SSH-сессия:
+
+```bash
+ssh deploy@YOUR_SERVER_IP
+# или с ключом CI:
+ssh -i logbook-deploy deploy@YOUR_SERVER_IP
+```
+
+**Уже сидите как root** на сервере:
+
+```bash
+su - deploy
+# промпт станет: deploy@hostname:~$
+cd /opt/logbook
+pwd   # должно быть /opt/logbook
+```
+
+`su - deploy` открывает **login-shell** в домашней папке — всегда после этого делайте `cd /opt/logbook`.
+
+Не вставляйте пачкой `su - deploy` + следующие команды в одном буфере: часть команд может уйти «не туда». Пишите по одной строке после появления промпта `deploy@…`.
+
+### Типичный день под `deploy`
+
+```bash
+cd /opt/logbook
+
+# статус
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile web ps
+git status
+git log -1 --oneline
+
+# логи
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile web logs -f --tail=100
+
+# ручной деплой после git pull
+git pull --ff-only
+./deploy/scripts/deploy-prod.sh ALL
+# или только web:
+./deploy/scripts/deploy-prod.sh web
+```
+
+### `.env` — только один файл
+
+```bash
+cd /opt/logbook
+cp -n .env.example .env   # если ещё нет
+nano .env                 # или правка в MobaXterm SFTP
+```
+
+После правок от **root** через SFTP обязательно:
+
+```bash
+# от root
+chown deploy:deploy /opt/logbook/.env
+chmod 600 /opt/logbook/.env
+```
+
+Значения с пробелами — **в кавычках**:
+
+```env
+VK_SCOPE="email vkid.personal_info"
+```
+
+Не делайте `source .env` в bash — Compose читает `.env` сам.  
+Смена портов (`PROD_WEB_PORT` и т.п.) применяется только после **пересоздания** контейнера:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile web \
+  up -d --force-recreate web
+```
+
+Проверка порта:
+
+```bash
+grep PROD_WEB_PORT /opt/logbook/.env
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile web ps
+# в PORTS должно быть, например: 0.0.0.0:8088->80/tcp
+```
+
+Если хостовый nginx уже занял `:80`, задайте другой порт, например `PROD_WEB_PORT=8088`, и открывайте `http://IP:8088`.
+
+### Что делать от root, а что от deploy
+
+| Задача | Кто |
+|--------|-----|
+| `apt`, `ufw`, `sshd`, системный nginx/caddy | **root** |
+| `mkdir /opt/logbook` + `chown deploy` | **root** |
+| `git clone/pull`, `.env`, `docker compose`, deploy-скрипты | **deploy** |
+| GitHub Actions SSH | пользователь из `DEPLOY_USER` (лучше `deploy`) |
+
+### Отдельный ключ: сервер → GitHub (clone/pull)
+
+Ключ `logbook-deploy` с ПК — для **Actions → сервер**.  
+Для **сервер → GitHub** (private repo) нужен Deploy key:
+
+```bash
+# под deploy
+ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519 -C "logbook-server-git" -N ""
+cat ~/.ssh/id_ed25519.pub
+```
+
+Публичный ключ → GitHub → repo → Settings → **Deploy keys** → Add (read-only достаточно).
+
+```bash
+ssh -T git@github.com
+cd /opt/logbook
+git pull --ff-only
+```
 
 ---
 
@@ -127,12 +260,18 @@ ufw status
 
 ## 5. Клон репозитория и первый запуск
 
-```bash
-sudo mkdir -p /opt/logbook
-sudo chown deploy:deploy /opt/logbook
-sudo -u deploy -i
+Клонируйте **сразу в `/opt/logbook`**, не в `~/LOGBOOK` (см. [§ 3.1](#31-шпаргалка-как-зайти-и-что-делать-под-deploy)).
 
+```bash
+# от root — один раз создать каталог
+mkdir -p /opt/logbook
+chown deploy:deploy /opt/logbook
+
+# переключиться в deploy
+su - deploy
 cd /opt/logbook
+pwd   # /opt/logbook
+
 git clone git@github.com:YOUR_ORG/logbook.git .
 # или HTTPS + deploy key / credential helper
 ```
@@ -159,10 +298,11 @@ nano .env
 | `ROUTERAI_API_KEY` | транскрипция (Whisper) |
 | `DEEPSEEK_API_KEY` | LLM-отчёты (официальный DeepSeek) |
 | `PUBLIC_APP_URL` | URL фронта для кнопок в письмах |
-| `SMTP_*` | исходящая почта (OTP + инвайты) |
+| `SMTP_FROM_AUTH` / `SMTP_FROM_NOTIFY` | From: OTP vs уведомления |
+| `SMTP_*` (host/user/…) | SMTP-сервер |
 | `VK_*` | OAuth, если используете |
 | `ENVIRONMENT` | `production` |
-| `PROD_WEB_PORT` | обычно `80` |
+| `PROD_WEB_PORT` | порт UI на хосте (`80`, или `8088` если 80 занят nginx) |
 | `PROD_GATEWAY_PORT` | обычно `8000` (можно не публиковать наружу) |
 | `VK_REDIRECT_URI` / `VK_FRONTEND_COMPLETE_URL` | публичные URL вашего домена |
 
@@ -174,8 +314,8 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile web up
 # или
 ./deploy/scripts/deploy-prod.sh ALL
 
-curl -sS http://127.0.0.1/health
-curl -sS http://127.0.0.1:8000/health
+curl -sS "http://127.0.0.1:${PROD_WEB_PORT:-80}/health"
+curl -sS "http://127.0.0.1:${PROD_GATEWAY_PORT:-8000}/health"
 docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile web ps
 ```
 
@@ -276,13 +416,16 @@ systemctl reload caddy
 
 ## 11. Чеклист перед первым автодеплоем
 
+- [ ] Работаете из `/opt/logbook` под `deploy` (не из `~/LOGBOOK`)
 - [ ] Docker + Compose работают под `deploy`
 - [ ] Репозиторий в `/opt/logbook`, ветка `main`/`master`
-- [ ] `.env` с боевыми секретами, файл не в git
+- [ ] `.env` с боевыми секретами, владелец `deploy`, файл не в git
 - [ ] `./deploy/scripts/deploy-prod.sh ALL` уже поднимал стек вручную
 - [ ] SSH-ключ CI в `authorized_keys`, `docker ps` по SSH ок
 - [ ] Environment `production` + secrets в GitHub
-- [ ] Firewall: 22/80/443
+- [ ] Firewall: 22 + порты web/gateway (или 80/443 через reverse proxy)
 - [ ] (Опционально) HTTPS и домен
+
+Шпаргалка по пользователю: [§ 3.1](#31-шпаргалка-как-зайти-и-что-делать-под-deploy).
 
 Локально без сервера: `make ci` (lint/test/web). На сервере: `make deploy-prod` / скрипты выше.

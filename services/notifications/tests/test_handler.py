@@ -78,6 +78,7 @@ async def test_deliver_folder_invite_sends_email() -> None:
         assert send.await_count == 1
         send_kwargs = send.await_args.kwargs
         assert send_kwargs["to"] == "invitee@example.com"
+        assert send_kwargs["from_addr"] == settings.smtp_from_notify
         assert "Принять" in send_kwargs["html_body"]
         assert "folder/42" in send_kwargs["html_body"]
         assert "invite=9" in send_kwargs["html_body"]
@@ -89,7 +90,12 @@ async def test_deliver_folder_invite_sends_email() -> None:
 @pytest.mark.asyncio
 async def test_send_otp_email() -> None:
     topology = MagicMock()
-    settings = Settings(service_name="notifications", smtp_host="smtp.example.com")
+    settings = Settings(
+        service_name="notifications",
+        smtp_host="smtp.example.com",
+        smtp_from_auth="LOGBOOK <noreply@example.com>",
+        smtp_from_notify="LOGBOOK <notify@example.com>",
+    )
     handle = make_handler(topology, settings)
 
     with pytest.MonkeyPatch.context() as mp:
@@ -111,6 +117,7 @@ async def test_send_otp_email() -> None:
             message,  # type: ignore[arg-type]
         )
         assert send.await_count == 1
+        assert send.await_args.kwargs["from_addr"] == settings.smtp_from_auth
         assert "123456" in send.await_args.kwargs["html_body"]
         assert done.await_args.kwargs["payload"]["delivered_channels"] == ["email"]
 

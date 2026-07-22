@@ -51,10 +51,7 @@ app = FastAPI(title="LOGBOOK notifications", version="0.1.0", lifespan=lifespan)
 async def health() -> dict[str, Any]:
     """Liveness probe (HTTP only for ops; business traffic is via RabbitMQ)."""
     settings: Settings = app.state.settings
-    supervisor: BrokerSupervisor | None = getattr(
-        app.state,
-        "broker_supervisor",
-    )
+    supervisor: BrokerSupervisor | None = app.state.broker_supervisor
     connected = supervisor.connected if supervisor is not None else False
     return {
         "status": "ok" if connected else "degraded",

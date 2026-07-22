@@ -2,7 +2,7 @@
 
 Production через Docker Compose (без bind-mount исходников).
 
-Автодеплой из GitHub Actions (CI/CD, SSH, выборочный rebuild, rollback): [cicd.md](cicd.md).
+Автодеплой из GitHub Actions (CI/CD, SSH, пользователь `deploy`, выборочный rebuild, rollback): [cicd.md](cicd.md) — см. особенно § 3.1 «Шпаргалка: как зайти и что делать под deploy».
 
 ## Периметр
 

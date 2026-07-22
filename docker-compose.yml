@@ -202,7 +202,8 @@ services:
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-      SMTP_FROM: ${SMTP_FROM:-LOGBOOK <noreply@logbook.local>}
+      SMTP_FROM_AUTH: ${SMTP_FROM_AUTH:-LOGBOOK <noreply@logbook.local>}
+      SMTP_FROM_NOTIFY: ${SMTP_FROM_NOTIFY:-LOGBOOK <notify@logbook.local>}
       SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
       SMTP_USE_SSL: ${SMTP_USE_SSL:-false}
 
