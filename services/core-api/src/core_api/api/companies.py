@@ -187,10 +187,7 @@ async def list_members(
     """List members of a team company."""
     await require_team_company_access(db, company_id=company_id, user_id=user.id)
     rows = await list_company_members(db, company_id)
-    return [
-        CompanyMemberOut(**serialize_member(member, member_user))
-        for member, member_user in rows
-    ]
+    return [serialize_member(member, member_user) for member, member_user in rows]
 
 
 @router.patch(
@@ -231,7 +228,7 @@ async def update_member_role(
 
     target = await db.get(User, target_user_id)
     assert target is not None
-    return CompanyMemberOut(**serialize_member(membership, target))
+    return serialize_member(membership, target)
 
 
 @router.delete(

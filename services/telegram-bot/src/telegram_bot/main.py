@@ -170,6 +170,9 @@ async def _on_document_ready(
         return
 
     token = user.get("access_token")
+    if not isinstance(token, str) or not token:
+        _logger.warning("no access_token for chat_id=%s doc_id=%s", chat_id, doc_id)
+        return
     ws_id = user.get("ws_id", 1)
 
     # Fetch document
@@ -192,32 +195,28 @@ async def _on_document_ready(
     duration = info.get("duration", 999)
 
     settings: Settings = _app.state.settings
-    public_url = (
-        f"{settings.public_app_url}/workspace/{ws_id}/document/{doc_id}"
-    )
+    public_url = f"{settings.public_app_url}/workspace/{ws_id}/document/{doc_id}"
 
     from telegram_bot.i18n import lang_of, t
 
-    l = lang_of(user)
+    lang = lang_of(user)
 
     # For short recordings include transcript + report in caption
     if duration < 300 and transcript_text:
         short_transcript = transcript_text[:900] + (
             "..." if len(transcript_text) > 900 else ""
         )
-        short_report = report_md[:900] + (
-            "..." if len(report_md) > 900 else ""
-        )
+        short_report = report_md[:900] + ("..." if len(report_md) > 900 else "")
         text = t(
             "ready",
-            l,
+            lang,
             title=title,
             transcript=short_transcript,
             report=short_report,
             url=public_url,
         )
     else:
-        text = t("ready_long", l, title=title, url=public_url)
+        text = t("ready_long", lang, title=title, url=public_url)
 
     # Send result to user
     try:
@@ -234,11 +233,12 @@ async def _on_document_ready(
                 f.write(transcript_text)
                 transcript_path = f.name
             try:
-                await bot.app.bot.send_document(
-                    chat_id=chat_id,
-                    document=open(transcript_path, "rb"),
-                    filename=f"{title}_transcript.txt",
-                )
+                with open(transcript_path, "rb") as doc_file:
+                    await bot.app.bot.send_document(
+                        chat_id=chat_id,
+                        document=doc_file,
+                        filename=f"{title}_transcript.txt",
+                    )
             finally:
                 os.unlink(transcript_path)
 
@@ -252,17 +252,16 @@ async def _on_document_ready(
                 f.write(report_md)
                 report_path = f.name
             try:
-                await bot.app.bot.send_document(
-                    chat_id=chat_id,
-                    document=open(report_path, "rb"),
-                    filename=f"{title}_report.md",
-                )
+                with open(report_path, "rb") as doc_file:
+                    await bot.app.bot.send_document(
+                        chat_id=chat_id,
+                        document=doc_file,
+                        filename=f"{title}_report.md",
+                    )
             finally:
                 os.unlink(report_path)
 
-        _logger.info(
-            "document_delivered doc_id=%s chat_id=%s", doc_id, chat_id
-        )
+        _logger.info("document_delivered doc_id=%s chat_id=%s", doc_id, chat_id)
     except Exception:
         _logger.exception(
             "document_delivery_failed doc_id=%s chat_id=%s",
@@ -280,9 +279,7 @@ app = FastAPI(title="LOGBOOK telegram-bot", version="0.2.0", lifespan=lifespan)
 async def health() -> dict[str, Any]:
     """Liveness probe."""
     settings: Settings = app.state.settings
-    supervisor: BrokerSupervisor | None = getattr(
-        app.state, "broker_supervisor", None
-    )
+    supervisor: BrokerSupervisor | None = getattr(app.state, "broker_supervisor", None)
     connected = supervisor.connected if supervisor is not None else False
     token_set = bool(settings.telegram_bot_token)
     ready = connected and token_set

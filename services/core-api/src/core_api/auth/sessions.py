@@ -77,7 +77,8 @@ async def deactivate_user_sessions(
     if except_session_id is not None:
         stmt = stmt.where(UserSession.id != except_session_id)
     result = await db.execute(stmt)
-    return int(result.rowcount or 0)
+    rowcount = getattr(result, "rowcount", 0)
+    return int(rowcount or 0)
 
 
 async def deactivate_session(

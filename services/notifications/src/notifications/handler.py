@@ -210,7 +210,8 @@ def make_handler(
                 )
             else:
                 logger.warning(
-                    "notification_email_not_sent notification_id=%s reason=skipped_or_unconfigured",
+                    "notification_email_not_sent notification_id=%s "
+                    "reason=skipped_or_unconfigured",
                     notification_id,
                 )
 

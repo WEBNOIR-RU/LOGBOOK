@@ -3,15 +3,15 @@
 from __future__ import annotations
 
 import asyncio
-import json
+import contextlib
 import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
 
 from aio_pika.abc import AbstractIncomingMessage
 from logbook_common.messaging import (
-    BrokerTopology,
     PLATFORM_EVENTS_QUEUE,
+    BrokerTopology,
     start_events_consumer,
 )
 
@@ -104,7 +104,7 @@ class DocumentTracker:
         """Cancel fallback task."""
         if self._fallback_task is not None:
             self._fallback_task.cancel()
-            with contextlib_suppress(asyncio.CancelledError):
+            with contextlib.suppress(asyncio.CancelledError):
                 await self._fallback_task
             self._fallback_task = None
         self._fallback_poll = None
@@ -122,9 +122,3 @@ class DocumentTracker:
                     await self._fallback_poll()
                 except Exception:
                     logger.exception("fallback_poll_error")
-
-
-# contextlib.suppress shim for Python < 3.12 (async with contextlib.suppress)
-import contextlib as _contextlib
-
-contextlib_suppress = _contextlib.suppress

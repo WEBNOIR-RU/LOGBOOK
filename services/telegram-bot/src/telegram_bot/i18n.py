@@ -163,4 +163,5 @@ def t(key: str, lang: str = "ru", **fmt: Any) -> str:
 
 def lang_of(user: dict[str, Any] | None) -> str:
     """Extract language preference from user session."""
-    return (user or {}).get("lang", "ru")
+    value = (user or {}).get("lang", "ru")
+    return value if isinstance(value, str) and value else "ru"

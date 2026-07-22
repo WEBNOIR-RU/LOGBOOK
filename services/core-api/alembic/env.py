@@ -1,4 +1,8 @@
-"""Alembic environment — stamp restored DB at 20260525_0014; do not upgrade blindly."""
+"""Alembic environment for core-api.
+
+Empty DB: ``upgrade head`` applies baseline DDL then forward migrations.
+Restored dump already at 0014: ``alembic stamp 20260525_0014`` then ``upgrade head``.
+"""
 
 from __future__ import annotations
 

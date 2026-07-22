@@ -15,6 +15,10 @@
 | `tovarishch_20260720_174953_schema.sql` | Только DDL |
 | `tovarishch_20260720_174953_data.sql` | Только данные (`INSERT`) |
 
+Пустая БД (CI / первый `docker compose up`): Alembic revision `20260525_0014` применяет
+`services/core-api/alembic/baseline_0014_schema.sql` и seed справочников (`roles`, `plans`,
+`plan_limits`), затем `upgrade head`. После restore дампа — `alembic stamp 20260525_0014`.
+
 ### Восстановление
 
 ```bash

@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core_api.folder_access import ROLE_MEMBER, ROLE_OWNER, user_display_name
 from core_api.models import Company, CompanyMember, User, Workspace, WorkspaceMember
+from core_api.schemas import CompanyMemberOut, CompanyRoleSlug
 from core_api.services.user_provisioning import COMPANY_KIND_TEAM
 
 PROFI_PLAN_IDS = frozenset({3, 4, 5})
@@ -23,7 +24,7 @@ def can_create_team_company(user: User) -> bool:
     return user.plan_id in PROFI_PLAN_IDS
 
 
-def company_role_slug(role_id: int) -> str:
+def company_role_slug(role_id: int) -> CompanyRoleSlug:
     """Map company role_id to API slug."""
     if role_id == ROLE_OWNER:
         return "owner"
@@ -292,17 +293,16 @@ async def list_company_members(
     ]
 
 
-def serialize_member(member: CompanyMember, user: User) -> dict[str, object]:
+def serialize_member(member: CompanyMember, user: User) -> CompanyMemberOut:
     """Build API payload for a company member."""
-    department = None
-    return {
-        "id": member.id,
-        "user_id": user.id,
-        "login": user.login,
-        "email": user.email,
-        "name": user_display_name(user),
-        "role": company_role_slug(member.role_id),
-        "department": department,
-        "avatar_url": user.avatar_url or "",
-        "joined_at": member.joined_at,
-    }
+    return CompanyMemberOut(
+        id=member.id,
+        user_id=user.id,
+        login=user.login,
+        email=user.email,
+        name=user_display_name(user),
+        role=company_role_slug(member.role_id),
+        department=None,
+        avatar_url=user.avatar_url or "",
+        joined_at=member.joined_at,
+    )

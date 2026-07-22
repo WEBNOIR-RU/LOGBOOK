@@ -6,11 +6,12 @@ import logging
 import os
 import tempfile
 from datetime import timedelta, timezone
-from typing import Any
+from typing import Any, cast
 
 from telegram import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
+    Message,
     Update,
 )
 from telegram.ext import (
@@ -113,11 +114,11 @@ class TelegramBot:
         if proxy:
             builder = builder.proxy(proxy).get_updates_proxy(proxy)
 
-        self._app: Application = builder.build()
+        self._app: Application[Any, Any, Any, Any, Any, Any] = builder.build()
         self._register_handlers()
 
     @property
-    def app(self) -> Application:
+    def app(self) -> Application[Any, Any, Any, Any, Any, Any]:
         return self._app
 
     def _kb(self, user: dict[str, Any] | None) -> InlineKeyboardMarkup:
@@ -128,7 +129,10 @@ class TelegramBot:
     async def start(self) -> None:
         await self._app.initialize()
         await self._app.start()
-        await self._app.updater.start_polling(allowed_updates=Update.ALL_TYPES)
+        updater = self._app.updater
+        if updater is None:
+            raise RuntimeError("telegram updater is not available")
+        await updater.start_polling(allowed_updates=Update.ALL_TYPES)
         logger.info("telegram_bot_polling_started")
 
     async def stop(self) -> None:
@@ -160,7 +164,7 @@ class TelegramBot:
             ("type", self._type_cmd),
         ]
         for cmd, h in handlers:
-            self._app.add_handler(CommandHandler(cmd, h))  # type: ignore[arg-type]
+            self._app.add_handler(CommandHandler(cmd, h))
 
         self._app.add_handler(CallbackQueryHandler(self._button_callback))
         self._app.add_handler(
@@ -224,7 +228,7 @@ class TelegramBot:
                 user["access_token"] = token
                 if ws_id is not None:
                     user["ws_id"] = ws_id
-                return user
+                return cast(dict[str, Any], user)
             await self._sessions.delete(chat_id)
 
         result = await self._api.telegram_session(telegram_user_id=telegram_user_id)
@@ -260,7 +264,7 @@ class TelegramBot:
                 chat_id=chat_id,
             )
             if result and result.get("access_token"):
-                user = await self._save_session_from_api(
+                linked = await self._save_session_from_api(
                     chat_id,
                     result,
                     lang=lang,
@@ -270,10 +274,10 @@ class TelegramBot:
                     t(
                         "link_ok",
                         lang,
-                        email=user.get("email", "?"),
-                        handle=user.get("handle", ""),
+                        email=linked.get("email", "?"),
+                        handle=linked.get("handle", ""),
                     ),
-                    reply_markup=self._kb(user),
+                    reply_markup=self._kb(linked),
                 )
                 return
 
@@ -283,7 +287,7 @@ class TelegramBot:
             return
 
         user = await self._resolve_user(chat_id, telegram_user_id, lang_hint=lang)
-        if user:
+        if user is not None:
             text = t(
                 "start_auth",
                 lang_of(user),
@@ -549,10 +553,15 @@ class TelegramBot:
             return
 
         if edit and update.callback_query:
-            msg = await update.callback_query.edit_message_text(t("docs_loading", lang))
+            edited = await update.callback_query.edit_message_text(
+                t("docs_loading", lang)
+            )
+            msg = edited if isinstance(edited, Message) else None
         elif update.message:
             msg = await update.message.reply_text(t("docs_loading", lang))
         else:
+            return
+        if msg is None:
             return
 
         token, ws_id = await self._ensure_valid_token(chat_id)
@@ -630,7 +639,7 @@ class TelegramBot:
         elif message.video:
             file_id = message.video.file_id
             file_ext = ".mp4"
-            title_prefix = message.video.title or "Видео"
+            title_prefix = getattr(message.video, "file_name", None) or "Видео"
             duration = message.video.duration or 0
             duration_str = f"{duration // 60}:{duration % 60:02d}"
         elif (
@@ -639,12 +648,9 @@ class TelegramBot:
             and message.document.mime_type.startswith("audio/")
         ):
             file_id = message.document.file_id
-            file_ext = (
-                f".{message.document.file_name.split('.')[-1]}"
-                if "." in (message.document.file_name or "")
-                else ".bin"
-            )
-            title_prefix = message.document.file_name or "Документ"
+            file_name = message.document.file_name or ""
+            file_ext = f".{file_name.split('.')[-1]}" if "." in file_name else ".bin"
+            title_prefix = file_name or "Документ"
         else:
             await message.reply_text("Отправь голосовое, видео или аудио.")
             return

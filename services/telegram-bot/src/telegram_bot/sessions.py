@@ -35,9 +35,7 @@ class UserSessions:
 
     async def _client(self) -> aioredis.Redis:
         if self._redis is None:
-            self._redis = aioredis.from_url(
-                self._redis_url, decode_responses=True
-            )
+            self._redis = aioredis.from_url(self._redis_url, decode_responses=True)
         return self._redis
 
     async def close(self) -> None:
@@ -55,7 +53,8 @@ class UserSessions:
             raw = await r.get(self._key(chat_id))
             if raw is None:
                 return None
-            return json.loads(raw)
+            data = json.loads(raw)
+            return data if isinstance(data, dict) else None
         except Exception:
             logger.exception("session_get_failed chat_id=%s", chat_id)
             return None
