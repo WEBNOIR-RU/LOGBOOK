@@ -40,15 +40,20 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     bot: TelegramBot | None = None
     tracker: DocumentTracker | None = None
 
-    # -- Telegram bot -------------------------------------------------------
-    bot = TelegramBot(
-        settings.telegram_bot_token,
-        api_client=api_client,
-        sessions=sessions,
-        document_tracker=None,  # wired after tracker is created
-        proxy=settings.telegram_proxy,
-        public_app_url=settings.public_app_url,
-    )
+    token = settings.telegram_bot_token.strip()
+    if token:
+        bot = TelegramBot(
+            token,
+            api_client=api_client,
+            sessions=sessions,
+            document_tracker=None,  # wired after tracker is created
+            proxy=settings.telegram_proxy,
+            public_app_url=settings.public_app_url,
+        )
+    else:
+        logger.warning(
+            "telegram_bot_token_missing — HTTP/RabbitMQ up, polling disabled",
+        )
 
     # -- RabbitMQ supervisor (custom _on_ready for dual consumer) -----------
     async def _on_ready(topology: BrokerTopology) -> None:
@@ -90,11 +95,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             break
         await asyncio.sleep(0.25)
 
-    # Register send_message bridge (handler → bot)
-    set_send_message_impl(bot.send_message)
-
-    # Start Telegram polling (non-blocking)
-    await bot.start()
+    # Register send_message bridge (handler → bot) when polling is enabled
+    if bot is not None:
+        set_send_message_impl(bot.send_message)
+        await bot.start()
 
     app.state.broker_supervisor = supervisor
     app.state.broker = supervisor.topology
@@ -106,7 +110,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     logger.info(
         "telegram_bot_ready transport=rabbitmq connected=%s token_set=%s",
         supervisor.connected,
-        bool(settings.telegram_bot_token),
+        bool(token),
     )
 
     yield
@@ -151,11 +155,15 @@ async def _on_document_ready(
 
     api_client: LogBookClient = _app.state.api_client
     sessions: UserSessions = _app.state.sessions
-    bot: TelegramBot = _app.state.bot
+    bot: TelegramBot | None = getattr(_app.state, "bot", None)
     tracker: DocumentTracker = _app.state.document_tracker
 
     chat_id = info.get("chat_id")
     title = str(info.get("title") or "Документ")
+
+    if bot is None:
+        _logger.warning("bot_disabled skip delivery doc_id=%s", doc_id)
+        return
 
     if not chat_id:
         _logger.warning("no chat_id in pending info doc_id=%s", doc_id)

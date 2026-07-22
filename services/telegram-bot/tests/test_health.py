@@ -73,6 +73,56 @@ def test_health(client: TestClient) -> None:
     assert body["transport"] == "rabbitmq"
 
 
+def test_lifespan_without_token() -> None:
+    """Empty TELEGRAM_BOT_TOKEN must not crash startup (compose smoke / CI)."""
+    supervisor = MagicMock()
+    supervisor.connected = True
+    supervisor.topology = MagicMock()
+    supervisor.start = AsyncMock()
+    supervisor.stop = AsyncMock()
+    sessions = MagicMock()
+    sessions.close = AsyncMock()
+    api_client = MagicMock()
+    api_client.close = AsyncMock()
+    tracker = MagicMock()
+    tracker.stop = AsyncMock()
+    tracker.start = AsyncMock()
+
+    settings = MagicMock()
+    settings.service_name = "telegram-bot"
+    settings.log_level = "INFO"
+    settings.telegram_bot_token = ""
+    settings.telegram_proxy = None
+    settings.public_app_url = "http://localhost:5173"
+    settings.redis_url = "redis://localhost:6379/0"
+    settings.api_gateway_url = "http://api-gateway:8000"
+    settings.telegram_bot_internal_secret = ""
+    settings.rabbitmq_url = "amqp://guest:guest@localhost/"
+    settings.polling_fallback_seconds = 300
+
+    with (
+        patch("telegram_bot.main.get_settings", return_value=settings),
+        patch("telegram_bot.main.BrokerSupervisor", return_value=supervisor),
+        patch(
+            "telegram_bot.main.TelegramBot",
+            side_effect=AssertionError("bot must not start without token"),
+        ) as bot_ctor,
+        patch("telegram_bot.main.DocumentTracker", return_value=tracker),
+        patch("telegram_bot.main.UserSessions", return_value=sessions),
+        patch("telegram_bot.main.LogBookClient", return_value=api_client),
+        patch("telegram_bot.main.set_send_message_impl") as set_send,
+        patch("telegram_bot.main.configure_logging"),
+        TestClient(app) as test_client,
+    ):
+        response = test_client.get("/health")
+        assert response.status_code == 200
+        body = response.json()
+        assert body["status"] == "degraded"
+        assert body["telegram_token_set"] is False
+        bot_ctor.assert_not_called()
+        set_send.assert_not_called()
+
+
 @pytest.mark.asyncio
 async def test_handler_ping() -> None:
     from telegram_bot.handler import make_handler
