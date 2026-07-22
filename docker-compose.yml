@@ -185,6 +185,7 @@ services:
       <<: *python-env
       SERVICE_NAME: telegram-bot
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_PROXY: ${TELEGRAM_PROXY:-}
 
   notifications:
     <<: *python-service

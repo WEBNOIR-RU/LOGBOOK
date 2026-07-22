@@ -1,58 +1,291 @@
-"""telegram-bot FastAPI application (broker consumer)."""
+"""telegram-bot FastAPI application — Telegram polling + RabbitMQ consumers."""
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import logging
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI
 from logbook_common.broker import BrokerSupervisor
 from logbook_common.logging import configure_logging
-from logbook_common.worker import boot_worker, shutdown_worker
+from logbook_common.messaging import BrokerTopology, start_consumer
 
-from telegram_bot.settings import get_settings
+from telegram_bot.api_client import LogBookClient
+from telegram_bot.bot import TelegramBot
+from telegram_bot.events import DocumentTracker
+from telegram_bot.handler import make_handler, set_send_message_impl
+from telegram_bot.sessions import UserSessions
+from telegram_bot.settings import Settings, get_settings
 
 logger = logging.getLogger("telegram-bot")
 
 
-@asynccontextmanager
+@contextlib.asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     configure_logging(settings.service_name, settings.log_level)
     app.state.settings = settings
-    supervisor = await boot_worker(
-        service_name=settings.service_name,
-        rabbitmq_url=settings.rabbitmq_url,
+
+    # -- Subsystems ---------------------------------------------------------
+    sessions = UserSessions(settings.redis_url)
+    api_client = LogBookClient(settings.api_gateway_url)
+
+    supervisor: BrokerSupervisor | None = None
+    bot: TelegramBot | None = None
+    tracker: DocumentTracker | None = None
+
+    # -- Telegram bot -------------------------------------------------------
+    bot = TelegramBot(
+        settings.telegram_bot_token,
+        api_client=api_client,
+        sessions=sessions,
+        document_tracker=None,  # wired after tracker is created
+        proxy=settings.telegram_proxy,
     )
+
+    # -- RabbitMQ supervisor (custom _on_ready for dual consumer) -----------
+    async def _on_ready(topology: BrokerTopology) -> None:
+        """Called on every (re)connect — declare both consumers."""
+        nonlocal tracker
+
+        # 1. Command consumer (telegram_bot.commands)
+        cmd_handler = make_handler(topology, settings)
+        await start_consumer(topology, settings.service_name, cmd_handler)
+
+        # 2. Events consumer (platform.events) — document readiness
+        tracker = DocumentTracker(
+            topology,
+            on_ready=_on_document_ready,
+            fallback_seconds=settings.polling_fallback_seconds,
+        )
+
+        async def _fallback_poll() -> None:
+            """Check all pending documents via API."""
+            if tracker is None:
+                return
+            for doc_id, info in list(tracker._pending.items()):
+                await _on_document_ready(doc_id, info)
+
+        await tracker.start(_fallback_poll)
+
+        # Wire tracker into the bot
+        if bot is not None:
+            bot._tracker = tracker
+
+    supervisor = BrokerSupervisor(
+        settings.rabbitmq_url,
+        on_ready=_on_ready,
+        prefetch_count=5,
+    )
+    await supervisor.start()
+    for _ in range(20):
+        if supervisor.connected:
+            break
+        await asyncio.sleep(0.25)
+
+    # Register send_message bridge (handler → bot)
+    set_send_message_impl(bot.send_message)
+
+    # Start Telegram polling (non-blocking)
+    await bot.start()
+
     app.state.broker_supervisor = supervisor
     app.state.broker = supervisor.topology
+    app.state.bot = bot
+    app.state.sessions = sessions
+    app.state.api_client = api_client
+    app.state.document_tracker = tracker
+
     logger.info(
-        "%s_ready transport=rabbitmq connected=%s",
-        settings.service_name,
+        "telegram_bot_ready transport=rabbitmq connected=%s token_set=%s",
         supervisor.connected,
+        bool(settings.telegram_bot_token),
     )
+
     yield
-    await shutdown_worker(supervisor)
+
+    # -- Shutdown (reverse order) -------------------------------------------
+    if tracker is not None:
+        await tracker.stop()
+
+    if bot is not None:
+        try:
+            await bot.stop()
+        except Exception:
+            logger.exception("bot_stop_failed")
+
+    if supervisor is not None:
+        await supervisor.stop()
+
+    await api_client.close()
+    await sessions.close()
+
+    logger.info("telegram_bot_shutdown_complete")
 
 
-app = FastAPI(title="LOGBOOK telegram-bot", version="0.1.0", lifespan=lifespan)
+async def _on_document_ready(
+    doc_id: int,
+    info: dict[str, Any],
+) -> None:
+    """Called when a tracked document is potentially ready.
+
+    Fetches document detail and sends results to the Telegram user.
+    """
+    # Access app state (module-level import = lazy, safe in lifespan)
+    import logging as _logging
+
+    _logger = _logging.getLogger("telegram_bot.events")
+
+    try:
+        _app = app  # FastAPI module-level instance
+    except NameError:
+        _logger.error("app not available in _on_document_ready")
+        return
+
+    api_client: LogBookClient = _app.state.api_client
+    sessions: UserSessions = _app.state.sessions
+    bot: TelegramBot = _app.state.bot
+    tracker: DocumentTracker = _app.state.document_tracker
+
+    chat_id = info.get("chat_id")
+    title = str(info.get("title") or "Документ")
+
+    if not chat_id:
+        _logger.warning("no chat_id in pending info doc_id=%s", doc_id)
+        tracker.remove(doc_id)
+        return
+
+    # Get user token
+    user = await sessions.get(chat_id)
+    if not user:
+        _logger.warning("no session for chat_id=%s doc_id=%s", chat_id, doc_id)
+        tracker.remove(doc_id)
+        return
+
+    token = user.get("access_token")
+    ws_id = user.get("ws_id", 1)
+
+    # Fetch document
+    doc = await api_client.get_document(token, doc_id)
+    if doc is None:
+        return  # will retry on next event/poll
+
+    transcription = doc.get("transcription", {}) if isinstance(doc, dict) else {}
+    report = doc.get("report", {}) if isinstance(doc, dict) else {}
+
+    t_status = str(transcription.get("status") or "")
+    r_status = str(report.get("status") or "")
+
+    if t_status not in ("succeeded", "ready") or r_status not in ("ready",):
+        return  # not ready yet
+
+    # Document is ready — build message
+    transcript_text = str(transcription.get("text") or "")
+    report_md = str(report.get("content_markdown") or "")
+    duration = info.get("duration", 999)
+
+    settings: Settings = _app.state.settings
+    public_url = (
+        f"{settings.public_app_url}/workspace/{ws_id}/document/{doc_id}"
+    )
+
+    from telegram_bot.i18n import lang_of, t
+
+    l = lang_of(user)
+
+    # For short recordings include transcript + report in caption
+    if duration < 300 and transcript_text:
+        short_transcript = transcript_text[:900] + (
+            "..." if len(transcript_text) > 900 else ""
+        )
+        short_report = report_md[:900] + (
+            "..." if len(report_md) > 900 else ""
+        )
+        text = t(
+            "ready",
+            l,
+            title=title,
+            transcript=short_transcript,
+            report=short_report,
+            url=public_url,
+        )
+    else:
+        text = t("ready_long", l, title=title, url=public_url)
+
+    # Send result to user
+    try:
+        await bot.send_message(chat_id, text)
+
+        # For long recordings — send transcript + report as files
+        if transcript_text and duration >= 300:
+            import os
+            import tempfile
+
+            with tempfile.NamedTemporaryFile(
+                mode="w", suffix=".txt", delete=False, encoding="utf-8"
+            ) as f:
+                f.write(transcript_text)
+                transcript_path = f.name
+            try:
+                await bot.app.bot.send_document(
+                    chat_id=chat_id,
+                    document=open(transcript_path, "rb"),
+                    filename=f"{title}_transcript.txt",
+                )
+            finally:
+                os.unlink(transcript_path)
+
+        if report_md:
+            import os
+            import tempfile
+
+            with tempfile.NamedTemporaryFile(
+                mode="w", suffix=".md", delete=False, encoding="utf-8"
+            ) as f:
+                f.write(report_md)
+                report_path = f.name
+            try:
+                await bot.app.bot.send_document(
+                    chat_id=chat_id,
+                    document=open(report_path, "rb"),
+                    filename=f"{title}_report.md",
+                )
+            finally:
+                os.unlink(report_path)
+
+        _logger.info(
+            "document_delivered doc_id=%s chat_id=%s", doc_id, chat_id
+        )
+    except Exception:
+        _logger.exception(
+            "document_delivery_failed doc_id=%s chat_id=%s",
+            doc_id,
+            chat_id,
+        )
+
+    tracker.remove(doc_id)
+
+
+app = FastAPI(title="LOGBOOK telegram-bot", version="0.2.0", lifespan=lifespan)
 
 
 @app.get("/health")
 async def health() -> dict[str, Any]:
-    """Liveness probe (HTTP only for ops; business traffic is via RabbitMQ)."""
-    settings = app.state.settings
+    """Liveness probe."""
+    settings: Settings = app.state.settings
     supervisor: BrokerSupervisor | None = getattr(
-        app.state,
-        "broker_supervisor",
-        None,
+        app.state, "broker_supervisor", None
     )
     connected = supervisor.connected if supervisor is not None else False
+    token_set = bool(settings.telegram_bot_token)
+    ready = connected and token_set
     return {
-        "status": "ok" if connected else "degraded",
+        "status": "ok" if ready else "degraded",
         "service": settings.service_name,
         "rabbitmq": connected,
+        "telegram_token_set": token_set,
         "transport": "rabbitmq",
     }
