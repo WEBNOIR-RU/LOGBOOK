@@ -38,7 +38,7 @@ type DeleteTarget =
       id: string;
       title: string;
       fileCount: number;
-      isLeave: boolean;
+      mode: "delete" | "leave";
     }
   | { type: "file"; id: string; title: string }
   | null;
@@ -63,7 +63,10 @@ interface AreasViewProps {
   onAreaSelect: (areaId: string | null) => void;
   onFolderFilterChange?: (filter: "all" | "shared") => void;
   onCreateFolder: (title: string, subtitle: string, coverUrl?: string) => void;
-  onDeleteFolder: (areaId: string) => void | Promise<void>;
+  onDeleteFolder: (
+    areaId: string,
+    mode?: "delete" | "leave",
+  ) => void | Promise<void>;
   onShareFolder: (areaId: string, userId: number, displayName: string) => void;
   onRemoveMember: (areaId: string, memberId: string) => void;
   onEditFolder?: (areaId: string) => void;
@@ -191,15 +194,21 @@ export function AreasView({
   const closeCreateModal = () => setFormMode(null);
   const closeDeleteModal = () => setDeleteTarget(null);
 
-  const promptDeleteFolder = (areaId: string, areaTitle: string) => {
+  const promptDeleteFolder = (
+    areaId: string,
+    areaTitle: string,
+    mode: "delete" | "leave" = "delete",
+  ) => {
     const fileCount = documents.filter((doc) => doc.areaId === areaId).length;
     const area = areas.find((item) => item.id === areaId);
+    const resolvedMode =
+      mode === "leave" || area?.origin === "invited" ? "leave" : "delete";
     setDeleteTarget({
       type: "folder",
       id: areaId,
       title: areaTitle,
       fileCount,
-      isLeave: area?.origin === "invited",
+      mode: resolvedMode,
     });
   };
 
@@ -218,7 +227,11 @@ export function AreasView({
       return `Удалить «${deleteTarget.title}»? Это действие нельзя отменить.`;
     }
 
-    if (deleteTarget.isLeave) {
+    if (deleteTarget.mode === "leave") {
+      const area = areas.find((item) => item.id === deleteTarget.id);
+      if (area?.origin !== "invited" && area?.visibility === "shared") {
+        return `Покинуть «${deleteTarget.title}»? Папка исчезнет из вашего списка, а владение передастся другому участнику.`;
+      }
       return `Покинуть «${deleteTarget.title}»? Папка исчезнет из вашего списка.`;
     }
 
@@ -229,22 +242,31 @@ export function AreasView({
           : deleteTarget.fileCount < 5
             ? "файла"
             : "файлов";
-      return `Удалить «${deleteTarget.title}» и ${deleteTarget.fileCount} ${filesLabel} внутри? Это действие нельзя отменить.`;
+      const area = areas.find((item) => item.id === deleteTarget.id);
+      const sharedDelete =
+        area?.visibility === "shared" && area.origin !== "invited";
+      const scope = sharedDelete ? " для всех участников" : "";
+      return `Удалить «${deleteTarget.title}»${scope} и ${deleteTarget.fileCount} ${filesLabel} внутри? Это действие нельзя отменить.`;
+    }
+
+    const area = areas.find((item) => item.id === deleteTarget.id);
+    if (area?.visibility === "shared" && area.origin !== "invited") {
+      return `Удалить «${deleteTarget.title}» для всех участников? Это действие нельзя отменить.`;
     }
 
     return `Удалить «${deleteTarget.title}»? Это действие нельзя отменить.`;
-  }, [deleteTarget]);
+  }, [areas, deleteTarget]);
 
   const deleteModalTitle = useMemo(() => {
     if (!deleteTarget) return "Удалить элемент?";
-    if (deleteTarget.type === "folder" && deleteTarget.isLeave) {
+    if (deleteTarget.type === "folder" && deleteTarget.mode === "leave") {
       return "Покинуть папку?";
     }
     return "Удалить элемент?";
   }, [deleteTarget]);
 
   const deleteConfirmLabel = useMemo(() => {
-    if (deleteTarget?.type === "folder" && deleteTarget.isLeave) {
+    if (deleteTarget?.type === "folder" && deleteTarget.mode === "leave") {
       return "Покинуть";
     }
     return "Удалить";
@@ -256,12 +278,12 @@ export function AreasView({
     closeDeleteModal();
 
     if (target.type === "folder") {
-      void Promise.resolve(onDeleteFolder(target.id)).then(() => {
+      void Promise.resolve(onDeleteFolder(target.id, target.mode)).then(() => {
         if (selectedAreaId === target.id) {
           onAreaSelect(null);
         }
         showToast(
-          target.isLeave ? "Вы покинули папку" : "Успешно удалено",
+          target.mode === "leave" ? "Вы покинули папку" : "Успешно удалено",
         );
       });
       return;
@@ -376,13 +398,35 @@ export function AreasView({
           onSelect: () => setShareAreaId(area.id),
         });
       }
+      const canTransferLeave =
+        area.visibility === "shared" &&
+        area.origin !== "invited" &&
+        (area.memberCount ?? 1) > 1;
+      if (canTransferLeave) {
+        items.push({
+          id: "leave-folder",
+          label: "Покинуть",
+          icon: "box_arrow_right",
+          onSelect: () => promptDeleteFolder(area.id, area.title, "leave"),
+        });
+      }
       items.push({
         id: "delete-folder",
-        label: area.origin === "invited" ? "Покинуть" : "Удалить",
+        label:
+          area.origin === "invited"
+            ? "Покинуть"
+            : area.visibility === "shared"
+              ? "Удалить для всех"
+              : "Удалить",
         icon: "delete",
         danger: true,
         separatorBefore: true,
-        onSelect: () => promptDeleteFolder(area.id, area.title),
+        onSelect: () =>
+          promptDeleteFolder(
+            area.id,
+            area.title,
+            area.origin === "invited" ? "leave" : "delete",
+          ),
       });
       return items;
     }
@@ -486,10 +530,26 @@ export function AreasView({
                 : undefined
             }
             onDeleteFolder={() => {
-              if (selectedArea) {
-                promptDeleteFolder(selectedArea.id, selectedArea.title);
-              }
+              if (!selectedArea) return;
+              promptDeleteFolder(
+                selectedArea.id,
+                selectedArea.title,
+                selectedArea.origin === "invited" ? "leave" : "delete",
+              );
             }}
+            onLeaveFolder={
+              selectedArea &&
+              selectedArea.visibility === "shared" &&
+              selectedArea.origin !== "invited" &&
+              (selectedArea.memberCount ?? 1) > 1
+                ? () =>
+                    promptDeleteFolder(
+                      selectedArea.id,
+                      selectedArea.title,
+                      "leave",
+                    )
+                : undefined
+            }
             onClearSelection={() => onAreaSelect(null)}
           />
         </div>

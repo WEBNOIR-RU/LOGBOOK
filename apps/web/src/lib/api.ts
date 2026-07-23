@@ -104,6 +104,7 @@ export interface ApiFolder {
   origin: "owned" | "invited";
   member_count: number;
   members: ApiFolderMember[];
+  pinned?: boolean;
 }
 
 export interface ApiUserSearchHit {
@@ -126,6 +127,7 @@ export interface ApiDocumentListItem {
   report_type_id: number | null;
   has_report?: boolean;
   asset_count?: number;
+  pinned?: boolean;
 }
 
 export interface ApiDocumentDetail extends ApiDocumentListItem {
@@ -276,6 +278,20 @@ export function createFolderApi(
 export function deleteFolderApi(folderId: number): Promise<void> {
   return apiFetch<void>(`/api/v1/folders/${folderId}`, {
     method: "DELETE",
+  });
+}
+
+export function setFolderPin(folderId: number, pinned: boolean): Promise<void> {
+  return apiFetch<void>(`/api/v1/folders/${folderId}/pin`, {
+    method: "PUT",
+    body: JSON.stringify({ pinned }),
+  });
+}
+
+export function setDocumentPin(documentId: number, pinned: boolean): Promise<void> {
+  return apiFetch<void>(`/api/v1/documents/${documentId}/pin`, {
+    method: "PUT",
+    body: JSON.stringify({ pinned }),
   });
 }
 

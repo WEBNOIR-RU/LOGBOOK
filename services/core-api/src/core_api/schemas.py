@@ -223,6 +223,13 @@ class FolderOut(BaseModel):
     origin: Literal["owned", "invited"]
     member_count: int
     members: list[FolderMemberOut] = Field(default_factory=list)
+    pinned: bool = False
+
+
+class PinUpdate(BaseModel):
+    """Toggle pin state for the current user."""
+
+    pinned: bool
 
 
 class FolderCreate(BaseModel):
@@ -265,6 +272,7 @@ class DocumentListItem(BaseModel):
     report_type_id: int | None
     has_report: bool = False
     asset_count: int = 0
+    pinned: bool = False
 
 
 class TranscriptionStatus(BaseModel):
@@ -308,6 +316,7 @@ class DocumentDetail(BaseModel):
     creator_id: int | None
     transcription: TranscriptionStatus | None = None
     report: ReportStatus | None = None
+    pinned: bool = False
 
 
 CalendarEventScope = Literal["personal", "company"]
