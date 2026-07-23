@@ -55,7 +55,7 @@ import { AuthLayout } from "./components/auth/AuthLayout";
 import { VkCompletePage } from "./components/auth/VkCompletePage";
 import { useDragSession } from "./hooks/useDragSession";
 import { useRealtimeEvents } from "./hooks/useRealtimeEvents";
-import { getAuthSnapshot, subscribeAuth } from "./lib/auth";
+import { getAuthSnapshot, getSessionId, logoutSession, subscribeAuth } from "./lib/auth";
 import {
   createCalendarEventApi,
   createDocumentApi,
@@ -827,7 +827,23 @@ function AppLayout() {
 
   const [notificationsRefreshKey, setNotificationsRefreshKey] = useState(0);
 
-  useRealtimeEvents(archiveLoadState === "ready" && workspaceId != null, (event) => {
+  useRealtimeEvents(true, (event) => {
+    if (event.type === "session.revoked") {
+      if (getSessionId() === event.payload.session_id) {
+        void logoutSession();
+      }
+      return;
+    }
+    if (event.type === "session.revoked_others") {
+      const currentSessionId = getSessionId();
+      if (
+        currentSessionId != null &&
+        currentSessionId !== event.payload.keep_session_id
+      ) {
+        void logoutSession();
+      }
+      return;
+    }
     if (event.type === "folder.members_changed") {
       void refreshFolderFromApi(event.payload.folder_id);
       return;

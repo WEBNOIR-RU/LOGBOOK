@@ -42,6 +42,10 @@ from core_api.auth.sessions import (
 from core_api.broker import enqueue_send_otp
 from core_api.db import get_db
 from core_api.models import RegistrationChallenge, RevokedAccessJti, User, UserSession
+from core_api.realtime import (
+    publish_other_sessions_revoked,
+    publish_session_revoked,
+)
 from core_api.schemas import (
     LoginRequest,
     LogoutRequest,
@@ -537,6 +541,7 @@ async def revoke_my_session(
             detail="Сессия не найдена",
         )
     await db.commit()
+    await publish_session_revoked(user.id, session_id=session_id)
 
 
 @router.post("/me/sessions/revoke-others", status_code=status.HTTP_204_NO_CONTENT)
@@ -576,3 +581,7 @@ async def revoke_other_sessions(
         except_session_id=current_session_id,
     )
     await db.commit()
+    await publish_other_sessions_revoked(
+        user.id,
+        keep_session_id=current_session_id,
+    )

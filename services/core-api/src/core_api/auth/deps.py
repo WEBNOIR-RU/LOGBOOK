@@ -11,8 +11,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core_api.auth.security import decode_token
+from core_api.auth.sessions import session_id_from_payload
 from core_api.db import SessionLocal, get_db
-from core_api.models import RevokedAccessJti, User
+from core_api.models import RevokedAccessJti, User, UserSession
 from core_api.settings import Settings, get_settings
 
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -68,6 +69,20 @@ async def _user_from_access_token(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Пользователь не найден или неактивен",
         )
+
+    session_id = session_id_from_payload(payload)
+    if session_id is not None:
+        session = await db.get(UserSession, session_id)
+        if (
+            session is None
+            or not session.is_active
+            or session.user_id != user_id
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Сессия завершена",
+            )
+
     return user
 
 
