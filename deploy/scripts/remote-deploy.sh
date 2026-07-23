@@ -44,6 +44,20 @@ if [[ "${NEW}" != "${EXPECTED_SHA}" ]]; then
   exit 1
 fi
 
+DEPLOY_MARKER="${ROOT}/.deploy-last-sha"
+if [[ -f "${DEPLOY_MARKER}" ]]; then
+  LAST_DEPLOYED="$(tr -d '[:space:]' < "${DEPLOY_MARKER}")"
+  if git cat-file -e "${LAST_DEPLOYED}^{commit}" 2>/dev/null \
+    && git merge-base --is-ancestor "${LAST_DEPLOYED}" "${NEW}" 2>/dev/null \
+    && [[ "${LAST_DEPLOYED}" != "${NEW}" ]]; then
+    echo "note: last successful deploy ${LAST_DEPLOYED}; git at ${NEW}" >&2
+    PREV="${LAST_DEPLOYED}"
+  fi
+elif [[ "${PREV}" == "${NEW}" ]]; then
+  echo "note: no ${DEPLOY_MARKER}; containers may lag behind git" >&2
+  export FORCE_CRITICAL_DEPLOY=1
+fi
+
 if [[ -n "${FROM_SHA}" && "${FROM_SHA}" != "0000000000000000000000000000000000000000" ]]; then
   if [[ "${PREV}" != "${FROM_SHA}" ]]; then
     echo "note: server was at ${PREV}; GitHub push parent was ${FROM_SHA}" >&2

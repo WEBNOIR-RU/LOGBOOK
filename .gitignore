@@ -15,6 +15,7 @@ build/
 .env
 .env.*
 !.env.example
+.deploy-last-sha
 
 # Python
 __pycache__/

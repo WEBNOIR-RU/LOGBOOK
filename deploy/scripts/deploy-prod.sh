@@ -48,7 +48,11 @@ WEB_PORT="${PROD_WEB_PORT:-8088}"
 HEALTH_URL="${DEPLOY_HEALTH_URL:-}"
 WEB_HEALTH_URL="${DEPLOY_WEB_HEALTH_URL:-http://127.0.0.1:${WEB_PORT}/health}"
 
+DEPLOY_MARKER="${ROOT}/.deploy-last-sha"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+CRITICAL_SERVICES=(redis rabbitmq postgres core-api api-gateway web)
+WORKER_SERVICES=(transcription llm telegram-bot notifications)
 
 resolve_services() {
   if [[ $# -gt 0 ]]; then
@@ -191,13 +195,63 @@ assert_web_production() {
   echo "web production OK (nginx, label=${mode:-unset})"
 }
 
+record_deploy_sha() {
+  local sha="${TO_SHA:-HEAD}"
+  sha="$(git rev-parse "${sha}")"
+  echo "${sha}" > "${DEPLOY_MARKER}"
+  echo "recorded deploy marker ${sha}"
+}
+
+contains_service() {
+  local needle="$1"
+  shift
+  local item
+  for item in "$@"; do
+    if [[ "${item}" == "${needle}" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+split_deploy_groups() {
+  local input=("$@")
+  local svc
+  CRITICAL=()
+  WORKERS=()
+  for svc in "${input[@]}"; do
+    if contains_service "${svc}" "${CRITICAL_SERVICES[@]}"; then
+      CRITICAL+=("${svc}")
+    elif contains_service "${svc}" "${WORKER_SERVICES[@]}"; then
+      WORKERS+=("${svc}")
+    else
+      CRITICAL+=("${svc}")
+    fi
+  done
+}
+
+compose_up_wait() {
+  local services=("$@")
+  "${COMPOSE[@]}" up -d --no-deps --wait --wait-timeout "${WAIT_TIMEOUT}" "${services[@]}"
+}
+
+rollback_built() {
+  local services=("$@")
+  local svc
+  for svc in "${services[@]}"; do
+    restore_predeploy "${svc}" || true
+  done
+}
+
 deploy_services() {
   local services=("$@")
   local svc
   local built=()
+  local critical=()
+  local workers=()
 
   if [[ ${#services[@]} -eq 1 && "${services[0]}" == "ALL" ]]; then
-    services=(redis rabbitmq postgres core-api api-gateway transcription llm telegram-bot notifications web)
+    services=("${CRITICAL_SERVICES[@]}" "${WORKER_SERVICES[@]}")
   fi
 
   if [[ ${#services[@]} -eq 0 ]]; then
@@ -205,8 +259,11 @@ deploy_services() {
     local to_sha="${TO_SHA:-HEAD}"
     if [[ -n "${from_sha}" && "${from_sha}" != "${to_sha}" ]]; then
       echo "Git advanced (${from_sha} -> ${to_sha}) but no mapped paths changed."
-      echo "Rebuilding ALL to sync running containers with server HEAD."
-      services=(redis rabbitmq postgres core-api api-gateway transcription llm telegram-bot notifications web)
+      echo "Rebuilding critical stack to sync API/UI with server HEAD."
+      services=("${CRITICAL_SERVICES[@]}")
+    elif [[ "${FORCE_CRITICAL_DEPLOY:-0}" == "1" ]]; then
+      echo "No deploy marker and git unchanged; rebuilding critical stack."
+      services=("${CRITICAL_SERVICES[@]}")
     else
       echo "No service image changes detected; skip rebuild."
       post_deploy_health api-gateway web || true
@@ -219,12 +276,8 @@ deploy_services() {
   # Tag current images before any recreate (build failure keeps old containers).
   for svc in "${services[@]}"; do
     case "${svc}" in
-      redis|rabbitmq|postgres)
-        # Upstream images — no local build tag dance.
-        ;;
-      *)
-        tag_predeploy "${svc}"
-        ;;
+      redis|rabbitmq|postgres) ;;
+      *) tag_predeploy "${svc}" ;;
     esac
   done
 
@@ -243,30 +296,40 @@ deploy_services() {
     built=("${to_build[@]}")
   fi
 
-  # Recreate (infra first if present).
-  echo "Recreating: ${services[*]}"
-  "${COMPOSE[@]}" up -d --no-deps --wait --wait-timeout "${WAIT_TIMEOUT}" "${services[@]}" \
-    || {
-      echo "compose up failed — rolling back built services" >&2
-      for svc in "${built[@]}"; do
-        restore_predeploy "${svc}" || true
-      done
-      exit 1
-    }
+  split_deploy_groups "${services[@]}"
+  critical=("${CRITICAL[@]}")
+  workers=("${WORKERS[@]}")
 
-  if ! post_deploy_health "${services[@]}"; then
-    echo "health check failed — rolling back built services" >&2
-    echo "Hint: on server run:" >&2
-    echo "  docker compose -f docker-compose.yml -f docker-compose.prod.yml ps -a" >&2
-    echo "  curl -fsS http://127.0.0.1:\${PROD_WEB_PORT:-8088}/health" >&2
-    echo "  docker compose -f docker-compose.yml -f docker-compose.prod.yml logs --tail=80 web api-gateway core-api" >&2
-    for svc in "${built[@]}"; do
-      restore_predeploy "${svc}" || true
-    done
-    "${COMPOSE[@]}" ps -a
-    exit 1
+  if [[ ${#critical[@]} -gt 0 ]]; then
+    echo "Recreating critical: ${critical[*]}"
+    if ! compose_up_wait "${critical[@]}"; then
+      echo "critical compose up failed — rolling back critical app images" >&2
+      rollback_built "${built[@]}"
+      exit 1
+    fi
+    if ! post_deploy_health "${critical[@]}"; then
+      echo "critical health check failed — rolling back app images" >&2
+      rollback_built "${built[@]}"
+      "${COMPOSE[@]}" ps -a
+      exit 1
+    fi
   fi
 
+  if [[ ${#workers[@]} -gt 0 ]]; then
+    echo "Recreating workers (best effort): ${workers[*]}"
+    local worker_built=()
+    for svc in "${workers[@]}"; do
+      if contains_service "${svc}" "${built[@]}"; then
+        worker_built+=("${svc}")
+      fi
+    done
+    if ! compose_up_wait "${workers[@]}"; then
+      echo "warning: worker health wait failed; rolling back workers only" >&2
+      rollback_built "${worker_built[@]}"
+    fi
+  fi
+
+  record_deploy_sha
   echo "Deploy succeeded: ${services[*]}"
   "${COMPOSE[@]}" ps
 }
