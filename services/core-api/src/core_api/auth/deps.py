@@ -71,17 +71,18 @@ async def _user_from_access_token(
         )
 
     session_id = session_id_from_payload(payload)
-    if session_id is not None:
-        session = await db.get(UserSession, session_id)
-        if (
-            session is None
-            or not session.is_active
-            or session.user_id != user_id
-        ):
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Сессия завершена",
-            )
+    if session_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Сессия недействительна",
+        )
+
+    session = await db.get(UserSession, session_id)
+    if session is None or not session.is_active or session.user_id != user_id:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Сессия завершена",
+        )
 
     return user
 
