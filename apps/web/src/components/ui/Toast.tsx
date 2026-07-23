@@ -34,8 +34,10 @@ export function Toast({ message, onClose, durationMs = 2500 }: ToastProps) {
 
   return createPortal(
     <div
-      className={`fixed bottom-6 left-1/2 z-[200] w-[min(420px,calc(100vw-2rem))] -translate-x-1/2 transition-all duration-300 ease-gemini ${
-        isActive ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
+      className={`safe-x fixed left-1/2 z-[200] w-[min(420px,calc(100vw-2rem))] -translate-x-1/2 transition-all duration-300 ease-gemini top-[calc(3rem+env(safe-area-inset-top,0px)+0.5rem)] md:top-auto md:bottom-6 ${
+        isActive
+          ? "translate-y-0 opacity-100"
+          : "max-md:-translate-y-4 md:translate-y-4 opacity-0"
       }`}
       role="status"
       aria-live="polite"
