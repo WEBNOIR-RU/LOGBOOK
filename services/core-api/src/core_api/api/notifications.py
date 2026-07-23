@@ -23,7 +23,10 @@ from core_api.models import (
     Notification,
     User,
 )
-from core_api.realtime import publish_folder_members_changed, publish_user_event
+from core_api.realtime import (
+    publish_folder_members_changed,
+    publish_notification_created,
+)
 from core_api.schemas import NotificationOut
 
 router = APIRouter(tags=["notifications"])
@@ -265,10 +268,9 @@ async def accept_notification(
         and inviter_id is not None
     ):
         await publish_folder_members_changed(db, accepted_folder_id)
-        await publish_user_event(
+        await publish_notification_created(
             inviter_id,
-            "notification.created",
-            {"notification_id": accepted_notification_id},
+            notification_id=accepted_notification_id,
         )
 
     notification = await _load_user_notification(
@@ -406,6 +408,10 @@ async def create_folder_invite_notification(
     await db.commit()
     await db.refresh(invite)
     await db.refresh(notification)
+    await publish_notification_created(
+        invitee.id,
+        notification_id=notification.id,
+    )
     return invite, notification
 
 
@@ -491,6 +497,10 @@ async def create_company_invite_notification(
     await db.commit()
     await db.refresh(invite)
     await db.refresh(notification)
+    await publish_notification_created(
+        invitee.id,
+        notification_id=notification.id,
+    )
     return invite, notification
 
 

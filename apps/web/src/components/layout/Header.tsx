@@ -5,14 +5,19 @@ import {
   fetchNotifications,
   markAllNotificationsRead,
   markNotificationRead,
-  type ApiNotification,
 } from "../../lib/api";
+import { mapApiNotification } from "../../lib/notificationMap";
+import { NotificationToast } from "../ui/NotificationToast";
 import { Icon } from "../ui/Icon";
 import {
   NotificationsPanel,
   type AppNotification,
-  type NotificationKind,
 } from "./NotificationsPanel";
+
+export interface NotificationRealtimeEvent {
+  seq: number;
+  notificationId: number;
+}
 
 interface HeaderProps {
   /** Переход на главную рабочей области */
@@ -22,55 +27,12 @@ interface HeaderProps {
   onUpgradePro?: () => void;
   /** Called after accepting a folder/company invite */
   onInviteAccepted?: () => void;
-  /** Bump to refetch inbox (e.g. SSE notification.created) */
-  notificationsRefreshKey?: number;
+  /** SSE push: refetch inbox and show popup toast */
+  notificationEvent?: NotificationRealtimeEvent;
 }
 
 function isFreePlan(plan: string | undefined): boolean {
   return (plan ?? "").trim().toUpperCase() === "FREE";
-}
-
-function formatRelativeTime(iso: string): string {
-  const created = new Date(iso).getTime();
-  if (Number.isNaN(created)) return "";
-  const diffMs = Date.now() - created;
-  const minutes = Math.floor(diffMs / 60_000);
-  if (minutes < 1) return "только что";
-  if (minutes < 60) return `${minutes} мин`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} ч`;
-  const days = Math.floor(hours / 24);
-  if (days === 1) return "вчера";
-  if (days < 7) return `${days} дн`;
-  return new Date(iso).toLocaleDateString("ru-RU", {
-    day: "numeric",
-    month: "short",
-  });
-}
-
-function mapApiKind(kind: ApiNotification["kind"]): NotificationKind {
-  if (kind === "folder_invite" || kind === "company_invite") return "invite";
-  if (kind === "share" || kind === "folder_invite_accepted") return "share";
-  if (kind === "update") return "update";
-  if (kind === "news") return "news";
-  return "system";
-}
-
-function mapNotification(row: ApiNotification): AppNotification {
-  const canRespond =
-    (row.kind === "folder_invite" || row.kind === "company_invite") &&
-    row.invite_status === "pending";
-  return {
-    id: String(row.id),
-    kind: mapApiKind(row.kind),
-    title: row.title,
-    body: row.body,
-    timeLabel: formatRelativeTime(row.created_at),
-    unread: !row.is_read,
-    canRespond,
-    actionLabel: canRespond ? "Принять" : undefined,
-    declineLabel: canRespond ? "Отклонить" : undefined,
-  };
 }
 
 export function Header({
@@ -78,16 +40,23 @@ export function Header({
   userPlan,
   onUpgradePro,
   onInviteAccepted,
-  notificationsRefreshKey = 0,
+  notificationEvent,
 }: HeaderProps) {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [popupNotification, setPopupNotification] =
+    useState<AppNotification | null>(null);
 
-  const loadNotifications = useCallback(async () => {
+  const loadNotifications = useCallback(async (highlightId?: number) => {
     try {
       const rows = await fetchNotifications();
-      setNotifications(rows.map(mapNotification));
+      const mapped = rows.map(mapApiNotification);
+      setNotifications(mapped);
+      if (highlightId != null) {
+        const incoming = mapped.find((item) => item.id === String(highlightId));
+        if (incoming) setPopupNotification(incoming);
+      }
     } catch {
       setNotifications([]);
     }
@@ -98,9 +67,9 @@ export function Header({
   }, [loadNotifications]);
 
   useEffect(() => {
-    if (notificationsRefreshKey <= 0) return;
-    void loadNotifications();
-  }, [notificationsRefreshKey, loadNotifications]);
+    if (!notificationEvent || notificationEvent.seq <= 0) return;
+    void loadNotifications(notificationEvent.notificationId);
+  }, [notificationEvent, loadNotifications]);
 
   useEffect(() => {
     if (!notificationsOpen) return;
@@ -133,7 +102,7 @@ export function Header({
           const updated = await acceptNotification(id);
           setNotifications((current) =>
             current.map((item) =>
-              item.id === notification.id ? mapNotification(updated) : item,
+              item.id === notification.id ? mapApiNotification(updated) : item,
             ),
           );
           onInviteAccepted?.();
@@ -141,7 +110,7 @@ export function Header({
           const updated = await markNotificationRead(id);
           setNotifications((current) =>
             current.map((item) =>
-              item.id === notification.id ? mapNotification(updated) : item,
+              item.id === notification.id ? mapApiNotification(updated) : item,
             ),
           );
         }
@@ -163,7 +132,7 @@ export function Header({
         const updated = await declineNotification(id);
         setNotifications((current) =>
           current.map((item) =>
-            item.id === notification.id ? mapNotification(updated) : item,
+            item.id === notification.id ? mapApiNotification(updated) : item,
           ),
         );
       } catch {
@@ -221,11 +190,21 @@ export function Header({
           >
             <Icon name="notifications" className="text-[18px] lg:text-[16px]" />
             {unreadCount > 0 && (
-              <span className="absolute top-2 right-2 h-1.5 w-1.5 rounded-full bg-[#2563eb] lg:top-1.5 lg:right-1.5" />
+              <span className="absolute -top-0.5 right-0 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#2563eb] px-1 text-[10px] font-bold leading-none text-white shadow-[0_1px_4px_rgba(37,99,235,0.45)] lg:-top-1 lg:right-0">
+                {unreadCount > 9 ? "9+" : unreadCount}
+              </span>
             )}
           </button>
         </div>
       </header>
+
+      {popupNotification ? (
+        <NotificationToast
+          notification={popupNotification}
+          onOpen={() => setNotificationsOpen(true)}
+          onClose={() => setPopupNotification(null)}
+        />
+      ) : null}
 
       <NotificationsPanel
         open={notificationsOpen}
