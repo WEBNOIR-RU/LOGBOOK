@@ -44,6 +44,7 @@ export default defineConfig({
         "manifest.webmanifest",
         "og/og-image.jpg",
         "og/preview.jpg",
+        "og/preview.mp4",
         "og/preview.webm",
         "robots.txt",
         "sitemap.xml",
