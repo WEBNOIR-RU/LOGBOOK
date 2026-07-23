@@ -298,6 +298,15 @@ html.scroll-locked [data-workspace-scroll] {
   margin: 0;
 }
 
+.lg-switcher.lg-switcher--dock .lg-switcher__icon .bi {
+  filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.95))
+    drop-shadow(0 1px 2px rgba(255, 255, 255, 0.5));
+}
+
+.lg-switcher.lg-switcher--dock .lg-switcher__avatar {
+  box-shadow: 0 0 2px rgba(255, 255, 255, 0.85);
+}
+
 .lg-switcher__legend {
   position: absolute;
   width: 1px;
