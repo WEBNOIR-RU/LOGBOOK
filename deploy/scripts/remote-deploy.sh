@@ -54,4 +54,5 @@ fi
 echo "Deploy ${PREV} -> ${NEW}"
 export FROM_SHA="${PREV}"
 export TO_SHA="${NEW}"
-exec ./deploy/scripts/deploy-prod.sh
+chmod +x ./deploy/scripts/*.sh
+exec bash ./deploy/scripts/deploy-prod.sh
