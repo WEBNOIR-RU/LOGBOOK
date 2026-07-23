@@ -1,20 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { usePersistedChatMessages } from "../../hooks/usePersistedChatMessages";
 import { useStickyChatScroll } from "../../hooks/useStickyChatScroll";
+import { loadChatHistory, type ChatMessage } from "../../lib/chatStorage";
 import { processCalendarAiMessage } from "../../lib/calendarAi";
 import type { CalendarEvent } from "../../types";
 import { Icon } from "../ui/Icon";
 import { AiMarkdownMessage } from "./AiMarkdownMessage";
 
-interface ChatMessage {
-  id: string;
-  role: "user" | "assistant";
-  text: string;
-  time: string;
-}
-
 interface CalendarAiChatProps {
   events: CalendarEvent[];
+  /** Stable key for calendar chat history */
+  historyKey: string | null;
   onCreateEvent: (event: CalendarEvent) => void;
   onDeleteEvent: (eventId: string) => void;
   /** Без рамки — на весь экран в mobile sheet */
@@ -70,12 +67,13 @@ function UserAvatar() {
 
 export function CalendarAiChat({
   events,
+  historyKey,
   onCreateEvent,
   onDeleteEvent,
   flush = false,
   onClose,
 }: CalendarAiChatProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = usePersistedChatMessages(historyKey);
   const [draft, setDraft] = useState("");
   const [isThinking, setIsThinking] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -95,6 +93,24 @@ export function CalendarAiChat({
   eventsRef.current = events;
 
   const hasConversation = messages.length > 0;
+
+  useEffect(() => {
+    setDraft("");
+    setIsThinking(false);
+    unlockStick();
+    if (!historyKey) {
+      setTypedIds({});
+      return;
+    }
+    const loaded = loadChatHistory(historyKey);
+    setTypedIds(
+      Object.fromEntries(
+        loaded
+          .filter((message) => message.role === "assistant")
+          .map((message) => [message.id, true] as const),
+      ),
+    );
+  }, [historyKey, unlockStick]);
 
   useEffect(() => {
     scrollToBottom();
