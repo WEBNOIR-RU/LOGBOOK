@@ -40,7 +40,6 @@ __all__ = [
     "AdminSession",
     "AlembicVersion",
     "CalendarEvent",
-
     "ChatMessage",
     "ChatUsageEvent",
     "Company",
