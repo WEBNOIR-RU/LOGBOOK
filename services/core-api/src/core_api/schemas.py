@@ -468,3 +468,23 @@ class HealthResponse(BaseModel):
     status: str
     service: str
     database: bool
+
+
+class PushVapidPublicKeyResponse(BaseModel):
+    """VAPID public key for browser push subscription."""
+
+    public_key: str
+
+
+class PushSubscriptionUpsert(BaseModel):
+    """Register or refresh a browser push subscription."""
+
+    endpoint: str
+    p256dh: str
+    auth: str
+
+
+class PushSubscriptionDelete(BaseModel):
+    """Remove a browser push subscription."""
+
+    endpoint: str

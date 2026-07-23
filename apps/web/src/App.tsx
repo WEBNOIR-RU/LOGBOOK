@@ -54,6 +54,7 @@ import { PrivacyPage, TermsPage } from "./components/auth/LegalPages";
 import { AuthLayout } from "./components/auth/AuthLayout";
 import { VkCompletePage } from "./components/auth/VkCompletePage";
 import { useDragSession } from "./hooks/useDragSession";
+import { useAppResume } from "./hooks/useAppResume";
 import { useRealtimeEvents } from "./hooks/useRealtimeEvents";
 import { getAuthSnapshot, getSessionId, logoutSession, subscribeAuth } from "./lib/auth";
 import {
@@ -927,6 +928,15 @@ function AppLayout() {
       /* ignore */
     }
   }, [teamCompany, workspaceId]);
+
+  const handleAppResume = useCallback(() => {
+    if (archiveLoadState !== "ready") return;
+    setNotificationEvent({ seq: Date.now(), notificationId: 0 });
+    void reloadFoldersAfterInvite();
+    void reloadTeamCompany();
+  }, [archiveLoadState, reloadFoldersAfterInvite, reloadTeamCompany]);
+
+  useAppResume(handleAppResume);
 
   const inviteDeepLinkKey = useRef<string | null>(null);
   useEffect(() => {

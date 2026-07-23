@@ -443,6 +443,30 @@ export function fetchCompanyPendingInviteCount(
   );
 }
 
+export function fetchPushPublicKey(): Promise<{ public_key: string }> {
+  return apiFetch<{ public_key: string }>("/api/v1/push/vapid-public-key");
+}
+
+export function upsertPushSubscription(body: {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}): Promise<void> {
+  return apiFetch<void>("/api/v1/push/subscriptions", {
+    method: "PUT",
+    body: JSON.stringify(body),
+  });
+}
+
+export function deletePushSubscription(body: {
+  endpoint: string;
+}): Promise<void> {
+  return apiFetch<void>("/api/v1/push/subscriptions", {
+    method: "DELETE",
+    body: JSON.stringify(body),
+  });
+}
+
 export function fetchNotifications(): Promise<ApiNotification[]> {
   return apiFetch<ApiNotification[]>("/api/v1/notifications");
 }

@@ -32,7 +32,7 @@ export default defineConfig({
     VitePWA({
       // Keep our hand-written public/manifest.webmanifest + index.html link.
       manifest: false,
-      registerType: "autoUpdate",
+      registerType: "prompt",
       injectRegister: "auto",
       includeAssets: [
         "favicon.png",
@@ -52,6 +52,10 @@ export default defineConfig({
       workbox: {
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//],
+        cleanupOutdatedCaches: true,
+        skipWaiting: false,
+        clientsClaim: true,
+        importScripts: ["/push-sw.js"],
         // Keep OG video/image network-first for messenger crawlers after deploy.
         globPatterns: ["**/*.{js,css,html,ico,png,svg,jpg,jpeg,webmanifest,woff2,woff}"],
         runtimeCaching: [
