@@ -9,15 +9,13 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import RedirectResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jose import JWTError
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core_api.api.auth import _allocate_unique_login, _issue_session_tokens
-from core_api.auth.deps import get_current_user
+from core_api.auth.deps import _user_from_access_token, get_current_user
 from core_api.auth.display_name import pick_random_display_name
-from core_api.auth.security import decode_token
 from core_api.auth.vk_id import (
     OAUTH_STATE_TTL_SECONDS,
     OAUTH_TICKET_TTL_SECONDS,
@@ -36,7 +34,6 @@ from core_api.db import get_db
 from core_api.models import (
     OAuthLoginTicket,
     OAuthState,
-    RevokedAccessJti,
     User,
     UserIdentity,
 )
@@ -224,26 +221,9 @@ async def get_optional_user(
     if credentials is None or credentials.scheme.lower() != "bearer":
         return None
     try:
-        payload = decode_token(credentials.credentials, settings)
-    except JWTError:
+        return await _user_from_access_token(credentials.credentials, settings, db)
+    except HTTPException:
         return None
-    if payload.get("type") != "access":
-        return None
-    jti = payload.get("jti")
-    if isinstance(jti, str):
-        revoked = await db.get(RevokedAccessJti, jti)
-        if revoked is not None:
-            return None
-    sub = payload.get("sub")
-    try:
-        user_id = int(sub)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
-        return None
-    result = await db.execute(select(User).where(User.id == user_id))
-    user = result.scalar_one_or_none()
-    if user is None or not user.is_active:
-        return None
-    return user
 
 
 @router.post("/auth/vk/start", response_model=VkStartResponse)

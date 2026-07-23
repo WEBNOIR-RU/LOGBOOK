@@ -108,3 +108,29 @@ async def publish_document_pin_changed(
         "document.pin_changed",
         {"document_id": document_id, "pinned": pinned},
     )
+
+
+async def publish_session_revoked(
+    user_id: int,
+    *,
+    session_id: int,
+) -> None:
+    """Notify the user that a specific device session was revoked."""
+    await publish_user_event(
+        user_id,
+        "session.revoked",
+        {"session_id": session_id},
+    )
+
+
+async def publish_other_sessions_revoked(
+    user_id: int,
+    *,
+    keep_session_id: int,
+) -> None:
+    """Notify the user that all sessions except one were revoked."""
+    await publish_user_event(
+        user_id,
+        "session.revoked_others",
+        {"keep_session_id": keep_session_id},
+    )

@@ -17,6 +17,14 @@ export type RealtimeEvent =
   | {
       type: "notification.created";
       payload: { notification_id: number };
+    }
+  | {
+      type: "session.revoked";
+      payload: { session_id: number };
+    }
+  | {
+      type: "session.revoked_others";
+      payload: { keep_session_id: number };
     };
 
 function parseRealtimeEvent(raw: unknown): RealtimeEvent | null {
@@ -57,6 +65,19 @@ function parseRealtimeEvent(raw: unknown): RealtimeEvent | null {
     return {
       type: "notification.created",
       payload: { notification_id: notificationId },
+    };
+  }
+  if (row.type === "session.revoked") {
+    const sessionId = Number(payload.session_id);
+    if (!Number.isFinite(sessionId)) return null;
+    return { type: "session.revoked", payload: { session_id: sessionId } };
+  }
+  if (row.type === "session.revoked_others") {
+    const keepSessionId = Number(payload.keep_session_id);
+    if (!Number.isFinite(keepSessionId)) return null;
+    return {
+      type: "session.revoked_others",
+      payload: { keep_session_id: keepSessionId },
     };
   }
   return null;
