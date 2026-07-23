@@ -1,7 +1,7 @@
 {
   "name": "ЛОГБУК — Neural Archive",
   "short_name": "ЛОГБУК",
-  "description": "Neural Archive — рабочее пространство для документов, папок и календаря",
+  "description": "ЛОГБУК — Neural Archive: рабочее пространство, где запись встречи превращается в структурированный протокол, остаётся в архиве и доступна команде и ИИ.",
   "lang": "ru",
   "dir": "ltr",
   "start_url": "/",
@@ -10,6 +10,7 @@
   "orientation": "any",
   "background_color": "#f9f9f9",
   "theme_color": "#f9f9f9",
+  "categories": ["business", "productivity"],
   "icons": [
     {
       "src": "/icons/icon-192.png",

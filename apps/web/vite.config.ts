@@ -42,11 +42,17 @@ export default defineConfig({
         "icons/icon-512-maskable.png",
         "icons/apple-touch-icon.png",
         "manifest.webmanifest",
+        "og/og-image.jpg",
+        "og/preview.jpg",
+        "og/preview.webm",
+        "robots.txt",
+        "sitemap.xml",
       ],
       workbox: {
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//],
-        globPatterns: ["**/*.{js,css,html,ico,png,svg,webmanifest,woff2,woff}"],
+        // Keep OG video/image network-first for messenger crawlers after deploy.
+        globPatterns: ["**/*.{js,css,html,ico,png,svg,jpg,jpeg,webmanifest,woff2,woff}"],
         runtimeCaching: [
           {
             // Never cache API / SSE — auth-sensitive and streaming.
