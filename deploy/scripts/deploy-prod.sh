@@ -201,9 +201,17 @@ deploy_services() {
   fi
 
   if [[ ${#services[@]} -eq 0 ]]; then
-    echo "No service image changes detected; skip rebuild."
-    post_deploy_health api-gateway web || true
-    return 0
+    local from_sha="${FROM_SHA:-}"
+    local to_sha="${TO_SHA:-HEAD}"
+    if [[ -n "${from_sha}" && "${from_sha}" != "${to_sha}" ]]; then
+      echo "Git advanced (${from_sha} -> ${to_sha}) but no mapped paths changed."
+      echo "Rebuilding ALL to sync running containers with server HEAD."
+      services=(redis rabbitmq postgres core-api api-gateway transcription llm telegram-bot notifications web)
+    else
+      echo "No service image changes detected; skip rebuild."
+      post_deploy_health api-gateway web || true
+      return 0
+    fi
   fi
 
   echo "Deploying services: ${services[*]}"
