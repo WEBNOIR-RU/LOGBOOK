@@ -55,6 +55,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         timeout=httpx.Timeout(300.0, connect=10.0),
         follow_redirects=False,
     )
+    app.state.sse_http = httpx.AsyncClient(
+        base_url=settings.core_api_url.rstrip("/"),
+        timeout=httpx.Timeout(None, connect=10.0),
+        follow_redirects=False,
+    )
 
     async def _on_ready(topology: BrokerTopology) -> None:
         app.state.broker = topology
@@ -74,6 +79,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     await supervisor.stop()
     await app.state.http.aclose()
+    await app.state.sse_http.aclose()
     await app.state.redis.aclose()
 
 
@@ -181,26 +187,21 @@ def _proxy_headers(request: Request) -> dict[str, str]:
     }
 
 
-async def _proxy_sse(path: str, request: Request) -> StreamingResponse:
-    """Stream SSE from core-api without buffering the body."""
-    settings: Settings = app.state.settings
+async def _proxy_sse(path: str, request: Request) -> Response | StreamingResponse:
+    """Stream SSE from core-api chunk-by-chunk (no full-body buffer)."""
+    client: httpx.AsyncClient = app.state.sse_http
     query = request.url.query
-    url = f"{settings.core_api_url.rstrip('/')}/api/v1/{path}"
+    url = f"/api/v1/{path}"
     if query:
         url = f"{url}?{query}"
 
     headers = _proxy_headers(request)
-    client = httpx.AsyncClient(
-        timeout=httpx.Timeout(None, connect=10.0),
-        follow_redirects=False,
-    )
     try:
         upstream = await client.send(
             client.build_request("GET", url, headers=headers),
             stream=True,
         )
     except httpx.RequestError as exc:
-        await client.aclose()
         logger.exception("core_api_sse_proxy_failed")
         raise HTTPException(status_code=502, detail="core-api unavailable") from exc
 
@@ -213,13 +214,22 @@ async def _proxy_sse(path: str, request: Request) -> StreamingResponse:
     response_headers.setdefault("Cache-Control", "no-cache")
     response_headers.setdefault("X-Accel-Buffering", "no")
 
+    if upstream.status_code != 200:
+        body = await upstream.aread()
+        await upstream.aclose()
+        return Response(
+            content=body,
+            status_code=upstream.status_code,
+            headers=response_headers,
+            media_type=upstream.headers.get("content-type"),
+        )
+
     async def _stream() -> AsyncIterator[bytes]:
         try:
             async for chunk in upstream.aiter_bytes():
                 yield chunk
         finally:
             await upstream.aclose()
-            await client.aclose()
 
     return StreamingResponse(
         _stream(),
