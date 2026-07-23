@@ -174,10 +174,10 @@ export function FolderCard({
             event.stopPropagation();
             onTogglePin();
           }}
-          className={`card-action-reveal absolute left-1 top-1 z-30 hidden h-8 w-8 items-center justify-center rounded-full text-white transition-all md:flex md:h-6 md:w-6 ${
+          className={`card-action-reveal absolute left-1 top-1 z-30 h-8 w-8 items-center justify-center rounded-full text-white transition-all md:h-6 md:w-6 ${
             isPinned
-              ? "opacity-100 group-hover:bg-black/50"
-              : "opacity-0 group-hover:bg-black/50 group-hover:opacity-100"
+              ? "flex bg-black/50 opacity-100"
+              : "hidden opacity-0 md:flex group-hover:bg-black/50 group-hover:opacity-100"
           }`}
           aria-label={
             isPinned
