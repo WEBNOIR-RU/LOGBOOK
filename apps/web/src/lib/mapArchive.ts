@@ -147,6 +147,7 @@ export function mapFolderToArea(
     ownerName: folder.owner_name || undefined,
     memberCount,
     members: (folder.members ?? []).map(mapFolderMember),
+    pinned: folder.pinned ?? false,
   };
 }
 
@@ -170,6 +171,7 @@ export function mapDocumentListItem(doc: ApiDocumentListItem): Document {
     hasReport: doc.has_report ?? false,
     assetCount: doc.asset_count ?? 0,
     apiStatus: doc.status,
+    pinned: doc.pinned ?? false,
   };
 }
 

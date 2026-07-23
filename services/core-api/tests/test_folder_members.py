@@ -415,6 +415,41 @@ async def test_delete_folder_non_owner_forbidden(client: AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
+async def test_leave_folder_owner_transfers_ownership(client: AsyncClient) -> None:
+    owner = _user()
+    member = _member_user()
+    owner_membership = _folder_member(owner, role_id=ROLE_OWNER)
+    member_membership = _folder_member(member, role_id=ROLE_MEMBER)
+    folder = _folder(
+        owner,
+        [owner_membership, member_membership],
+    )
+
+    async def _current() -> SimpleNamespace:
+        return owner
+
+    db = _mock_db(execute_results=[_FakeResult(one=folder)])
+
+    async def _get_db() -> AsyncIterator[MagicMock]:
+        yield db
+
+    app.dependency_overrides[get_current_user] = _current
+    app.dependency_overrides[get_db] = _get_db
+
+    with patch(
+        "core_api.api.folders.publish_folder_members_changed",
+        new_callable=AsyncMock,
+    ):
+        response = await client.post("/api/v1/folders/5/leave")
+
+    assert response.status_code == 204
+    assert folder.owner_id == member.id
+    assert member_membership.role_id == ROLE_OWNER
+    db.delete.assert_awaited_once_with(owner_membership)
+    db.commit.assert_awaited()
+
+
+@pytest.mark.asyncio
 async def test_leave_folder_owner_forbidden(client: AsyncClient) -> None:
     owner = _user()
     folder = _folder(owner, [_folder_member(owner, role_id=ROLE_OWNER)])

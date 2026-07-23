@@ -18,6 +18,7 @@ interface AreasToolbarProps {
   onEditFolder?: () => void;
   onTogglePinFolder?: () => void;
   onDeleteFolder: () => void;
+  onLeaveFolder?: () => void;
   onClearSelection: () => void;
 }
 
@@ -413,6 +414,7 @@ export function AreasToolbar({
   onEditFolder,
   onTogglePinFolder,
   onDeleteFolder,
+  onLeaveFolder,
   onClearSelection,
 }: AreasToolbarProps) {
   const [membersOpen, setMembersOpen] = useState(false);
@@ -426,6 +428,9 @@ export function AreasToolbar({
   const overflowItems: FolderActionItem[] = [];
   if (selectedArea) {
     const isInvited = selectedArea.origin === "invited";
+    const isSharedOwner =
+      selectedArea.visibility === "shared" &&
+      selectedArea.origin !== "invited";
     if (onEditFolder && !isInvited) {
       overflowItems.push({
         id: "edit",
@@ -456,9 +461,21 @@ export function AreasToolbar({
         onSelect: onAddFromHome,
       });
     }
+    if (onLeaveFolder) {
+      overflowItems.push({
+        id: "leave",
+        label: "Покинуть",
+        icon: "box_arrow_right",
+        onSelect: onLeaveFolder,
+      });
+    }
     overflowItems.push({
       id: "delete",
-      label: isInvited ? "Покинуть" : "Удалить",
+      label: isInvited
+        ? "Покинуть"
+        : isSharedOwner
+          ? "Удалить для всех"
+          : "Удалить",
       icon: "delete",
       danger: true,
       onSelect: onDeleteFolder,

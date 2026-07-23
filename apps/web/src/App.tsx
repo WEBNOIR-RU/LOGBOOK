@@ -79,6 +79,8 @@ import {
   inviteFolderMember,
   leaveFolder,
   removeFolderMember,
+  setDocumentPin,
+  setFolderPin,
   updateCalendarEventApi,
   type ApiNotification,
   type ApiTeamCompany,
@@ -697,27 +699,54 @@ function AppLayout() {
   );
 
   const handleTogglePinFolder = useCallback((areaId: string) => {
+    const area = areasList.find((item) => item.id === areaId);
+    if (!area) return;
+    const nextPinned = !area.pinned;
     setAreasList((current) =>
-      current.map((area) =>
-        area.id === areaId ? { ...area, pinned: !area.pinned } : area,
+      current.map((item) =>
+        item.id === areaId ? { ...item, pinned: nextPinned } : item,
       ),
     );
-  }, []);
+    const folderId = Number(areaId);
+    if (!Number.isFinite(folderId)) return;
+    void setFolderPin(folderId, nextPinned).catch(() => {
+      setAreasList((current) =>
+        current.map((item) =>
+          item.id === areaId ? { ...item, pinned: !nextPinned } : item,
+        ),
+      );
+      setToastMessage("Не удалось изменить закрепление папки");
+    });
+  }, [areasList]);
 
   const handleTogglePinDocument = useCallback((documentId: string) => {
+    const doc = documentsList.find((item) => item.id === documentId);
+    if (!doc) return;
+    const nextPinned = !doc.pinned;
     setDocumentsList((current) =>
-      current.map((doc) =>
-        doc.id === documentId ? { ...doc, pinned: !doc.pinned } : doc,
+      current.map((item) =>
+        item.id === documentId ? { ...item, pinned: nextPinned } : item,
       ),
     );
-  }, []);
+    const numericId = Number(documentId);
+    if (!Number.isFinite(numericId)) return;
+    void setDocumentPin(numericId, nextPinned).catch(() => {
+      setDocumentsList((current) =>
+        current.map((item) =>
+          item.id === documentId ? { ...item, pinned: !nextPinned } : item,
+        ),
+      );
+      setToastMessage("Не удалось изменить закрепление файла");
+    });
+  }, [documentsList]);
 
   const handleDeleteFolder = useCallback(
-    async (deleteAreaId: string) => {
+    async (deleteAreaId: string, mode: "delete" | "leave" = "delete") => {
       const area = areasList.find((item) => item.id === deleteAreaId);
       const folderId = Number(deleteAreaId);
+      const shouldLeave = mode === "leave" || area?.origin === "invited";
 
-      if (area?.origin === "invited") {
+      if (shouldLeave) {
         if (Number.isFinite(folderId)) {
           try {
             await leaveFolder(folderId);

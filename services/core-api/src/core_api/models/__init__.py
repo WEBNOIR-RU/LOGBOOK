@@ -25,6 +25,7 @@ from core_api.models.content import (
 from core_api.models.notifications import Invite, Notification
 from core_api.models.org import Company, CompanyMember, CompanySetting
 from core_api.models.outbox import OutboxMessage
+from core_api.models.user_prefs import UserPin
 from core_api.models.workspace import (
     Folder,
     FolderMember,
@@ -61,6 +62,7 @@ __all__ = [
     "Transcription",
     "User",
     "UserIdentity",
+    "UserPin",
     "UserSession",
     "Workspace",
     "WorkspaceMember",

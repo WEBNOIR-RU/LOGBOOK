@@ -26,17 +26,20 @@ from core_api.models import (
     Workspace,
     WorkspaceMember,
 )
+from core_api.models.user_prefs import PIN_DOCUMENT, PIN_FOLDER
 from core_api.schemas import (
     DocumentDetail,
     DocumentListItem,
     FolderCreate,
     FolderMemberOut,
     FolderOut,
+    PinUpdate,
     ReportStatus,
     TranscriptionStatus,
     WorkspaceOut,
 )
 from core_api.services.documents import create_document_with_audio, reprocess_document
+from core_api.services.pins import load_pinned_ids, set_entity_pinned
 from core_api.settings import get_settings
 
 router = APIRouter(tags=["workspaces"])
@@ -98,7 +101,12 @@ async def _is_folder_member(
     return result.scalar_one_or_none() is not None
 
 
-def _serialize_folder(folder: Folder, viewer_id: int) -> FolderOut:
+def _serialize_folder(
+    folder: Folder,
+    viewer_id: int,
+    *,
+    pinned: bool = False,
+) -> FolderOut:
     """Build FolderOut with derived visibility/origin for the viewer."""
     members_out: list[FolderMemberOut] = []
     for membership in folder.members:
@@ -132,10 +140,11 @@ def _serialize_folder(folder: Folder, viewer_id: int) -> FolderOut:
         origin="owned" if is_owner else "invited",
         member_count=max(len(folder.members), 1),
         members=members_out,
+        pinned=pinned,
     )
 
 
-def _document_list_item(doc: Document) -> DocumentListItem:
+def _document_list_item(doc: Document, *, pinned: bool = False) -> DocumentListItem:
     """Serialize a document list row."""
     return DocumentListItem(
         id=doc.id,
@@ -148,6 +157,7 @@ def _document_list_item(doc: Document) -> DocumentListItem:
         report_type_id=doc.report_type_id,
         has_report=doc.report is not None,
         asset_count=len(doc.assets),
+        pinned=pinned,
     )
 
 
@@ -194,7 +204,19 @@ async def list_folders(
     in_workspace = [f for f in folders if f.workspace_id == workspace_id]
     invited = [f for f in folders if f.workspace_id != workspace_id]
     ordered = in_workspace + invited
-    return [_serialize_folder(folder, user.id) for folder in ordered]
+    pinned_folder_ids = await load_pinned_ids(
+        db,
+        user_id=user.id,
+        entity_type=PIN_FOLDER,
+    )
+    return [
+        _serialize_folder(
+            folder,
+            user.id,
+            pinned=folder.id in pinned_folder_ids,
+        )
+        for folder in ordered
+    ]
 
 
 @router.post(
@@ -277,7 +299,14 @@ async def list_documents(
         .order_by(Document.updated_at.desc())
     )
     documents = list(result.scalars().unique().all())
-    return [_document_list_item(doc) for doc in documents]
+    pinned_doc_ids = await load_pinned_ids(
+        db,
+        user_id=user.id,
+        entity_type=PIN_DOCUMENT,
+    )
+    return [
+        _document_list_item(doc, pinned=doc.id in pinned_doc_ids) for doc in documents
+    ]
 
 
 @router.post(
@@ -357,10 +386,15 @@ async def get_document(
 ) -> DocumentDetail:
     """Get a document with transcription/report status."""
     document = await _load_accessible_document(db, user=user, document_id=document_id)
-    return _document_detail(document)
+    pinned_doc_ids = await load_pinned_ids(
+        db,
+        user_id=user.id,
+        entity_type=PIN_DOCUMENT,
+    )
+    return _document_detail(document, pinned=document.id in pinned_doc_ids)
 
 
-def _document_detail(document: Document) -> DocumentDetail:
+def _document_detail(document: Document, *, pinned: bool = False) -> DocumentDetail:
     transcription = None
     if document.transcription is not None:
         transcription = TranscriptionStatus.model_validate(document.transcription)
@@ -380,6 +414,7 @@ def _document_detail(document: Document) -> DocumentDetail:
         creator_id=document.creator_id,
         transcription=transcription,
         report=report,
+        pinned=pinned,
     )
 
 
@@ -423,3 +458,25 @@ async def _load_accessible_document(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
 
     return document
+
+
+@router.put(
+    "/documents/{document_id}/pin",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def set_document_pin(
+    document_id: int,
+    payload: PinUpdate,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> None:
+    """Pin or unpin a document for the current user."""
+    document = await _load_accessible_document(db, user=user, document_id=document_id)
+    await set_entity_pinned(
+        db,
+        user_id=user.id,
+        entity_type=PIN_DOCUMENT,
+        entity_id=document.id,
+        pinned=payload.pinned,
+    )
+    await db.commit()

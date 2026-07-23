@@ -16,10 +16,12 @@ from core_api.db import get_db
 from core_api.folder_access import (
     ROLE_MEMBER,
     ROLE_OWNER,
+    folder_is_shared,
     member_role_slug,
     user_display_name,
 )
 from core_api.models import Document, Folder, FolderMember, User
+from core_api.models.user_prefs import PIN_DOCUMENT, PIN_FOLDER
 from core_api.realtime import publish_folder_members_changed
 from core_api.schemas import (
     DocumentListItem,
@@ -27,8 +29,10 @@ from core_api.schemas import (
     FolderMemberOut,
     InviteCreate,
     InviteOut,
+    PinUpdate,
     UserSearchHit,
 )
+from core_api.services.pins import load_pinned_ids, set_entity_pinned
 
 router = APIRouter(tags=["folders"])
 
@@ -317,16 +321,14 @@ async def leave_folder(
     user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> None:
-    """Leave a shared folder (non-owner members only)."""
+    """Leave a shared folder.
+
+    Non-owners are removed from members. Folder owners of shared folders transfer
+    ownership to the earliest joined member and then leave.
+    """
     folder = await _load_folder_with_members(db, folder_id)
     if folder is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
-
-    if folder.owner_id == user.id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Folder owner cannot leave; delete the folder instead",
-        )
 
     membership = next(
         (m for m in folder.members if m.user_id == user.id),
@@ -334,6 +336,36 @@ async def leave_folder(
     )
     if membership is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+
+    if folder.owner_id == user.id:
+        if not folder_is_shared(folder.members):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Folder owner cannot leave; delete the folder instead",
+            )
+
+        successors = sorted(
+            [member for member in folder.members if member.user_id != user.id],
+            key=lambda member: member.joined_at,
+        )
+        if not successors:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="No members to transfer ownership to",
+            )
+
+        successor = successors[0]
+        successor.role_id = ROLE_OWNER
+        folder.owner_id = successor.user_id
+        await db.delete(membership)
+        await db.commit()
+        await publish_folder_members_changed(
+            db,
+            folder_id,
+            extra_user_ids={user.id, successor.user_id},
+        )
+        return
+
     if membership.role_id == ROLE_OWNER:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -377,6 +409,11 @@ async def list_folder_documents(
         .order_by(Document.updated_at.desc())
     )
     documents = list(result.scalars().unique().all())
+    pinned_doc_ids = await load_pinned_ids(
+        db,
+        user_id=user.id,
+        entity_type=PIN_DOCUMENT,
+    )
     return [
         DocumentListItem(
             id=doc.id,
@@ -389,9 +426,36 @@ async def list_folder_documents(
             report_type_id=doc.report_type_id,
             has_report=doc.report is not None,
             asset_count=len(doc.assets),
+            pinned=doc.id in pinned_doc_ids,
         )
         for doc in documents
     ]
+
+
+@router.put(
+    "/folders/{folder_id}/pin",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def set_folder_pin(
+    folder_id: int,
+    payload: PinUpdate,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> None:
+    """Pin or unpin a folder for the current user."""
+    folder = await _load_folder_with_members(db, folder_id)
+    if folder is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+    _require_folder_member(folder, user.id)
+
+    await set_entity_pinned(
+        db,
+        user_id=user.id,
+        entity_type=PIN_FOLDER,
+        entity_id=folder_id,
+        pinned=payload.pinned,
+    )
+    await db.commit()
 
 
 # Re-export helpers used by workspaces router
