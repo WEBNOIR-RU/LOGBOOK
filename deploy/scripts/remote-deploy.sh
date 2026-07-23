@@ -39,9 +39,14 @@ git merge --ff-only "origin/${BRANCH}"
 
 NEW="$(git rev-parse HEAD)"
 if [[ "${NEW}" != "${EXPECTED_SHA}" ]]; then
-  echo "error: server HEAD ${NEW} != expected ${EXPECTED_SHA}" >&2
-  echo "Push may still be propagating, or server tracks a different remote." >&2
-  exit 1
+  if git merge-base --is-ancestor "${EXPECTED_SHA}" "${NEW}" 2>/dev/null; then
+    echo "note: origin/${BRANCH} advanced during CI (${EXPECTED_SHA} -> ${NEW})" >&2
+    echo "note: deploying latest ${BRANCH}." >&2
+  else
+    echo "error: server HEAD ${NEW} is not a fast-forward of expected ${EXPECTED_SHA}" >&2
+    echo "Push may still be propagating, or server tracks a different remote." >&2
+    exit 1
+  fi
 fi
 
 DEPLOY_MARKER="${ROOT}/.deploy-last-sha"
