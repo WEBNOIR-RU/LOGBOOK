@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
+import { useIsMobileViewport } from "../../hooks/useIsMobileViewport";
 import { useScrollLock } from "../../hooks/useScrollLock";
 import { Icon } from "../ui/Icon";
 
@@ -71,6 +72,7 @@ export function NotificationsPanel({
   onMarkAllRead,
 }: NotificationsPanelProps) {
   const titleId = useId();
+  const isMobile = useIsMobileViewport();
   const [isMounted, setIsMounted] = useState(open);
   const [isActive, setIsActive] = useState(false);
 
@@ -123,13 +125,19 @@ export function NotificationsPanel({
         aria-modal="true"
         aria-labelledby={titleId}
         data-scroll-lock-exempt
-        className={`absolute inset-x-0 bottom-0 flex max-h-[min(78svh,640px)] flex-col rounded-t-3xl border border-border-muted bg-white shadow-[0_-12px_40px_rgba(0,0,0,0.12)] transition-transform duration-300 ease-gemini ${
-          isActive ? "translate-y-0" : "translate-y-full"
-        }`}
-        style={{
-          paddingBottom:
-            "max(env(safe-area-inset-bottom, 0px), var(--keyboard-inset, 0px))",
-        }}
+        className={`absolute inset-x-0 flex max-h-[min(78svh,640px)] flex-col border border-border-muted bg-white transition-transform duration-300 ease-gemini ${
+          isMobile
+            ? "top-0 rounded-b-3xl shadow-[0_12px_40px_rgba(0,0,0,0.12)]"
+            : "bottom-0 rounded-t-3xl shadow-[0_-12px_40px_rgba(0,0,0,0.12)]"
+        } ${isActive ? "translate-y-0" : isMobile ? "-translate-y-full" : "translate-y-full"}`}
+        style={
+          isMobile
+            ? { paddingTop: "env(safe-area-inset-top, 0px)" }
+            : {
+                paddingBottom:
+                  "max(env(safe-area-inset-bottom, 0px), var(--keyboard-inset, 0px))",
+              }
+        }
       >
         <div className="flex justify-center pt-2.5 pb-1">
           <div className="h-1 w-10 rounded-full bg-black/10" aria-hidden="true" />

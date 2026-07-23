@@ -61,6 +61,7 @@ import {
   createDocumentApi,
   createFolderApi,
   createTeamCompany,
+  deleteFolderApi,
   acceptNotification,
   declineNotification,
   deleteCalendarEventApi,
@@ -714,8 +715,9 @@ function AppLayout() {
   const handleDeleteFolder = useCallback(
     async (deleteAreaId: string) => {
       const area = areasList.find((item) => item.id === deleteAreaId);
+      const folderId = Number(deleteAreaId);
+
       if (area?.origin === "invited") {
-        const folderId = Number(deleteAreaId);
         if (Number.isFinite(folderId)) {
           try {
             await leaveFolder(folderId);
@@ -724,11 +726,20 @@ function AppLayout() {
             return;
           }
         }
+      } else if (Number.isFinite(folderId)) {
+        try {
+          await deleteFolderApi(folderId);
+        } catch {
+          setToastMessage("Не удалось удалить папку");
+          return;
+        }
       }
 
       setAreasList((current) => current.filter((item) => item.id !== deleteAreaId));
       setDocumentsList((current) =>
-        current.filter((doc) => doc.areaId !== deleteAreaId),
+        current.map((doc) =>
+          doc.areaId === deleteAreaId ? { ...doc, areaId: undefined } : doc,
+        ),
       );
       if (selectedAreaId === deleteAreaId) {
         navigate(areasHomePath());

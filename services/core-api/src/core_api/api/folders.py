@@ -288,6 +288,26 @@ async def remove_folder_member(
     )
 
 
+@router.delete(
+    "/folders/{folder_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def delete_folder(
+    folder_id: int,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> None:
+    """Delete a folder (owner only). Documents are moved to workspace root."""
+    folder = await _load_folder_with_members(db, folder_id)
+    if folder is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+    _require_folder_owner(folder, user.id)
+
+    await publish_folder_members_changed(db, folder_id)
+    await db.delete(folder)
+    await db.commit()
+
+
 @router.post(
     "/folders/{folder_id}/leave",
     status_code=status.HTTP_204_NO_CONTENT,
