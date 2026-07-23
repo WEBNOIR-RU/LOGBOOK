@@ -11,29 +11,21 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core_api.auth.security import decode_token
-from core_api.db import get_db
+from core_api.db import SessionLocal, get_db
 from core_api.models import RevokedAccessJti, User
 from core_api.settings import Settings, get_settings
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
-async def get_current_user(
-    credentials: Annotated[
-        HTTPAuthorizationCredentials | None,
-        Depends(bearer_scheme),
-    ],
-    db: Annotated[AsyncSession, Depends(get_db)],
-    settings: Annotated[Settings, Depends(get_settings)],
+async def _user_from_access_token(
+    token: str,
+    settings: Settings,
+    db: AsyncSession,
 ) -> User:
-    """Resolve the authenticated user from a Bearer access token."""
-    if credentials is None or credentials.scheme.lower() != "bearer":
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Требуется авторизация",
-        )
+    """Validate a Bearer access token and load the active user."""
     try:
-        payload = decode_token(credentials.credentials, settings)
+        payload = decode_token(token, settings)
     except JWTError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -77,3 +69,41 @@ async def get_current_user(
             detail="Пользователь не найден или неактивен",
         )
     return user
+
+
+async def get_current_user(
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None,
+        Depends(bearer_scheme),
+    ],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> User:
+    """Resolve the authenticated user from a Bearer access token."""
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Требуется авторизация",
+        )
+    return await _user_from_access_token(credentials.credentials, settings, db)
+
+
+async def resolve_stream_user(
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None,
+        Depends(bearer_scheme),
+    ],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> User:
+    """Authenticate SSE/long-lived streams in a short-lived DB session.
+
+    The returned user is detached from the session after this dependency
+    completes, so no SQLAlchemy connection is held for the stream lifetime.
+    """
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Требуется авторизация",
+        )
+    async with SessionLocal() as db:
+        return await _user_from_access_token(credentials.credentials, settings, db)

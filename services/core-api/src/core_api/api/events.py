@@ -11,7 +11,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 from starlette.responses import StreamingResponse
 
-from core_api.auth.deps import get_current_user
+from core_api.auth.deps import resolve_stream_user
 from core_api.models import User
 from core_api.realtime import get_redis, user_channel
 
@@ -22,14 +22,20 @@ router = APIRouter(tags=["events"])
 
 @router.get("/events/stream")
 async def event_stream(
-    user: Annotated[User, Depends(get_current_user)],
+    user: Annotated[User, Depends(resolve_stream_user)],
 ) -> StreamingResponse:
-    """SSE stream of user-scoped realtime events."""
+    """SSE stream of user-scoped realtime events.
+
+    Auth hits Postgres once in a short-lived session (``resolve_stream_user``).
+    The live stream listens only to Redis pub/sub for ``user:{id}`` — no DB
+    polling and no open transaction while the client stays connected.
+    """
+    user_id = user.id
 
     async def _generate() -> AsyncIterator[str]:
         client = await get_redis()
         pubsub = client.pubsub()
-        channel = user_channel(user.id)
+        channel = user_channel(user_id)
         await pubsub.subscribe(channel)
         try:
             yield "event: connected\ndata: {}\n\n"
@@ -49,12 +55,11 @@ async def event_stream(
                 if isinstance(data, bytes):
                     data = data.decode("utf-8")
                 yield f"data: {data}\n\n"
-                # Yield control so disconnects are detected promptly
                 await asyncio.sleep(0)
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001
-            logger.exception("sse_stream_failed user_id=%s", user.id)
+            logger.exception("sse_stream_failed user_id=%s", user_id)
         finally:
             with contextlib.suppress(Exception):
                 await pubsub.unsubscribe(channel)
