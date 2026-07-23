@@ -194,7 +194,7 @@ async def run_pg_dump(database_url: str, dest: Path) -> None:
 
 async def run_sql_fallback_dump(database_url: str, dest: Path) -> None:
     """Fallback dump via asyncpg COPY of public tables into gzip SQL."""
-    import asyncpg
+    import asyncpg  # type: ignore[import-untyped]
 
     dsn = database_url_to_pg_dsn(database_url)
 

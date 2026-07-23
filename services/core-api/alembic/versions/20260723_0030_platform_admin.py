@@ -72,7 +72,11 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
     )
-    op.create_index("ix_admin_saved_queries_user_id", "admin_saved_queries", ["user_id"])
+    op.create_index(
+        "ix_admin_saved_queries_user_id",
+        "admin_saved_queries",
+        ["user_id"],
+    )
 
 
 def downgrade() -> None:
