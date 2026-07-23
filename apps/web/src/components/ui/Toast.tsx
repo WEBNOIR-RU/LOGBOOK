@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useIsMobileViewport } from "../../hooks/useIsMobileViewport";
 import { Icon } from "./Icon";
 import { LiquidGlass } from "./LiquidGlass";
 
@@ -10,6 +11,7 @@ interface ToastProps {
 }
 
 export function Toast({ message, onClose, durationMs = 2500 }: ToastProps) {
+  const isMobile = useIsMobileViewport();
   const [isActive, setIsActive] = useState(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -34,10 +36,16 @@ export function Toast({ message, onClose, durationMs = 2500 }: ToastProps) {
 
   return createPortal(
     <div
-      className={`safe-x fixed left-1/2 z-[200] w-[min(420px,calc(100vw-2rem))] -translate-x-1/2 transition-all duration-300 ease-gemini top-[calc(3rem+env(safe-area-inset-top,0px)+0.5rem)] md:top-auto md:bottom-6 ${
+      className={`safe-x fixed left-1/2 z-[200] w-[min(420px,calc(100vw-2rem))] -translate-x-1/2 transition-all duration-300 ease-gemini ${
+        isMobile
+          ? "top-[calc(3rem+env(safe-area-inset-top,0px)+0.5rem)]"
+          : "bottom-6"
+      } ${
         isActive
           ? "translate-y-0 opacity-100"
-          : "max-md:-translate-y-4 md:translate-y-4 opacity-0"
+          : isMobile
+            ? "-translate-y-4 opacity-0"
+            : "translate-y-4 opacity-0"
       }`}
       role="status"
       aria-live="polite"

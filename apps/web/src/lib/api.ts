@@ -273,6 +273,12 @@ export function createFolderApi(
   });
 }
 
+export function deleteFolderApi(folderId: number): Promise<void> {
+  return apiFetch<void>(`/api/v1/folders/${folderId}`, {
+    method: "DELETE",
+  });
+}
+
 export function searchUsers(query: string): Promise<ApiUserSearchHit[]> {
   const qs = new URLSearchParams({ q: query });
   return apiFetch<ApiUserSearchHit[]>(`/api/v1/users/search?${qs}`);
