@@ -825,7 +825,27 @@ function AppLayout() {
     [areasHomePath, navigate, selectedAreaId, workspaceId],
   );
 
-  const [notificationsRefreshKey, setNotificationsRefreshKey] = useState(0);
+  const [notificationEvent, setNotificationEvent] = useState({
+    seq: 0,
+    notificationId: 0,
+  });
+
+  const handleNotificationCreated = useCallback((notificationId: number) => {
+    setNotificationEvent({ seq: Date.now(), notificationId });
+    void fetchNotifications()
+      .then((notifications) => {
+        setPendingIncomingInvite(
+          notifications.find(
+            (item) =>
+              item.kind === "company_invite" &&
+              item.invite_status === "pending",
+          ) ?? null,
+        );
+      })
+      .catch(() => {
+        /* keep current banner */
+      });
+  }, []);
 
   useRealtimeEvents(true, (event) => {
     if (event.type === "session.revoked") {
@@ -871,7 +891,7 @@ function AppLayout() {
       return;
     }
     if (event.type === "notification.created") {
-      setNotificationsRefreshKey((current) => current + 1);
+      handleNotificationCreated(event.payload.notification_id);
     }
   });
 
@@ -1849,7 +1869,7 @@ function AppLayout() {
             onNavigateHome={handleNavigateHome}
             userPlan={userProfile.plan}
             onUpgradePro={() => navigate("/profile/plans")}
-            notificationsRefreshKey={notificationsRefreshKey}
+            notificationEvent={notificationEvent}
             onInviteAccepted={() => {
               void reloadFoldersAfterInvite();
               void reloadTeamCompany();

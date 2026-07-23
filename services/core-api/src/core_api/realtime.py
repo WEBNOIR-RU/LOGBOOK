@@ -134,3 +134,16 @@ async def publish_other_sessions_revoked(
         "session.revoked_others",
         {"keep_session_id": keep_session_id},
     )
+
+
+async def publish_notification_created(
+    user_id: int,
+    *,
+    notification_id: int,
+) -> None:
+    """Notify the user that a new inbox notification is available."""
+    await publish_user_event(
+        user_id,
+        "notification.created",
+        {"notification_id": notification_id},
+    )

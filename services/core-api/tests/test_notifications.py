@@ -243,9 +243,15 @@ async def test_invite_folder_creates_pending_not_member(
     app.dependency_overrides[get_current_user] = _current
     app.dependency_overrides[get_db] = _get_db
 
-    with patch(
-        "core_api.api.notifications.enqueue_notification_deliver",
-        new_callable=AsyncMock,
+    with (
+        patch(
+            "core_api.api.notifications.enqueue_notification_deliver",
+            new_callable=AsyncMock,
+        ),
+        patch(
+            "core_api.api.notifications.publish_notification_created",
+            new_callable=AsyncMock,
+        ) as publish_mock,
     ):
         response = await client.post(
             "/api/v1/folders/5/invites",
@@ -257,6 +263,7 @@ async def test_invite_folder_creates_pending_not_member(
     assert body["status"] == "pending"
     assert body["folder_id"] == 5
     assert body["invitee_id"] == 2
+    publish_mock.assert_awaited_once_with(2, notification_id=22)
     # No FolderMember added — only Invite + Notification
     added_types = [type(c.args[0]).__name__ for c in db.add.call_args_list]
     assert "Invite" in added_types or any(
@@ -319,7 +326,7 @@ async def test_accept_folder_invite_adds_member(client: AsyncClient) -> None:
             new_callable=AsyncMock,
         ),
         patch(
-            "core_api.api.notifications.publish_user_event",
+            "core_api.api.notifications.publish_notification_created",
             new_callable=AsyncMock,
         ),
     ):
