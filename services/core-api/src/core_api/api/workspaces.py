@@ -27,6 +27,7 @@ from core_api.models import (
     WorkspaceMember,
 )
 from core_api.models.user_prefs import PIN_DOCUMENT, PIN_FOLDER
+from core_api.realtime import publish_document_pin_changed
 from core_api.schemas import (
     DocumentDetail,
     DocumentListItem,
@@ -480,3 +481,8 @@ async def set_document_pin(
         pinned=payload.pinned,
     )
     await db.commit()
+    await publish_document_pin_changed(
+        user.id,
+        document_id=document.id,
+        pinned=payload.pinned,
+    )

@@ -105,10 +105,16 @@ async def test_set_folder_pin(client: AsyncClient) -> None:
     app.dependency_overrides[get_current_user] = _current
     app.dependency_overrides[get_db] = _get_db
 
-    with patch(
-        "core_api.api.folders.set_entity_pinned",
-        new_callable=AsyncMock,
-    ) as pin_mock:
+    with (
+        patch(
+            "core_api.api.folders.set_entity_pinned",
+            new_callable=AsyncMock,
+        ) as pin_mock,
+        patch(
+            "core_api.api.folders.publish_folder_pin_changed",
+            new_callable=AsyncMock,
+        ) as publish_mock,
+    ):
         response = await client.put(
             "/api/v1/folders/5/pin",
             json={"pinned": True},
@@ -117,3 +123,4 @@ async def test_set_folder_pin(client: AsyncClient) -> None:
     assert response.status_code == 204
     pin_mock.assert_awaited_once()
     db.commit.assert_awaited()
+    publish_mock.assert_awaited_once_with(1, folder_id=5, pinned=True)
