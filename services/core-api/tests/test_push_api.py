@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncGenerator
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
@@ -55,7 +56,7 @@ async def test_upsert_push_subscription(client: AsyncClient) -> None:
     db.add = MagicMock()
     db.commit = AsyncMock()
 
-    async def _db():
+    async def _db() -> AsyncGenerator[AsyncMock, None]:
         yield db
 
     app.dependency_overrides[get_db] = _db
