@@ -1,22 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { usePersistedChatMessages } from "../../hooks/usePersistedChatMessages";
 import { useStickyChatScroll } from "../../hooks/useStickyChatScroll";
+import { loadChatHistory, type ChatMessage } from "../../lib/chatStorage";
 import { processDocumentAiMessage } from "../../lib/documentAi";
 import type { Document } from "../../types";
 import { Icon } from "../ui/Icon";
 import { AiMarkdownMessage } from "./AiMarkdownMessage";
 
-interface ChatMessage {
-  id: string;
-  role: "user" | "assistant";
-  text: string;
-  time: string;
-}
-
 interface DocumentAiChatProps {
   documents: Document[];
   scope: "file" | "folder";
   folderTitle?: string;
+  /** Stable key for per-file / per-folder chat history */
+  historyKey: string | null;
   onUpdateReport?: (documentId: string, reportMarkdown: string) => void;
   /** Без рамки и внешних отступов — на весь экран в mobile sheet */
   flush?: boolean;
@@ -80,11 +77,12 @@ export function DocumentAiChat({
   documents,
   scope,
   folderTitle,
+  historyKey,
   onUpdateReport,
   flush = false,
   onClose,
 }: DocumentAiChatProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = usePersistedChatMessages(historyKey);
   const [draft, setDraft] = useState("");
   const [isThinking, setIsThinking] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -103,11 +101,6 @@ export function DocumentAiChat({
 
   documentsRef.current = documents;
 
-  const contextKey =
-    scope === "file"
-      ? `file:${documents[0]?.id ?? "none"}`
-      : `folder:${folderTitle ?? "folder"}:${documents.map((d) => d.id).join(",")}`;
-
   const hasConversation = messages.length > 0;
   const suggestions = scope === "file" ? FILE_SUGGESTIONS : FOLDER_SUGGESTIONS;
   const subtitle =
@@ -120,12 +113,22 @@ export function DocumentAiChat({
         : "Папка";
 
   useEffect(() => {
-    setMessages([]);
     setDraft("");
     setIsThinking(false);
-    setTypedIds({});
     unlockStick();
-  }, [contextKey, unlockStick]);
+    if (!historyKey) {
+      setTypedIds({});
+      return;
+    }
+    const loaded = loadChatHistory(historyKey);
+    setTypedIds(
+      Object.fromEntries(
+        loaded
+          .filter((message) => message.role === "assistant")
+          .map((message) => [message.id, true] as const),
+      ),
+    );
+  }, [historyKey, unlockStick]);
 
   useEffect(() => {
     scrollToBottom();

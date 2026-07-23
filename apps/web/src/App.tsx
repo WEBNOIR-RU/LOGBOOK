@@ -1588,6 +1588,34 @@ function AppLayout() {
     selectedCompanyDocumentId,
   ]);
 
+  const documentChatHistoryKey = useMemo(() => {
+    if (activeNav === "folders") {
+      if (selectedCompanyDocumentId) {
+        return `file:${selectedCompanyDocumentId}`;
+      }
+      if (selectedCompanyFolderId) {
+        return `company-folder:${selectedCompanyFolderId}`;
+      }
+      return null;
+    }
+    if (activeNav === "areas") {
+      if (selectedDocumentId) return `file:${selectedDocumentId}`;
+      if (selectedAreaId) return `folder:${selectedAreaId}`;
+    }
+    return null;
+  }, [
+    activeNav,
+    selectedAreaId,
+    selectedDocumentId,
+    selectedCompanyDocumentId,
+    selectedCompanyFolderId,
+  ]);
+
+  const calendarChatHistoryKey = useMemo(() => {
+    if (workspaceId == null) return null;
+    return `calendar:${workspaceId}`;
+  }, [workspaceId]);
+
   const mobilePanelTitle = useMemo(() => {
     switch (rightPanelVariant) {
       case "calendar":
@@ -1911,6 +1939,8 @@ function AppLayout() {
                           ?.title ?? undefined)
                       : undefined
                 }
+                documentChatHistoryKey={documentChatHistoryKey}
+                calendarChatHistoryKey={calendarChatHistoryKey}
                 onUpdateDocumentReport={
                   activeNav === "folders"
                     ? handleUpdateCompanyDocumentReport
@@ -1991,6 +2021,8 @@ function AppLayout() {
                   undefined)
                 : undefined
           }
+          documentChatHistoryKey={documentChatHistoryKey}
+          calendarChatHistoryKey={calendarChatHistoryKey}
           onUpdateDocumentReport={
             activeNav === "folders"
               ? handleUpdateCompanyDocumentReport

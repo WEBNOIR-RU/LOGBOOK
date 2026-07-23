@@ -32,6 +32,8 @@ interface RightPanelProps {
   documentChatDocuments?: Document[];
   documentChatScope?: "file" | "folder";
   documentChatFolderTitle?: string;
+  documentChatHistoryKey?: string | null;
+  calendarChatHistoryKey?: string | null;
   onUpdateDocumentReport?: (documentId: string, reportMarkdown: string) => void;
   /** inline — desktop sidebar column; sheet — full-width mobile bottom sheet */
   layout?: "inline" | "sheet";
@@ -61,6 +63,8 @@ export function RightPanel({
   documentChatDocuments = [],
   documentChatScope = "folder",
   documentChatFolderTitle,
+  documentChatHistoryKey = null,
+  calendarChatHistoryKey = null,
   onUpdateDocumentReport,
   layout = "inline",
   onCloseSheet,
@@ -104,6 +108,7 @@ export function RightPanel({
         >
           <CalendarAiChat
             events={events}
+            historyKey={calendarChatHistoryKey}
             onCreateEvent={onCreateCalendarEvent ?? (() => undefined)}
             onDeleteEvent={onDeleteCalendarEvent ?? (() => undefined)}
             flush={isSheet}
@@ -117,10 +122,11 @@ export function RightPanel({
           }
         >
           <DocumentAiChat
-            key={`${documentChatScope}-${documentChatDocuments.map((doc) => doc.id).join(",")}`}
+            key={documentChatHistoryKey ?? "document-chat"}
             documents={documentChatDocuments}
             scope={documentChatScope}
             folderTitle={documentChatFolderTitle}
+            historyKey={documentChatHistoryKey}
             onUpdateReport={onUpdateDocumentReport}
             flush={isSheet}
             onClose={isSheet ? onCloseSheet : undefined}
