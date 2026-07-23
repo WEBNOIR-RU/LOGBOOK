@@ -37,9 +37,12 @@ async def gateway_client() -> AsyncIterator[AsyncClient]:
     http_client.aclose = AsyncMock()
     http_client.get = AsyncMock(return_value=MagicMock(status_code=200))
 
-    with patch("api_gateway.main.BrokerSupervisor", return_value=supervisor), patch(
-        "api_gateway.main.redis.from_url",
-        return_value=redis_client,
+    with (
+        patch("api_gateway.main.BrokerSupervisor", return_value=supervisor),
+        patch(
+            "api_gateway.main.redis.from_url",
+            return_value=redis_client,
+        ),
     ):
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://test") as client:
