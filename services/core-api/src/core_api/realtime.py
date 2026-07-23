@@ -80,3 +80,31 @@ async def publish_folder_members_changed(
             "folder.members_changed",
             {"folder_id": folder_id},
         )
+
+
+async def publish_folder_pin_changed(
+    user_id: int,
+    *,
+    folder_id: int,
+    pinned: bool,
+) -> None:
+    """Notify the user that their folder pin state changed on another device."""
+    await publish_user_event(
+        user_id,
+        "folder.pin_changed",
+        {"folder_id": folder_id, "pinned": pinned},
+    )
+
+
+async def publish_document_pin_changed(
+    user_id: int,
+    *,
+    document_id: int,
+    pinned: bool,
+) -> None:
+    """Notify the user that their document pin state changed on another device."""
+    await publish_user_event(
+        user_id,
+        "document.pin_changed",
+        {"document_id": document_id, "pinned": pinned},
+    )

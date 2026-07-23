@@ -22,7 +22,7 @@ from core_api.folder_access import (
 )
 from core_api.models import Document, Folder, FolderMember, User
 from core_api.models.user_prefs import PIN_DOCUMENT, PIN_FOLDER
-from core_api.realtime import publish_folder_members_changed
+from core_api.realtime import publish_folder_members_changed, publish_folder_pin_changed
 from core_api.schemas import (
     DocumentListItem,
     FolderMemberAdd,
@@ -456,6 +456,11 @@ async def set_folder_pin(
         pinned=payload.pinned,
     )
     await db.commit()
+    await publish_folder_pin_changed(
+        user.id,
+        folder_id=folder_id,
+        pinned=payload.pinned,
+    )
 
 
 # Re-export helpers used by workspaces router

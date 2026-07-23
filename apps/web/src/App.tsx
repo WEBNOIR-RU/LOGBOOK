@@ -815,7 +815,7 @@ function AppLayout() {
                     ? existing.subtitle
                     : mapped.subtitle,
               coverUrl: existing.coverUrl,
-              pinned: existing.pinned,
+              pinned: mapped.pinned,
             }
           : mapped;
         if (index < 0) return [...current, nextArea];
@@ -830,6 +830,28 @@ function AppLayout() {
   useRealtimeEvents(archiveLoadState === "ready" && workspaceId != null, (event) => {
     if (event.type === "folder.members_changed") {
       void refreshFolderFromApi(event.payload.folder_id);
+      return;
+    }
+    if (event.type === "folder.pin_changed") {
+      const folderId = String(event.payload.folder_id);
+      setAreasList((current) =>
+        current.map((area) =>
+          area.id === folderId
+            ? { ...area, pinned: event.payload.pinned }
+            : area,
+        ),
+      );
+      return;
+    }
+    if (event.type === "document.pin_changed") {
+      const documentId = String(event.payload.document_id);
+      setDocumentsList((current) =>
+        current.map((doc) =>
+          doc.id === documentId
+            ? { ...doc, pinned: event.payload.pinned }
+            : doc,
+        ),
+      );
       return;
     }
     if (event.type === "notification.created") {

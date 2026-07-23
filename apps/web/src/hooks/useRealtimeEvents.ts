@@ -7,6 +7,14 @@ export type RealtimeEvent =
       payload: { folder_id: number };
     }
   | {
+      type: "folder.pin_changed";
+      payload: { folder_id: number; pinned: boolean };
+    }
+  | {
+      type: "document.pin_changed";
+      payload: { document_id: number; pinned: boolean };
+    }
+  | {
       type: "notification.created";
       payload: { notification_id: number };
     };
@@ -22,6 +30,26 @@ function parseRealtimeEvent(raw: unknown): RealtimeEvent | null {
     const folderId = Number(payload.folder_id);
     if (!Number.isFinite(folderId)) return null;
     return { type: "folder.members_changed", payload: { folder_id: folderId } };
+  }
+  if (row.type === "folder.pin_changed") {
+    const folderId = Number(payload.folder_id);
+    if (!Number.isFinite(folderId) || typeof payload.pinned !== "boolean") {
+      return null;
+    }
+    return {
+      type: "folder.pin_changed",
+      payload: { folder_id: folderId, pinned: payload.pinned },
+    };
+  }
+  if (row.type === "document.pin_changed") {
+    const documentId = Number(payload.document_id);
+    if (!Number.isFinite(documentId) || typeof payload.pinned !== "boolean") {
+      return null;
+    }
+    return {
+      type: "document.pin_changed",
+      payload: { document_id: documentId, pinned: payload.pinned },
+    };
   }
   if (row.type === "notification.created") {
     const notificationId = Number(payload.notification_id);
