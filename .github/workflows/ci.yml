@@ -27,6 +27,7 @@ jobs:
         package:
           - libs/common
           - services/api-gateway
+          - services/admin-api
           - services/core-api
           - services/llm
           - services/notifications
@@ -90,6 +91,33 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: docker build -f apps/web/Dockerfile --target production -t logbook-web:ci apps/web
 
+  admin:
+    name: Admin
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/admin
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: apps/admin/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck and build
+        run: npm run build
+
+      - name: Build production image
+        working-directory: ${{ github.workspace }}
+        run: docker build -f apps/admin/Dockerfile --target production -t logbook-admin:ci apps/admin
+
   compose-smoke:
     name: Compose smoke
     runs-on: ubuntu-latest
@@ -107,7 +135,7 @@ jobs:
           docker compose build
           docker compose up -d
           docker compose up -d --wait --wait-timeout 180 \
-            redis rabbitmq postgres core-api api-gateway
+            redis rabbitmq postgres core-api api-gateway admin-api
 
       - name: Gateway health
         run: |
@@ -126,6 +154,23 @@ jobs:
           exit 1
         env:
           GATEWAY_PORT: "8080"
+
+      - name: Admin API health
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 40); do
+            if body="$(docker compose exec -T admin-api \
+              python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/health').read().decode())")"; then
+              echo "$body"
+              echo "$body" | grep -q '"service"'
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "admin-api health check failed"
+          docker compose ps -a
+          docker compose logs --no-color --tail=120 admin-api
+          exit 1
 
       - name: Workers running
         run: |

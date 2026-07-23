@@ -31,9 +31,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     SERVICE_NAME=${SERVICE_NAME}
 
 # pydub (transcription) needs ffmpeg for chunking / format conversion
+# admin-api needs pg_dump for native Postgres backups
 RUN if [ "$SERVICE_NAME" = "transcription" ]; then \
       apt-get update \
       && apt-get install -y --no-install-recommends ffmpeg \
+      && rm -rf /var/lib/apt/lists/*; \
+    elif [ "$SERVICE_NAME" = "admin-api" ]; then \
+      apt-get update \
+      && apt-get install -y --no-install-recommends postgresql-client \
       && rm -rf /var/lib/apt/lists/*; \
     fi
 
@@ -44,8 +49,8 @@ COPY --from=builder --chown=appuser:appuser /app/libs/common /app/libs/common
 COPY --from=builder --chown=appuser:appuser /app/services/${SERVICE_NAME} /app/services/${SERVICE_NAME}
 COPY deploy/docker/docker-entrypoint.sh /docker-entrypoint.sh
 RUN chmod +x /docker-entrypoint.sh \
-    && mkdir -p /data/media \
-    && chown appuser:appuser /data/media
+    && mkdir -p /data/media /data/backups \
+    && chown appuser:appuser /data/media /data/backups
 
 # Stay root so entrypoint can chown mounted media volumes, then drop to appuser.
 ENTRYPOINT ["/docker-entrypoint.sh"]
@@ -71,6 +76,10 @@ WORKDIR /app
 RUN if [ "$SERVICE_NAME" = "transcription" ]; then \
       apt-get update \
       && apt-get install -y --no-install-recommends ffmpeg \
+      && rm -rf /var/lib/apt/lists/*; \
+    elif [ "$SERVICE_NAME" = "admin-api" ]; then \
+      apt-get update \
+      && apt-get install -y --no-install-recommends postgresql-client \
       && rm -rf /var/lib/apt/lists/*; \
     fi
 

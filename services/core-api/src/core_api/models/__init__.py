@@ -1,5 +1,6 @@
 """ORM models package for core-api domain tables."""
 
+from core_api.models.admin import AdminAuditLog, AdminSavedQuery, AdminSession
 from core_api.models.auth import (
     AlembicVersion,
     EmailChangeChallenge,
@@ -34,8 +35,12 @@ from core_api.models.workspace import (
 )
 
 __all__ = [
+    "AdminAuditLog",
+    "AdminSavedQuery",
+    "AdminSession",
     "AlembicVersion",
     "CalendarEvent",
+
     "ChatMessage",
     "ChatUsageEvent",
     "Company",

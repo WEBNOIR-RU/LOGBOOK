@@ -40,6 +40,11 @@ class User(Base):
     password_hash: Mapped[str | None] = mapped_column(String, nullable=True)
     avatar_url: Mapped[str] = mapped_column(String, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    is_platform_admin: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+    )
     plan_id: Mapped[int] = mapped_column(
         ForeignKey("plans.id", ondelete="RESTRICT"),
         nullable=False,

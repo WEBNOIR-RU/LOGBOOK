@@ -67,6 +67,22 @@ services:
       ENVIRONMENT: production
     restart: unless-stopped
 
+  admin-api:
+    build:
+      target: runtime
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://tovarishch:tovarishch@postgres:5432/tovarishch}
+      ADMIN_JWT_SECRET: ${ADMIN_JWT_SECRET}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      RABBITMQ_USER: ${RABBITMQ_USER:-logbook}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-logbook}
+      RABBITMQ_MANAGEMENT_URL: ${RABBITMQ_MANAGEMENT_URL:-http://rabbitmq:15672}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    restart: unless-stopped
+
   web:
     # Always start with prod overlay (do not require --profile web).
     # Dev still uses profile web via docker-compose.dev.yml.
@@ -82,4 +98,18 @@ services:
       NODE_ENV: production
     labels:
       logbook.web.mode: production
+    restart: unless-stopped
+
+  admin:
+    profiles: !reset []
+    build:
+      context: ./apps/admin
+      dockerfile: Dockerfile
+      target: production
+    ports:
+      - "127.0.0.1:${PROD_ADMIN_PORT:-8089}:80"
+    environment:
+      NODE_ENV: production
+    labels:
+      logbook.admin.mode: production
     restart: unless-stopped

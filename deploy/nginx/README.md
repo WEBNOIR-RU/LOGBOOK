@@ -1,12 +1,15 @@
 # deploy/nginx
 
-Хостовый reverse proxy (одна точка входа с интернета).
+Хостовый reverse proxy (точки входа с интернета).
 
 | Файл | Назначение |
 |------|------------|
-| `host-edge.conf.example` | Nginx site: `:443` → `127.0.0.1:8088` (Docker `web`) |
+| `host-edge.conf.example` | Nginx: `app.log-book.tech` → `:8088`, `admin.log-book.tech` → `:8089` |
 
-Внутри Compose контейнер `web` уже проксирует `/api/` на `api-gateway`.  
-`api-gateway` в prod **не** публикуется на хост.
+Внутри Compose:
+- контейнер `web` проксирует `/api/` на `api-gateway`
+- контейнер `admin` проксирует `/api/` на `admin-api`
+
+`api-gateway` и `admin-api` в prod **не** публикуются на хост.
 
 См. [docs/runbooks/prod.md](../../docs/runbooks/prod.md) и [cicd.md §10](../../docs/runbooks/cicd.md).

@@ -53,6 +53,8 @@ test:
 ci: sync lint test
 	@echo "==> web build"
 	@(cd apps/web && npm ci && npm run build)
+	@echo "==> admin build"
+	@(cd apps/admin && npm ci && npm run build)
 
 deploy-prod:
 	./deploy/scripts/deploy-prod.sh $(ARGS)

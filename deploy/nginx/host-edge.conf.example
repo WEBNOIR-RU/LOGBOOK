@@ -1,20 +1,24 @@
-# Host nginx — single public entry for LOGBOOK.
+# Host nginx — public entries for LOGBOOK.
 #
-# Traffic: Internet :443 → this server → 127.0.0.1:8088 (Docker web)
-# Docker web already proxies /api/ → api-gateway on the internal edge network.
+# Traffic:
+#   app.log-book.tech  :443 → 127.0.0.1:8088 (Docker web → api-gateway)
+#   admin.log-book.tech:443 → 127.0.0.1:8089 (Docker admin → admin-api)
 #
 # Setup (as root):
 #   1. In /opt/logbook/.env set:
 #        PROD_WEB_PORT=8088
-#        PUBLIC_APP_URL=https://your.domain.example
-#        VK_REDIRECT_URI=https://your.domain.example/api/v1/auth/vk/callback
-#        VK_FRONTEND_COMPLETE_URL=https://your.domain.example/auth/vk/complete
-#   2. Recreate web: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d web
+#        PROD_ADMIN_PORT=8089
+#        PUBLIC_APP_URL=https://app.log-book.tech
+#        PUBLIC_ADMIN_URL=https://admin.log-book.tech
+#        ADMIN_JWT_SECRET=<strong-secret>
+#        ADMIN_EMAILS=you@example.com
+#        VK_REDIRECT_URI=https://app.log-book.tech/api/v1/auth/vk/callback
+#        VK_FRONTEND_COMPLETE_URL=https://app.log-book.tech/auth/vk/complete
+#   2. Recreate: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 #   3. Copy this file to /etc/nginx/sites-available/logbook
-#      replace your.domain.example
 #   4. ln -s /etc/nginx/sites-available/logbook /etc/nginx/sites-enabled/
-#   5. certbot --nginx -d your.domain.example
-#   6. ufw allow 22,80,443 — do NOT open 8088/8000 to the world
+#   5. certbot --nginx -d app.log-book.tech -d admin.log-book.tech
+#   6. ufw allow 22,80,443 — do NOT open 8088/8089/8000 to the world
 #
 # See also: docs/runbooks/prod.md , docs/runbooks/cicd.md §10
 
@@ -23,10 +27,17 @@ upstream logbook_web {
     keepalive 16;
 }
 
+upstream logbook_admin {
+    server 127.0.0.1:8089;
+    keepalive 8;
+}
+
+# --- Product app ---
+
 server {
     listen 80;
     listen [::]:80;
-    server_name your.domain.example;
+    server_name app.log-book.tech;
 
     location /.well-known/acme-challenge/ {
         root /var/www/html;
@@ -40,11 +51,11 @@ server {
 server {
     listen 443 ssl http2;
     listen [::]:443 ssl http2;
-    server_name your.domain.example;
+    server_name app.log-book.tech;
 
     # Managed by certbot (or paste paths manually):
-    # ssl_certificate     /etc/letsencrypt/live/your.domain.example/fullchain.pem;
-    # ssl_certificate_key /etc/letsencrypt/live/your.domain.example/privkey.pem;
+    # ssl_certificate     /etc/letsencrypt/live/app.log-book.tech/fullchain.pem;
+    # ssl_certificate_key /etc/letsencrypt/live/app.log-book.tech/privkey.pem;
     # include /etc/letsencrypt/options-ssl-nginx.conf;
     # ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
 
@@ -76,5 +87,47 @@ server {
         proxy_read_timeout 300s;
         proxy_send_timeout 300s;
         proxy_request_buffering off;
+    }
+}
+
+# --- Platform admin ---
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name admin.log-book.tech;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/html;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name admin.log-book.tech;
+
+    # Managed by certbot:
+    # ssl_certificate     /etc/letsencrypt/live/admin.log-book.tech/fullchain.pem;
+    # ssl_certificate_key /etc/letsencrypt/live/admin.log-book.tech/privkey.pem;
+    # include /etc/letsencrypt/options-ssl-nginx.conf;
+    # ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+
+    client_max_body_size 10m;
+
+    location / {
+        proxy_pass http://logbook_admin;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Connection "";
+        proxy_read_timeout 120s;
+        proxy_send_timeout 120s;
     }
 }

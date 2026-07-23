@@ -27,6 +27,7 @@ fi
 PYTHON_SERVICES=(
   api-gateway
   core-api
+  admin-api
   transcription
   llm
   telegram-bot
@@ -51,11 +52,13 @@ for path in "${CHANGED[@]}"; do
       ;;
     services/api-gateway/*) NEED[api-gateway]=1 ;;
     services/core-api/*) NEED[core-api]=1 ;;
+    services/admin-api/*) NEED[admin-api]=1 ;;
     services/transcription/*) NEED[transcription]=1 ;;
     services/llm/*) NEED[llm]=1 ;;
     services/telegram-bot/*) NEED[telegram-bot]=1 ;;
     services/notifications/*) NEED[notifications]=1 ;;
     apps/web/*) NEED[web]=1 ;;
+    apps/admin/*) NEED[admin]=1 ;;
     .env.example|.gitignore|.gitattributes|STRUCTURE.md|LICENSE|LICENSE.*|README.md)
       # Repo meta / env template — no image rebuild.
       ;;

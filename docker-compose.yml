@@ -217,6 +217,41 @@ services:
       MAIL_LOGIN_NOTIFY: ${MAIL_LOGIN_NOTIFY:-}
       MAIL_PASSWORD_NOTIFY: ${MAIL_PASSWORD_NOTIFY:-}
 
+  admin-api:
+    <<: *python-service
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.python
+      args:
+        SERVICE_NAME: admin-api
+      target: runtime
+    environment:
+      <<: *python-env
+      SERVICE_NAME: admin-api
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://tovarishch:tovarishch@postgres:5432/tovarishch}
+      ADMIN_JWT_SECRET: ${ADMIN_JWT_SECRET:-change-me-admin-jwt-in-production}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      RABBITMQ_USER: ${RABBITMQ_USER:-logbook}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-logbook}
+      RABBITMQ_MANAGEMENT_URL: ${RABBITMQ_MANAGEMENT_URL:-http://rabbitmq:15672}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      JWT_ACCESS_TTL_MINUTES: ${JWT_ACCESS_TTL_MINUTES:-30}
+      JWT_REFRESH_TTL_DAYS: ${ADMIN_JWT_REFRESH_TTL_DAYS:-7}
+      BACKUP_DIR: ${BACKUP_DIR:-/data/backups}
+      MEDIA_ROOT: ${MEDIA_ROOT:-/data/media}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      core-api:
+        condition: service_started
+    volumes:
+      - backup_data:/data/backups
+      - media_data:/data/media:ro
+    networks:
+      - edge
+      - backend
+
   # Needs node/nginx from Docker Hub — enable when Hub is reachable:
   #   docker compose --profile web up --build -d
   web:
@@ -227,6 +262,18 @@ services:
       target: production
     depends_on:
       - api-gateway
+    networks:
+      - edge
+    restart: unless-stopped
+
+  admin:
+    profiles: ["web"]
+    build:
+      context: ./apps/admin
+      dockerfile: Dockerfile
+      target: production
+    depends_on:
+      - admin-api
     networks:
       - edge
     restart: unless-stopped
@@ -243,3 +290,4 @@ volumes:
   rabbitmq_data:
   postgres_data:
   media_data:
+  backup_data:
