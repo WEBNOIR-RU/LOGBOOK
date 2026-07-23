@@ -195,6 +195,7 @@ async def test_list_folders_marks_shared(client: AsyncClient) -> None:
         execute_results=[
             _FakeResult(one=_workspace()),
             _FakeResult(many=[folder]),
+            _FakeResult(many=[]),
         ]
     )
 
@@ -587,6 +588,7 @@ async def test_list_folders_invited_origin(client: AsyncClient) -> None:
         execute_results=[
             _FakeResult(one=_workspace(id=20, owner_id=2)),
             _FakeResult(many=[folder]),
+            _FakeResult(many=[]),
         ]
     )
 
@@ -617,6 +619,7 @@ async def test_list_folders_private_when_only_owner(client: AsyncClient) -> None
         execute_results=[
             _FakeResult(one=_workspace()),
             _FakeResult(many=[folder]),
+            _FakeResult(many=[]),
         ]
     )
 
@@ -742,6 +745,7 @@ async def test_list_folder_documents(client: AsyncClient) -> None:
         execute_results=[
             _FakeResult(one=folder),
             _FakeResult(many=[doc]),
+            _FakeResult(many=[]),
         ]
     )
 
@@ -811,6 +815,7 @@ async def test_get_document_via_folder_membership(client: AsyncClient) -> None:
             _FakeResult(one=document),
             _FakeResult(one=None),
             _FakeResult(one=invitee.id),
+            _FakeResult(many=[]),
         ]
     )
 
