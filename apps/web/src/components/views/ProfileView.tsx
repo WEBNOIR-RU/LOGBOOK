@@ -851,24 +851,7 @@ export function ProfileView({
     if (provider === "telegram") {
       void startTelegramLink()
         .then((result) => {
-          setToast(
-            `Откройте Telegram-бота @${result.bot_username} для подтверждения привязки`,
-          );
-          window.open(result.deep_link, "_blank", "noopener,noreferrer");
-          // Refresh identities after user returns from Telegram
-          window.setTimeout(() => {
-            void fetchIdentities()
-              .then((rows) => {
-                setLinkedAccounts(
-                  rows.map((row) => ({
-                    id: `linked-${row.provider}-${row.id}`,
-                    provider: row.provider as LinkedProvider,
-                    handle: row.email || `id${row.provider_user_id}`,
-                  })),
-                );
-              })
-              .catch(() => undefined);
-          }, 2500);
+          window.location.assign(result.deep_link);
         })
         .catch((err: unknown) => {
           setToast(
