@@ -182,6 +182,10 @@ function AppLayout() {
     "folder" | "file" | null
   >(null);
 
+  const handleAreasCreateActionHandled = useCallback(() => {
+    setAreasCreateAction(null);
+  }, []);
+
   const { draggedId, draggedIdRef, isDragging, startDrag, clearDrag } =
     useDragSession();
 
@@ -1786,7 +1790,7 @@ function AppLayout() {
             onFolderDragLeave={handleFolderDragLeave}
             onFolderDrop={handleFolderDrop}
             createActionRequest={areasCreateAction}
-            onCreateActionHandled={() => setAreasCreateAction(null)}
+            onCreateActionHandled={handleAreasCreateActionHandled}
           />
         );
       case "folders":

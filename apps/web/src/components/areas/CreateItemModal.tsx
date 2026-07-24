@@ -219,7 +219,7 @@ export function CreateItemModal({
     setAttachedFile(file);
   };
 
-  const handleDrop = (event: DragEvent<HTMLButtonElement>) => {
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     setIsDropActive(false);
     acceptFile(event.dataTransfer.files[0]);
@@ -558,65 +558,67 @@ export function CreateItemModal({
             Аудио или видео{" "}
             <span className="font-normal text-gray-400">(обязательно)</span>
           </span>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept={MEDIA_ACCEPT}
-            className="hidden"
-            onChange={(event) => {
-              acceptFile(event.target.files?.[0]);
-              event.target.value = "";
-            }}
-          />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            onDragOver={(event) => {
-              event.preventDefault();
-              setIsDropActive(true);
-            }}
-            onDragEnter={(event) => {
-              event.preventDefault();
-              setIsDropActive(true);
-            }}
-            onDragLeave={() => setIsDropActive(false)}
-            onDrop={handleDrop}
-            className={`flex w-full flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed px-4 py-7 text-center transition-colors ${
-              fileError
-                ? "border-red-400 bg-red-50/60"
-                : isDropActive
-                  ? "border-blue-500 bg-blue-50"
-                  : attachedFile
-                    ? "border-blue-300 bg-blue-50/40"
-                    : "border-gray-300 bg-gray-50/50 hover:border-gray-400 hover:bg-gray-50"
-            }`}
-          >
-            <Icon
-              name={attachedFile ? "check_circle" : "note_add"}
-              className={`text-xl ${
-                fileError
-                  ? "text-red-500"
-                  : isDropActive || attachedFile
-                    ? "text-blue-600"
-                    : "text-gray-400"
-              }`}
+          <div className="relative">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept={MEDIA_ACCEPT}
+              className="absolute inset-0 z-10 cursor-pointer opacity-0"
+              aria-label="Выберите аудио или видео"
+              onChange={(event) => {
+                acceptFile(event.target.files?.[0]);
+                event.target.value = "";
+              }}
             />
-            <span
-              className={`text-[12px] ${
+            <div
+              role="presentation"
+              onDragOver={(event) => {
+                event.preventDefault();
+                setIsDropActive(true);
+              }}
+              onDragEnter={(event) => {
+                event.preventDefault();
+                setIsDropActive(true);
+              }}
+              onDragLeave={() => setIsDropActive(false)}
+              onDrop={handleDrop}
+              className={`flex w-full flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed px-4 py-7 text-center transition-colors ${
                 fileError
-                  ? "text-red-600"
-                  : attachedFile
-                    ? "font-medium text-gray-700"
-                    : "text-gray-500"
+                  ? "border-red-400 bg-red-50/60"
+                  : isDropActive
+                    ? "border-blue-500 bg-blue-50"
+                    : attachedFile
+                      ? "border-blue-300 bg-blue-50/40"
+                      : "border-gray-300 bg-gray-50/50 hover:border-gray-400 hover:bg-gray-50"
               }`}
             >
-              {fileError
-                ? fileError
-                : attachedFile
-                  ? attachedFile.name
-                  : "Выберите аудио или видео либо перетащите сюда"}
-            </span>
-          </button>
+              <Icon
+                name={attachedFile ? "check_circle" : "note_add"}
+                className={`text-xl ${
+                  fileError
+                    ? "text-red-500"
+                    : isDropActive || attachedFile
+                      ? "text-blue-600"
+                      : "text-gray-400"
+                }`}
+              />
+              <span
+                className={`text-[12px] ${
+                  fileError
+                    ? "text-red-600"
+                    : attachedFile
+                      ? "font-medium text-gray-700"
+                      : "text-gray-500"
+                }`}
+              >
+                {fileError
+                  ? fileError
+                  : attachedFile
+                    ? attachedFile.name
+                    : "Выберите аудио или видео либо перетащите сюда"}
+              </span>
+            </div>
+          </div>
         </div>
 
         <div className="pt-1">
