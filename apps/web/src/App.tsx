@@ -62,6 +62,7 @@ import {
   createDocumentApi,
   createFolderApi,
   createTeamCompany,
+  deleteDocumentApi,
   deleteFolderApi,
   acceptNotification,
   declineNotification,
@@ -1221,6 +1222,7 @@ function AppLayout() {
       targetAreaId: string | null,
       _tag: DocumentTag,
       file?: File,
+      options?: { onUploadProgress?: (percent: number) => void },
     ) => {
       if (workspaceId == null) {
         setToastMessage("Нет рабочего пространства");
@@ -1235,14 +1237,17 @@ function AppLayout() {
           ? Number(targetAreaId)
           : null;
       try {
-        const created = await createDocumentApi(workspaceId, {
-          title,
-          audio: file,
-          folderId,
-        });
+        const created = await createDocumentApi(
+          workspaceId,
+          {
+            title,
+            audio: file,
+            folderId,
+          },
+          { onUploadProgress: options?.onUploadProgress },
+        );
         const mapped = mapDocumentDetail(created);
         setDocumentsList((current) => [mapped, ...current]);
-        setToastMessage("Файл загружен, идёт обработка");
         const qs = folderFilterQuery();
         if (mapped.areaId) {
           navigate(`/folder/${mapped.areaId}/doc/${mapped.id}${qs}`);
@@ -1260,20 +1265,52 @@ function AppLayout() {
   );
 
   const handleDeleteFile = useCallback(
-    (deleteDocumentId: string) => {
+    async (deleteDocumentId: string) => {
+      const numericId = Number(deleteDocumentId);
+      if (!Number.isFinite(numericId)) {
+        setToastMessage("Не удалось удалить файл");
+        throw new Error("Некорректный id документа");
+      }
+
+      const removed = documentsList.find((doc) => doc.id === deleteDocumentId);
+      if (!removed) return;
+
+      const wasOpen = selectedDocumentId === deleteDocumentId;
       setDocumentsList((current) =>
         current.filter((doc) => doc.id !== deleteDocumentId),
       );
-      if (selectedDocumentId === deleteDocumentId) {
+      if (wasOpen) {
         if (selectedAreaId) {
           navigate(`/folder/${selectedAreaId}${folderFilterQuery()}`);
         } else {
           navigate(areasHomePath());
         }
       }
+
+      try {
+        await deleteDocumentApi(numericId);
+      } catch (error) {
+        setDocumentsList((current) => {
+          if (current.some((doc) => doc.id === removed.id)) return current;
+          return [removed, ...current];
+        });
+        if (wasOpen) {
+          const qs = folderFilterQuery();
+          if (removed.areaId) {
+            navigate(`/folder/${removed.areaId}/doc/${removed.id}${qs}`);
+          } else {
+            navigate(`/doc/${removed.id}${qs}`);
+          }
+        }
+        const message =
+          error instanceof Error ? error.message : "Не удалось удалить файл";
+        setToastMessage(message);
+        throw error instanceof Error ? error : new Error(message);
+      }
     },
     [
       areasHomePath,
+      documentsList,
       folderFilterQuery,
       navigate,
       selectedAreaId,
@@ -1371,6 +1408,7 @@ function AppLayout() {
       targetFolderId: string | null,
       _tag: DocumentTag,
       file?: File,
+      options?: { onUploadProgress?: (percent: number) => void },
     ) => {
       const companyWorkspaceId = teamCompany?.workspace_id ?? null;
       if (companyWorkspaceId == null || !file) {
@@ -1386,11 +1424,15 @@ function AppLayout() {
           ? Number(targetFolderId)
           : null;
       try {
-        const created = await createDocumentApi(companyWorkspaceId, {
-          title,
-          audio: file,
-          folderId,
-        });
+        const created = await createDocumentApi(
+          companyWorkspaceId,
+          {
+            title,
+            audio: file,
+            folderId,
+          },
+          { onUploadProgress: options?.onUploadProgress },
+        );
         const mapped = mapDocumentDetail(created);
         setCompanyDocumentsList((current) => [
           {
@@ -1400,7 +1442,6 @@ function AppLayout() {
           },
           ...current,
         ]);
-        setToastMessage("Файл загружен, идёт обработка");
         if (targetFolderId) {
           navigate(`/company/folder/${targetFolderId}/doc/${mapped.id}`);
         } else {
@@ -1417,19 +1458,58 @@ function AppLayout() {
   );
 
   const handleDeleteCompanyFile = useCallback(
-    (deleteDocumentId: string) => {
+    async (deleteDocumentId: string) => {
+      const numericId = Number(deleteDocumentId);
+      const removed = companyDocumentsList.find(
+        (doc) => doc.id === deleteDocumentId,
+      );
+      if (!removed) return;
+
+      const wasOpen = selectedCompanyDocumentId === deleteDocumentId;
       setCompanyDocumentsList((current) =>
         current.filter((doc) => doc.id !== deleteDocumentId),
       );
-      if (selectedCompanyDocumentId === deleteDocumentId) {
+      if (wasOpen) {
         navigate(
           selectedCompanyFolderId
             ? `/company/folder/${selectedCompanyFolderId}`
             : "/company",
         );
       }
+
+      // Local-only company docs (non-numeric ids) stay removed from UI only.
+      if (!Number.isFinite(numericId)) {
+        return;
+      }
+
+      try {
+        await deleteDocumentApi(numericId);
+      } catch (error) {
+        setCompanyDocumentsList((current) => {
+          if (current.some((doc) => doc.id === removed.id)) return current;
+          return [removed, ...current];
+        });
+        if (wasOpen) {
+          if (removed.companyFolderId) {
+            navigate(
+              `/company/folder/${removed.companyFolderId}/doc/${removed.id}`,
+            );
+          } else {
+            navigate(`/company/doc/${removed.id}`);
+          }
+        }
+        const message =
+          error instanceof Error ? error.message : "Не удалось удалить файл";
+        setToastMessage(message);
+        throw error instanceof Error ? error : new Error(message);
+      }
     },
-    [navigate, selectedCompanyDocumentId, selectedCompanyFolderId],
+    [
+      companyDocumentsList,
+      navigate,
+      selectedCompanyDocumentId,
+      selectedCompanyFolderId,
+    ],
   );
 
   const handleTogglePinCompanyDocument = useCallback(

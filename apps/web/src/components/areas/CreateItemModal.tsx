@@ -69,6 +69,18 @@ function isAudioOrVideoFile(file: File): boolean {
   );
 }
 
+export type CreateItemSubmitPayload = {
+  title: string;
+  subtitle: string;
+  tag: DocumentTag;
+  coverUrl?: string;
+  file?: File;
+};
+
+export type CreateItemSubmitOptions = {
+  onUploadProgress?: (percent: number) => void;
+};
+
 interface CreateItemModalProps {
   open: boolean;
   mode: "folder" | "file";
@@ -78,13 +90,10 @@ interface CreateItemModalProps {
   selectedFolderId?: string;
   onFolderChange?: (folderId: string) => void;
   onClose: () => void;
-  onSubmit: (payload: {
-    title: string;
-    subtitle: string;
-    tag: DocumentTag;
-    coverUrl?: string;
-    file?: File;
-  }) => void;
+  onSubmit: (
+    payload: CreateItemSubmitPayload,
+    options?: CreateItemSubmitOptions,
+  ) => void | Promise<void>;
 }
 
 export function CreateItemModal({
@@ -114,10 +123,16 @@ export function CreateItemModal({
   const [hasError, setHasError] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const [coverSelection, setCoverSelection] = useState<CoverSelection>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [uploadPercent, setUploadPercent] = useState(0);
+  const [uploadPhase, setUploadPhase] = useState<
+    "idle" | "uploading" | "processing"
+  >("idle");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const fileErrorTimerRef = useRef<number | null>(null);
 
   const isFolder = mode === "folder";
+  const isBusy = isSubmitting;
 
   useEffect(() => {
     if (!open) return;
@@ -135,6 +150,9 @@ export function CreateItemModal({
     setHasError(false);
     setFileError(null);
     setCoverSelection(null);
+    setIsSubmitting(false);
+    setUploadPercent(0);
+    setUploadPhase("idle");
     if (fileErrorTimerRef.current !== null) {
       window.clearTimeout(fileErrorTimerRef.current);
       fileErrorTimerRef.current = null;
@@ -161,6 +179,8 @@ export function CreateItemModal({
   };
 
   const handleSubmit = () => {
+    if (isBusy) return;
+
     const nextTitle = title.trim();
     if (!nextTitle) {
       setHasError(true);
@@ -185,13 +205,53 @@ export function CreateItemModal({
         : FOLDER_COVERS[coverSelection]
       : undefined;
 
-    onSubmit({
+    const payload: CreateItemSubmitPayload = {
       title: nextTitle,
       subtitle,
       tag: isFolder ? "Заметка" : PROTOCOL_TO_TAG[protocolType],
       coverUrl,
       file: isFolder ? undefined : attachedFile ?? undefined,
-    });
+    };
+
+    if (isFolder) {
+      void Promise.resolve(onSubmit(payload));
+      return;
+    }
+
+    setIsSubmitting(true);
+    setUploadPercent(0);
+    setUploadPhase("uploading");
+
+    void Promise.resolve(
+      onSubmit(payload, {
+        onUploadProgress: (percent) => {
+          setUploadPercent(percent);
+          if (percent >= 100) {
+            setUploadPhase("processing");
+          }
+        },
+      }),
+    )
+      .then(() => {
+        setUploadPhase("idle");
+        setIsSubmitting(false);
+      })
+      .catch(() => {
+        setUploadPhase("idle");
+        setUploadPercent(0);
+        setIsSubmitting(false);
+      });
+  };
+
+  const handleClose = () => {
+    if (isBusy) return;
+    onClose();
+  };
+
+  const formatFileSize = (bytes: number): string => {
+    if (bytes < 1024) return `${bytes} Б`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} КБ`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} МБ`;
   };
 
   const toggleTemplateOption = (id: string) => {
@@ -227,7 +287,7 @@ export function CreateItemModal({
 
   if (isFolder) {
     return (
-      <Modal open={open} onClose={onClose} panelClassName="max-w-md">
+      <Modal open={open} onClose={handleClose} panelClassName="max-w-md">
         <div className="mb-4 flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-50 text-blue-600">
             <Icon name="create_new_folder" className="text-xl" />
@@ -399,8 +459,15 @@ export function CreateItemModal({
     );
   }
 
+  const progressLabel =
+    uploadPhase === "processing"
+      ? "Файл загружен, создаём протокол…"
+      : uploadPhase === "uploading"
+        ? `Загрузка файла… ${uploadPercent}%`
+        : null;
+
   return (
-    <Modal open={open} onClose={onClose} panelClassName="max-w-md">
+    <Modal open={open} onClose={handleClose} panelClassName="max-w-md">
       <h3 className="mb-5 text-lg font-semibold text-gray-800">
         Добавить новую запись
         {folderTitle && !folderOptions?.length ? (
@@ -412,6 +479,7 @@ export function CreateItemModal({
 
       <form
         className="space-y-4"
+        aria-busy={isBusy}
         onSubmit={(event) => {
           event.preventDefault();
           handleSubmit();
@@ -426,7 +494,8 @@ export function CreateItemModal({
               <select
                 value={selectedFolderId ?? ""}
                 onChange={(event) => onFolderChange(event.target.value)}
-                className="w-full appearance-none rounded-xl border border-gray-200 bg-white px-4 py-2.5 pr-10 text-sm transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                disabled={isBusy}
+                className="w-full appearance-none rounded-xl border border-gray-200 bg-white px-4 py-2.5 pr-10 text-sm transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:opacity-60"
               >
                 {folderOptions.map((folder) => (
                   <option key={folder.id} value={folder.id}>
@@ -452,7 +521,8 @@ export function CreateItemModal({
             onChange={(event) => setTitle(event.target.value)}
             placeholder="Введите название встречи"
             autoComplete="off"
-            className={`w-full rounded-xl border bg-white px-4 py-2.5 text-sm transition-all focus:outline-none focus:ring-2 ${
+            disabled={isBusy}
+            className={`w-full rounded-xl border bg-white px-4 py-2.5 text-sm transition-all focus:outline-none focus:ring-2 disabled:opacity-60 ${
               hasError
                 ? "border-red-500 ring-2 ring-red-500/20"
                 : "border-gray-200 focus:border-blue-500 focus:ring-blue-500/20"
@@ -470,7 +540,8 @@ export function CreateItemModal({
               onChange={(event) =>
                 setProtocolType(event.target.value as ProtocolType)
               }
-              className="w-full appearance-none rounded-xl border border-gray-200 bg-white px-4 py-2.5 pr-10 text-sm transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              disabled={isBusy}
+              className="w-full appearance-none rounded-xl border border-gray-200 bg-white px-4 py-2.5 pr-10 text-sm transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:opacity-60"
             >
               {PROTOCOL_TYPES.map((item) => (
                 <option key={item} value={item}>
@@ -563,7 +634,8 @@ export function CreateItemModal({
               ref={fileInputRef}
               type="file"
               accept={MEDIA_ACCEPT}
-              className="absolute inset-0 z-10 cursor-pointer opacity-0"
+              disabled={isBusy}
+              className="absolute inset-0 z-10 cursor-pointer opacity-0 disabled:cursor-not-allowed"
               aria-label="Выберите аудио или видео"
               onChange={(event) => {
                 acceptFile(event.target.files?.[0]);
@@ -573,15 +645,23 @@ export function CreateItemModal({
             <div
               role="presentation"
               onDragOver={(event) => {
+                if (isBusy) return;
                 event.preventDefault();
                 setIsDropActive(true);
               }}
               onDragEnter={(event) => {
+                if (isBusy) return;
                 event.preventDefault();
                 setIsDropActive(true);
               }}
               onDragLeave={() => setIsDropActive(false)}
-              onDrop={handleDrop}
+              onDrop={(event) => {
+                if (isBusy) {
+                  event.preventDefault();
+                  return;
+                }
+                handleDrop(event);
+              }}
               className={`flex w-full flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed px-4 py-7 text-center transition-colors ${
                 fileError
                   ? "border-red-400 bg-red-50/60"
@@ -593,11 +673,19 @@ export function CreateItemModal({
               }`}
             >
               <Icon
-                name={attachedFile ? "check_circle" : "note_add"}
+                name={
+                  uploadPhase === "processing"
+                    ? "progress_activity"
+                    : attachedFile
+                      ? "check_circle"
+                      : "note_add"
+                }
                 className={`text-xl ${
+                  uploadPhase === "processing" ? "animate-spin " : ""
+                }${
                   fileError
                     ? "text-red-500"
-                    : isDropActive || attachedFile
+                    : isDropActive || attachedFile || isBusy
                       ? "text-blue-600"
                       : "text-gray-400"
                 }`}
@@ -617,17 +705,60 @@ export function CreateItemModal({
                     ? attachedFile.name
                     : "Выберите аудио или видео либо перетащите сюда"}
               </span>
+              {attachedFile && !fileError ? (
+                <span className="text-[11px] text-gray-400">
+                  {formatFileSize(attachedFile.size)}
+                </span>
+              ) : null}
             </div>
           </div>
         </div>
 
-        <div className="pt-1">
+        {progressLabel ? (
+          <div
+            className="space-y-2 rounded-xl border border-blue-100 bg-blue-50/70 px-3.5 py-3"
+            role="status"
+            aria-live="polite"
+          >
+            <div className="flex items-center justify-between gap-3 text-[12px]">
+              <span className="font-medium text-blue-800">{progressLabel}</span>
+              {uploadPhase === "uploading" ? (
+                <span className="tabular-nums text-blue-600">
+                  {uploadPercent}%
+                </span>
+              ) : null}
+            </div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-blue-100">
+              <div
+                className={`h-full rounded-full bg-blue-600 transition-[width] duration-200 ease-out ${
+                  uploadPhase === "processing" ? "animate-pulse" : ""
+                }`}
+                style={{
+                  width:
+                    uploadPhase === "processing"
+                      ? "100%"
+                      : `${Math.max(uploadPercent, 2)}%`,
+                }}
+              />
+            </div>
+          </div>
+        ) : null}
+
+        <div className="flex items-center justify-end gap-3 pt-1">
+          <button
+            type="button"
+            onClick={handleClose}
+            disabled={isBusy}
+            className="rounded-xl px-5 py-2.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Отмена
+          </button>
           <button
             type="submit"
-            disabled={!attachedFile}
-            className="rounded-full bg-blue-600 px-6 py-2.5 text-sm font-medium text-white shadow-md shadow-blue-600/20 transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-600/40 disabled:shadow-none"
+            disabled={!attachedFile || isBusy}
+            className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-medium text-white shadow-md shadow-blue-600/20 transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-600/40 disabled:shadow-none"
           >
-            Создать протокол
+            {isBusy ? "Создание…" : "Создать протокол"}
           </button>
         </div>
       </form>

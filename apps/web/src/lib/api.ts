@@ -526,6 +526,101 @@ export function fetchDocumentDetail(
   return apiFetch<ApiDocumentDetail>(`/api/v1/documents/${documentId}`);
 }
 
+export interface UploadProgressOptions {
+  /** Called with 0–100 while bytes are sent to the server. */
+  onUploadProgress?: (percent: number) => void;
+}
+
+/**
+ * Multipart upload with optional progress (XHR). Retries once after token refresh.
+ */
+async function apiUploadFormData<T>(
+  path: string,
+  body: FormData,
+  options: UploadProgressOptions = {},
+  retried = false,
+): Promise<T> {
+  const token = getAccessToken();
+
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", path);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader("Accept", "application/json");
+    if (token) {
+      xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+    }
+
+    xhr.upload.onprogress = (event) => {
+      if (!event.lengthComputable || !options.onUploadProgress) return;
+      const percent = Math.min(
+        100,
+        Math.round((event.loaded / event.total) * 100),
+      );
+      options.onUploadProgress(percent);
+    };
+
+    xhr.onload = () => {
+      void (async () => {
+        if (xhr.status === 401 && !retried) {
+          const refreshed = await refreshSessionTokens();
+          if (refreshed) {
+            try {
+              resolve(await apiUploadFormData<T>(path, body, options, true));
+            } catch (error) {
+              reject(error);
+            }
+            return;
+          }
+          clearTokens();
+          if (!window.location.pathname.startsWith("/login")) {
+            window.location.assign("/login");
+          }
+          reject(new ApiError(401, "Требуется вход"));
+          return;
+        }
+        if (xhr.status === 401) {
+          clearTokens();
+          if (!window.location.pathname.startsWith("/login")) {
+            window.location.assign("/login");
+          }
+          reject(new ApiError(401, "Требуется вход"));
+          return;
+        }
+        if (xhr.status < 200 || xhr.status >= 300) {
+          let detail = `Ошибка API (${xhr.status})`;
+          try {
+            const data = JSON.parse(xhr.responseText) as { detail?: string };
+            if (typeof data.detail === "string") detail = data.detail;
+          } catch {
+            /* keep default */
+          }
+          reject(new ApiError(xhr.status, detail));
+          return;
+        }
+        if (xhr.status === 204 || !xhr.responseText) {
+          resolve(undefined as T);
+          return;
+        }
+        try {
+          resolve(JSON.parse(xhr.responseText) as T);
+        } catch {
+          reject(new ApiError(xhr.status, "Некорректный ответ сервера"));
+        }
+      })();
+    };
+
+    xhr.onerror = () => {
+      reject(new ApiError(0, "Ошибка сети при загрузке файла"));
+    };
+    xhr.onabort = () => {
+      reject(new ApiError(0, "Загрузка отменена"));
+    };
+
+    xhr.send(body);
+  });
+}
+
 export function createDocumentApi(
   workspaceId: number,
   payload: {
@@ -534,6 +629,7 @@ export function createDocumentApi(
     folderId?: number | null;
     reportTypeId?: number | null;
   },
+  options?: UploadProgressOptions,
 ): Promise<ApiDocumentDetail> {
   const body = new FormData();
   body.append("title", payload.title);
@@ -544,10 +640,17 @@ export function createDocumentApi(
   if (payload.reportTypeId != null) {
     body.append("report_type_id", String(payload.reportTypeId));
   }
-  return apiFetch<ApiDocumentDetail>(
+  return apiUploadFormData<ApiDocumentDetail>(
     `/api/v1/workspaces/${workspaceId}/documents`,
-    { method: "POST", body },
+    body,
+    options,
   );
+}
+
+export function deleteDocumentApi(documentId: number): Promise<void> {
+  return apiFetch<void>(`/api/v1/documents/${documentId}`, {
+    method: "DELETE",
+  });
 }
 
 export function processDocumentApi(

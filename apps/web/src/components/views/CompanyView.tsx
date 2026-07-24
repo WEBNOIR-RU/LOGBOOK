@@ -50,8 +50,9 @@ interface CompanyViewProps {
     folderId: string | null,
     tag: DocumentTag,
     file?: File,
+    options?: { onUploadProgress?: (percent: number) => void },
   ) => void | Promise<void>;
-  onDeleteFile: (documentId: string) => void;
+  onDeleteFile: (documentId: string) => void | Promise<void>;
   onTogglePinDocument: (documentId: string) => void;
 }
 
@@ -425,7 +426,7 @@ export function CompanyView({
         selectedFolderId={fileTargetFolderId}
         onFolderChange={setFileTargetFolderId}
         onClose={closeCreateModal}
-        onSubmit={({ title, subtitle, tag, coverUrl, file }) => {
+        onSubmit={({ title, subtitle, tag, coverUrl, file }, options) => {
           if (formMode === "folder") {
             onCreateFolder(title, subtitle, coverUrl);
             closeCreateModal();
@@ -433,12 +434,12 @@ export function CompanyView({
           }
 
           const targetId = selectedFolderId || fileTargetFolderId || null;
-          void Promise.resolve(onAddFile(title, targetId, tag, file)).then(
-            () => {
-              closeCreateModal();
-              setToastMessage("Файл загружен");
-            },
-          );
+          return Promise.resolve(
+            onAddFile(title, targetId, tag, file, options),
+          ).then(() => {
+            closeCreateModal();
+            setToastMessage("Файл загружен, идёт обработка");
+          });
         }}
       />
 
@@ -453,9 +454,15 @@ export function CompanyView({
         onClose={() => setDeleteTarget(null)}
         onConfirm={() => {
           if (!deleteTarget) return;
-          onDeleteFile(deleteTarget.id);
+          const target = deleteTarget;
           setDeleteTarget(null);
-          setToastMessage("Файл удалён");
+          void Promise.resolve(onDeleteFile(target.id))
+            .then(() => {
+              setToastMessage("Файл удалён");
+            })
+            .catch(() => {
+              /* error toast is set in App */
+            });
         }}
       />
 

@@ -396,6 +396,33 @@ async def get_document(
     return _document_detail(document, pinned=document.id in pinned_doc_ids)
 
 
+@router.delete(
+    "/documents/{document_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def delete_document(
+    document_id: int,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> None:
+    """Soft-delete a document (workspace members only)."""
+    document = await _load_accessible_document(db, user=user, document_id=document_id)
+
+    # Folder invitees may read shared docs but not delete them.
+    is_ws_member = await _is_workspace_member(
+        db,
+        user_id=user.id,
+        workspace_id=document.workspace_id,
+    )
+    if not is_ws_member:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+
+    now = datetime.now(UTC).replace(tzinfo=None)
+    document.deleted_at = now
+    document.updated_at = now
+    await db.commit()
+
+
 @router.patch("/documents/{document_id}", response_model=DocumentDetail)
 async def move_document(
     document_id: int,

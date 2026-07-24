@@ -76,8 +76,9 @@ interface AreasViewProps {
     areaId: string | null,
     tag: DocumentTag,
     file?: File,
+    options?: { onUploadProgress?: (percent: number) => void },
   ) => void | Promise<void>;
-  onDeleteFile: (documentId: string) => void;
+  onDeleteFile: (documentId: string) => void | Promise<void>;
   onMoveFile: (
     documentId: string,
     targetAreaId: string | null,
@@ -293,23 +294,31 @@ export function AreasView({
       return;
     }
 
-    onDeleteFile(target.id);
-    showToast("Успешно удалено");
+    void Promise.resolve(onDeleteFile(target.id))
+      .then(() => {
+        showToast("Успешно удалено");
+      })
+      .catch(() => {
+        /* error toast is set in App */
+      });
   };
 
-  const handleCreateSubmit = ({
-    title,
-    subtitle,
-    tag,
-    coverUrl,
-    file,
-  }: {
-    title: string;
-    subtitle: string;
-    tag: DocumentTag;
-    coverUrl?: string;
-    file?: File;
-  }) => {
+  const handleCreateSubmit = (
+    {
+      title,
+      subtitle,
+      tag,
+      coverUrl,
+      file,
+    }: {
+      title: string;
+      subtitle: string;
+      tag: DocumentTag;
+      coverUrl?: string;
+      file?: File;
+    },
+    options?: { onUploadProgress?: (percent: number) => void },
+  ) => {
     if (formMode === "folder") {
       onCreateFolder(title, subtitle, coverUrl);
       closeCreateModal();
@@ -318,12 +327,12 @@ export function AreasView({
     }
 
     if (formMode === "file") {
-      void Promise.resolve(onAddFile(title, selectedAreaId, tag, file)).then(
-        () => {
-          closeCreateModal();
-          showToast("Файл загружен");
-        },
-      );
+      return Promise.resolve(
+        onAddFile(title, selectedAreaId, tag, file, options),
+      ).then(() => {
+        closeCreateModal();
+        showToast("Файл загружен, идёт обработка");
+      });
     }
   };
 
