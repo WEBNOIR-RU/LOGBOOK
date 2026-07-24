@@ -1,8 +1,7 @@
 """telegram-bot settings — Telegram Bot API + LogBook API gateway."""
 
-from pydantic import AliasChoices, Field, field_validator
-
 from logbook_common.settings import BaseServiceSettings
+from pydantic import AliasChoices, Field, field_validator
 
 
 class Settings(BaseServiceSettings):
