@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       # Limit parallel jobs to reduce 429s when downloading actions from codeload.github.com
-      max-parallel: 4
+      max-parallel: 2
       matrix:
         package:
           - libs/common

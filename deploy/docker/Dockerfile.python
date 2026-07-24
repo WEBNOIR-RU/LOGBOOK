@@ -31,9 +31,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     SERVICE_NAME=${SERVICE_NAME}
 
 # pydub (transcription) needs ffmpeg for chunking / format conversion
-# core-api uses ffprobe (optional) to meter uploaded audio duration for plan limits
 # admin-api needs pg_dump for native Postgres backups
-RUN if [ "$SERVICE_NAME" = "transcription" ] || [ "$SERVICE_NAME" = "core-api" ]; then \
+RUN if [ "$SERVICE_NAME" = "transcription" ]; then \
       apt-get update \
       && apt-get install -y --no-install-recommends ffmpeg \
       && rm -rf /var/lib/apt/lists/*; \
@@ -74,7 +73,7 @@ ENV UV_LINK_MODE=copy \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /app
 
-RUN if [ "$SERVICE_NAME" = "transcription" ] || [ "$SERVICE_NAME" = "core-api" ]; then \
+RUN if [ "$SERVICE_NAME" = "transcription" ]; then \
       apt-get update \
       && apt-get install -y --no-install-recommends ffmpeg \
       && rm -rf /var/lib/apt/lists/*; \
