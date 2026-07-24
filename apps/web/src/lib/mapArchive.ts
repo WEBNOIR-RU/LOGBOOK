@@ -172,6 +172,33 @@ export function mapDocumentListItem(doc: ApiDocumentListItem): Document {
   };
 }
 
+/**
+ * List endpoints omit transcription/report bodies. When refreshing the archive
+ * (e.g. on tab resume), keep previously loaded detail fields so an open report
+ * does not flash as empty.
+ */
+export function mergeDocumentsPreservingDetail(
+  current: Document[],
+  listItems: Document[],
+): Document[] {
+  const byId = new Map(current.map((doc) => [doc.id, doc]));
+  return listItems.map((item) => {
+    const existing = byId.get(item.id);
+    if (!existing) return item;
+    const reportMarkdown = existing.reportMarkdown;
+    const transcription = existing.transcription;
+    return {
+      ...item,
+      transcription,
+      reportMarkdown,
+      hasReport:
+        item.hasReport ||
+        existing.hasReport ||
+        Boolean(reportMarkdown?.trim()),
+    };
+  });
+}
+
 export function mapDocumentDetail(detail: ApiDocumentDetail): Document {
   const base = mapDocumentListItem(detail);
   return {

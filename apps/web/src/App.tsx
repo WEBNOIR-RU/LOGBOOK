@@ -91,6 +91,7 @@ import {
 import {
   mapDocumentDetail,
   mapDocumentListItem,
+  mergeDocumentsPreservingDetail,
   mapApiCompanyMember,
   mapFolderToArea,
   mapFoldersToAreas,
@@ -152,6 +153,8 @@ function AppLayout() {
   const [userProfile, setUserProfile] = useState<User>(EMPTY_USER);
   const [archiveLoadState, setArchiveLoadState] =
     useState<ArchiveLoadState>("pending");
+  /** Bumped on tab resume to re-fetch the open document detail. */
+  const [detailRefreshKey, setDetailRefreshKey] = useState(0);
   const [loadErrorMessage, setLoadErrorMessage] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [workspaceId, setWorkspaceId] = useState<number | null>(null);
@@ -398,13 +401,19 @@ function AppLayout() {
           doc.id === mapped.id
             ? {
                 ...doc,
-                transcription: mapped.transcription,
-                reportMarkdown: mapped.reportMarkdown,
+                // Keep prior body if a transient empty detail response arrives.
+                transcription: mapped.transcription ?? doc.transcription,
+                reportMarkdown: mapped.reportMarkdown ?? doc.reportMarkdown,
                 title: mapped.title,
                 tag: mapped.tag,
                 dateLabel: mapped.dateLabel,
                 areaId: mapped.areaId,
-                hasReport: mapped.hasReport,
+                hasReport:
+                  mapped.hasReport ||
+                  doc.hasReport ||
+                  Boolean(
+                    (mapped.reportMarkdown ?? doc.reportMarkdown)?.trim(),
+                  ),
                 apiStatus: mapped.apiStatus,
               }
             : doc,
@@ -441,7 +450,7 @@ function AppLayout() {
       cancelled = true;
       if (timer != null) window.clearTimeout(timer);
     };
-  }, [archiveLoadState, selectedDocumentId]);
+  }, [archiveLoadState, selectedDocumentId, detailRefreshKey]);
 
   useEffect(() => {
     if (!selectedCompanyDocumentId) return;
@@ -458,12 +467,17 @@ function AppLayout() {
           doc.id === mapped.id
             ? {
                 ...doc,
-                transcription: mapped.transcription,
-                reportMarkdown: mapped.reportMarkdown,
+                transcription: mapped.transcription ?? doc.transcription,
+                reportMarkdown: mapped.reportMarkdown ?? doc.reportMarkdown,
                 title: mapped.title,
                 tag: mapped.tag,
                 dateLabel: mapped.dateLabel,
-                hasReport: mapped.hasReport,
+                hasReport:
+                  mapped.hasReport ||
+                  doc.hasReport ||
+                  Boolean(
+                    (mapped.reportMarkdown ?? doc.reportMarkdown)?.trim(),
+                  ),
                 apiStatus: mapped.apiStatus,
                 companyFolderId: doc.companyFolderId,
                 areaId: undefined,
@@ -502,7 +516,7 @@ function AppLayout() {
       cancelled = true;
       if (timer != null) window.clearTimeout(timer);
     };
-  }, [selectedCompanyDocumentId]);
+  }, [selectedCompanyDocumentId, detailRefreshKey]);
 
   useEffect(() => {
     if (archiveLoadState !== "ready") return;
@@ -921,7 +935,12 @@ function AppLayout() {
           .filter((doc) => !docs.some((existing) => existing.id === doc.id)),
       ];
       setAreasList(mapFoldersToAreas(folders, allDocs));
-      setDocumentsList(allDocs.map(mapDocumentListItem));
+      setDocumentsList((current) =>
+        mergeDocumentsPreservingDetail(
+          current,
+          allDocs.map(mapDocumentListItem),
+        ),
+      );
       if (teamCompany != null) {
         try {
           const pending = await fetchCompanyPendingInviteCount(teamCompany.id);
@@ -940,6 +959,8 @@ function AppLayout() {
     setNotificationEvent({ seq: Date.now(), notificationId: 0 });
     void reloadFoldersAfterInvite();
     void reloadTeamCompany();
+    // Re-fetch open document detail in case list merge had nothing to preserve.
+    setDetailRefreshKey((key) => key + 1);
   }, [archiveLoadState, reloadFoldersAfterInvite, reloadTeamCompany]);
 
   useAppResume(handleAppResume);
