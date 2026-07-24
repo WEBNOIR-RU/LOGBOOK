@@ -193,7 +193,8 @@ services:
     environment:
       <<: *python-env
       SERVICE_NAME: telegram-bot
-      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      # Prefer TELEGRAM_BOT_TOKEN; fall back to TELEGRAM_TOKEN for local/prod .env aliases
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-${TELEGRAM_TOKEN:-}}
       TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
       TELEGRAM_BOT_INTERNAL_SECRET: ${TELEGRAM_BOT_INTERNAL_SECRET:-}
       TELEGRAM_PROXY: ${TELEGRAM_PROXY:-}
