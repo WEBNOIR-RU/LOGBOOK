@@ -10,7 +10,7 @@ from typing import Any
 
 from aio_pika.abc import AbstractIncomingMessage
 from logbook_common.messaging import (
-    PLATFORM_EVENTS_QUEUE,
+    TELEGRAM_BOT_EVENTS_QUEUE,
     BrokerTopology,
     start_events_consumer,
 )
@@ -23,7 +23,7 @@ OnDocumentDone = Callable[[int, dict[str, Any]], Awaitable[None]]
 class DocumentTracker:
     """Track pending documents and notify when transcription + report are ready.
 
-    Primary path: RabbitMQ ``platform.events`` consumer.
+    Primary path: RabbitMQ ``telegram_bot.events`` consumer (report completion).
     Fallback: periodic polling every ``fallback_seconds``.
     """
 
@@ -72,7 +72,12 @@ class DocumentTracker:
         if not isinstance(doc_id, int) or doc_id not in self._pending:
             return
 
-        if not action.endswith(".done"):
+        if action != "generate_report.done":
+            logger.warning(
+                "document_event_skipped action=%s document_id=%s",
+                action,
+                doc_id,
+            )
             return
 
         logger.info(
@@ -90,7 +95,11 @@ class DocumentTracker:
         """Start consuming platform events + fallback polling."""
         await start_events_consumer(
             self._topology,
-            queue_name=PLATFORM_EVENTS_QUEUE,
+            queue_name=TELEGRAM_BOT_EVENTS_QUEUE,
+            binding_keys=[
+                "llm.generate_report.done",
+                "llm.generate_report.failed",
+            ],
             handler=self._handle_event,
         )
         self._fallback_poll = fallback_poll

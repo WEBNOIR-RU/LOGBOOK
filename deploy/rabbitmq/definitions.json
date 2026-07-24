@@ -28,6 +28,17 @@
         "overflow": "reject-publish"
       },
       "priority": 1
+    },
+    {
+      "vhost": "/",
+      "name": "logbook-telegram-bot-events-limits",
+      "pattern": "^telegram_bot\\.events$",
+      "apply-to": "queues",
+      "definition": {
+        "max-length": 10000,
+        "overflow": "reject-publish"
+      },
+      "priority": 1
     }
   ]
 }

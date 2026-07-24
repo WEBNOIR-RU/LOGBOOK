@@ -48,6 +48,11 @@ EVENTS_DLX = "logbook.events.dlx"
 PLATFORM_EVENTS_QUEUE = "platform.events"
 PLATFORM_EVENTS_DLQ = "platform.events.dlq"
 
+# Telegram bot observes document readiness via API; must NOT share
+# ``platform.events`` with core-api (competing consumers steal messages).
+TELEGRAM_BOT_EVENTS_QUEUE = "telegram_bot.events"
+TELEGRAM_BOT_EVENTS_DLQ = "telegram_bot.events.dlq"
+
 # Queue per worker service (bind to commands exchange by routing key)
 SERVICE_QUEUES: dict[str, str] = {
     "transcription": "transcription.commands",
@@ -217,6 +222,18 @@ async def ensure_events_topology(topology: BrokerTopology) -> None:
     await queue.bind(topology.events, routing_key="*.*.done")
     await queue.bind(topology.events, routing_key="*.*.failed")
     await queue.bind(topology.events, routing_key="#")
+
+    bot_dlq = await channel.declare_queue(TELEGRAM_BOT_EVENTS_DLQ, durable=True)
+    await bot_dlq.bind(topology.events_dlx, routing_key="llm.generate_report.*")
+
+    bot_queue = await channel.declare_queue(
+        TELEGRAM_BOT_EVENTS_QUEUE,
+        durable=True,
+        arguments={"x-dead-letter-exchange": EVENTS_DLX},
+    )
+    # Bot only needs final report events (transcription is persisted by core-api).
+    await bot_queue.bind(topology.events, routing_key="llm.generate_report.done")
+    await bot_queue.bind(topology.events, routing_key="llm.generate_report.failed")
 
 
 async def _declare_command_queue(
@@ -517,18 +534,12 @@ async def start_events_consumer(
     keys = binding_keys or ["*.*.done", "*.*.failed", "#"]
     await ensure_events_topology(topology)
 
-    if queue_name == PLATFORM_EVENTS_QUEUE:
-        queue = await topology.consume_channel.declare_queue(
-            PLATFORM_EVENTS_QUEUE,
-            durable=True,
-            arguments={"x-dead-letter-exchange": EVENTS_DLX},
-        )
-    else:
-        queue = await topology.consume_channel.declare_queue(
-            queue_name,
-            durable=True,
-            arguments={"x-dead-letter-exchange": EVENTS_DLX},
-        )
+    queue = await topology.consume_channel.declare_queue(
+        queue_name,
+        durable=True,
+        arguments={"x-dead-letter-exchange": EVENTS_DLX},
+    )
+    if queue_name not in (PLATFORM_EVENTS_QUEUE, TELEGRAM_BOT_EVENTS_QUEUE):
         for key in keys:
             await queue.bind(topology.events, routing_key=key)
 

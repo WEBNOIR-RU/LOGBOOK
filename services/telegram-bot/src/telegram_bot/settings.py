@@ -33,7 +33,7 @@ class Settings(BaseServiceSettings):
     public_app_url: str = "https://app.log-book.tech"
 
     # Polling / fallback
-    polling_fallback_seconds: int = 300  # fallback every 5 min
+    polling_fallback_seconds: int = 30  # API poll when events are missed
     polling_interval: int = 15  # legacy compat
 
     @field_validator("telegram_proxy", mode="before")

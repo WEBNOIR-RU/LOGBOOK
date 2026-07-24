@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useEffect, useId, useRef, useState, type DragEvent } from "react";
 import {
   FOLDER_COVERS,
   pickRandomFolderCover,
@@ -115,6 +115,7 @@ export function CreateItemModal({
   const [fileError, setFileError] = useState<string | null>(null);
   const [coverSelection, setCoverSelection] = useState<CoverSelection>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const fileInputId = useId();
   const fileErrorTimerRef = useRef<number | null>(null);
 
   const isFolder = mode === "folder";
@@ -219,7 +220,7 @@ export function CreateItemModal({
     setAttachedFile(file);
   };
 
-  const handleDrop = (event: DragEvent<HTMLButtonElement>) => {
+  const handleDrop = (event: DragEvent<HTMLLabelElement>) => {
     event.preventDefault();
     setIsDropActive(false);
     acceptFile(event.dataTransfer.files[0]);
@@ -559,18 +560,18 @@ export function CreateItemModal({
             <span className="font-normal text-gray-400">(обязательно)</span>
           </span>
           <input
+            id={fileInputId}
             ref={fileInputRef}
             type="file"
             accept={MEDIA_ACCEPT}
-            className="hidden"
+            className="sr-only"
             onChange={(event) => {
               acceptFile(event.target.files?.[0]);
               event.target.value = "";
             }}
           />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
+          <label
+            htmlFor={fileInputId}
             onDragOver={(event) => {
               event.preventDefault();
               setIsDropActive(true);
@@ -581,7 +582,7 @@ export function CreateItemModal({
             }}
             onDragLeave={() => setIsDropActive(false)}
             onDrop={handleDrop}
-            className={`flex w-full flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed px-4 py-7 text-center transition-colors ${
+            className={`flex w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed px-4 py-7 text-center transition-colors ${
               fileError
                 ? "border-red-400 bg-red-50/60"
                 : isDropActive
@@ -616,7 +617,7 @@ export function CreateItemModal({
                   ? attachedFile.name
                   : "Выберите аудио или видео либо перетащите сюда"}
             </span>
-          </button>
+          </label>
         </div>
 
         <div className="pt-1">

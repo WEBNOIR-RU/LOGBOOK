@@ -51,6 +51,12 @@ def test_platform_events_queue_name() -> None:
     assert PLATFORM_EVENTS_QUEUE == "platform.events"
 
 
+def test_telegram_bot_events_queue_name() -> None:
+    from logbook_common.messaging import TELEGRAM_BOT_EVENTS_QUEUE
+
+    assert TELEGRAM_BOT_EVENTS_QUEUE == "telegram_bot.events"
+
+
 def test_start_events_consumer_exported() -> None:
     from logbook_common.messaging import start_events_consumer
 
