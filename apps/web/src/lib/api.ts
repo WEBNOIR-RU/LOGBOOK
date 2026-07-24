@@ -640,3 +640,64 @@ export function revokeOtherSessions(): Promise<void> {
     method: "POST",
   });
 }
+
+export type ChatScopeType = "document" | "folder" | "calendar";
+
+export interface ApiChatMessage {
+  id: number;
+  role: string;
+  content: string;
+  created_at: string;
+  reaction: "up" | "down" | null;
+}
+
+export interface ApiChatCompleteResponse {
+  user_message: ApiChatMessage;
+  assistant_message: ApiChatMessage;
+}
+
+export function completeChat(payload: {
+  workspace_id: number;
+  scope_type: ChatScopeType;
+  scope_id: number;
+  message: string;
+  history?: { role: "user" | "assistant"; content: string }[];
+}): Promise<ApiChatCompleteResponse> {
+  return apiFetch<ApiChatCompleteResponse>("/api/v1/chat/completions", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchChatHistory(params: {
+  workspace_id: number;
+  scope_type: ChatScopeType;
+  scope_id: number;
+}): Promise<{ messages: ApiChatMessage[] }> {
+  const qs = new URLSearchParams({
+    workspace_id: String(params.workspace_id),
+    scope_type: params.scope_type,
+    scope_id: String(params.scope_id),
+  });
+  return apiFetch<{ messages: ApiChatMessage[] }>(`/api/v1/chat/history?${qs}`);
+}
+
+export function setChatReaction(
+  messageId: number,
+  reaction: "up" | "down" | null,
+): Promise<{ message_id: number; reaction: "up" | "down" | null }> {
+  return apiFetch(`/api/v1/chat/messages/${messageId}/reaction`, {
+    method: "PUT",
+    body: JSON.stringify({ reaction }),
+  });
+}
+
+export function submitProductSurvey(payload: {
+  survey_key?: string;
+  answers: Record<string, string | string[] | number>;
+}): Promise<{ id: number; survey_key: string; created_at: string }> {
+  return apiFetch("/api/v1/surveys/product", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}

@@ -1664,6 +1664,27 @@ function AppLayout() {
     return `calendar:${workspaceId}`;
   }, [workspaceId]);
 
+  const documentChatApi = useMemo(() => {
+    if (workspaceId == null || activeNav !== "areas") {
+      return { scopeType: null as "document" | "folder" | null, scopeId: null as number | null };
+    }
+    if (selectedDocumentId) {
+      const id = Number(selectedDocumentId);
+      return {
+        scopeType: Number.isFinite(id) ? ("document" as const) : null,
+        scopeId: Number.isFinite(id) ? id : null,
+      };
+    }
+    if (selectedAreaId) {
+      const id = Number(selectedAreaId);
+      return {
+        scopeType: Number.isFinite(id) ? ("folder" as const) : null,
+        scopeId: Number.isFinite(id) ? id : null,
+      };
+    }
+    return { scopeType: null, scopeId: null };
+  }, [workspaceId, activeNav, selectedDocumentId, selectedAreaId]);
+
   const mobilePanelTitle = useMemo(() => {
     switch (rightPanelVariant) {
       case "calendar":
@@ -1988,7 +2009,13 @@ function AppLayout() {
                       : undefined
                 }
                 documentChatHistoryKey={documentChatHistoryKey}
+                documentChatWorkspaceId={
+                  activeNav === "areas" ? workspaceId : null
+                }
+                documentChatScopeType={documentChatApi.scopeType}
+                documentChatScopeId={documentChatApi.scopeId}
                 calendarChatHistoryKey={calendarChatHistoryKey}
+                calendarChatWorkspaceId={workspaceId}
                 onUpdateDocumentReport={
                   activeNav === "folders"
                     ? handleUpdateCompanyDocumentReport
@@ -2070,7 +2097,11 @@ function AppLayout() {
                 : undefined
           }
           documentChatHistoryKey={documentChatHistoryKey}
+          documentChatWorkspaceId={activeNav === "areas" ? workspaceId : null}
+          documentChatScopeType={documentChatApi.scopeType}
+          documentChatScopeId={documentChatApi.scopeId}
           calendarChatHistoryKey={calendarChatHistoryKey}
+          calendarChatWorkspaceId={workspaceId}
           onUpdateDocumentReport={
             activeNav === "folders"
               ? handleUpdateCompanyDocumentReport

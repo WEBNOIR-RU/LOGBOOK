@@ -7,6 +7,7 @@ import { AuditPage } from "./pages/AuditPage";
 import { BackupsPage } from "./pages/BackupsPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { DatabasePage } from "./pages/DatabasePage";
+import { FeedbackPage } from "./pages/FeedbackPage";
 import { LoginPage } from "./pages/LoginPage";
 import { SqlPage } from "./pages/SqlPage";
 import { UsersPage } from "./pages/UsersPage";
@@ -85,6 +86,7 @@ export default function App() {
       >
         <Route index element={<DashboardPage />} />
         <Route path="users" element={<UsersPage />} />
+        <Route path="feedback" element={<FeedbackPage />} />
         <Route path="database" element={<DatabasePage />} />
         <Route path="sql" element={<SqlPage />} />
         <Route path="backups" element={<BackupsPage />} />

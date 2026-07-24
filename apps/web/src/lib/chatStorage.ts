@@ -3,6 +3,9 @@ export interface ChatMessage {
   role: "user" | "assistant";
   text: string;
   time: string;
+  /** Persisted DB id when message came from / was saved via API */
+  serverId?: number;
+  reaction?: "up" | "down" | null;
 }
 
 const CHAT_HISTORY_KEY = "logbook.chat.v1";

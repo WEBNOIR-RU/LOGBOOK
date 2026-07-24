@@ -1,4 +1,5 @@
 import { useId, useMemo, useState, type FormEvent } from "react";
+import { submitProductSurvey } from "../../lib/api";
 import { Icon } from "../ui/Icon";
 import { LiquidGlass } from "../ui/LiquidGlass";
 import { Toast } from "../ui/Toast";
@@ -175,12 +176,13 @@ type QuizAnswers = Record<string, string | string[] | number>;
 function ProductQuiz({
   onCompleted,
 }: {
-  onCompleted: () => void;
+  onCompleted: (answers: QuizAnswers) => void | Promise<void>;
 }) {
   const [started, setStarted] = useState(false);
   const [stepIndex, setStepIndex] = useState(0);
   const [answers, setAnswers] = useState<QuizAnswers>({});
   const [finished, setFinished] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const textId = useId();
 
   const step = QUIZ_STEPS[stepIndex];
@@ -222,10 +224,16 @@ function ProductQuiz({
   };
 
   const goNext = () => {
-    if (!canContinue) return;
+    if (!canContinue || submitting) return;
     if (stepIndex >= QUIZ_STEPS.length - 1) {
-      setFinished(true);
-      onCompleted();
+      setSubmitting(true);
+      void Promise.resolve(onCompleted(answers))
+        .then(() => {
+          setFinished(true);
+        })
+        .finally(() => {
+          setSubmitting(false);
+        });
       return;
     }
     setStepIndex((index) => index + 1);
@@ -438,10 +446,14 @@ function ProductQuiz({
           <button
             type="button"
             onClick={goNext}
-            disabled={!canContinue}
+            disabled={!canContinue || submitting}
             className="rounded-full bg-[#2563eb] px-4 py-2.5 text-[12px] font-bold text-white transition-colors hover:bg-[#1d4ed8] disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {stepIndex >= QUIZ_STEPS.length - 1 ? "Отправить ответы" : "Далее"}
+            {stepIndex >= QUIZ_STEPS.length - 1
+              ? submitting
+                ? "Отправка…"
+                : "Отправить ответы"
+              : "Далее"}
           </button>
         </div>
       </div>
@@ -529,9 +541,20 @@ export function SupportView() {
         </section>
 
         <ProductQuiz
-          onCompleted={() =>
-            setToastMessage("Ответы на опрос сохранены. Спасибо!")
-          }
+          onCompleted={async (answers) => {
+            try {
+              await submitProductSurvey({
+                survey_key: "product_v1",
+                answers,
+              });
+              setToastMessage("Ответы на опрос сохранены. Спасибо!");
+            } catch (err) {
+              const detail =
+                err instanceof Error ? err.message : "Не удалось сохранить опрос";
+              setToastMessage(detail);
+              throw err;
+            }
+          }}
         />
 
         <section className="space-y-2.5 pb-2">

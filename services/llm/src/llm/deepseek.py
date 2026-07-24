@@ -17,18 +17,27 @@ async def chat_completion(
     *,
     system_prompt: str,
     user_content: str,
+    history: list[dict[str, str]] | None = None,
 ) -> str:
     """Call DeepSeek ``/chat/completions`` and return assistant text.
 
     Docs: https://api-docs.deepseek.com/
     """
+    messages: list[dict[str, str]] = [
+        {"role": "system", "content": system_prompt},
+    ]
+    if history:
+        for item in history:
+            role = item.get("role", "")
+            content = item.get("content", "")
+            if role in {"user", "assistant"} and content.strip():
+                messages.append({"role": role, "content": content.strip()})
+    messages.append({"role": "user", "content": user_content})
+
     payload: dict[str, Any] = {
         "model": settings.deepseek_model,
         "temperature": settings.temperature,
-        "messages": [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_content},
-        ],
+        "messages": messages,
     }
 
     async with httpx.AsyncClient(timeout=300) as client:

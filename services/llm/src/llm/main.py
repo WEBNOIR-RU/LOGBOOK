@@ -1,4 +1,4 @@
-"""llm FastAPI application (broker consumer)."""
+"""llm FastAPI application (broker consumer + sync complete API)."""
 
 from __future__ import annotations
 
@@ -7,15 +7,34 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI
+import httpx
+from fastapi import FastAPI, HTTPException
 from logbook_common.broker import BrokerSupervisor
 from logbook_common.logging import configure_logging
 from logbook_common.worker import boot_worker, shutdown_worker
+from pydantic import BaseModel, Field
 
+from llm.deepseek import chat_completion
 from llm.handler import PROVIDER, make_handler
 from llm.settings import get_settings
 
 logger = logging.getLogger("llm")
+
+
+class CompleteRequest(BaseModel):
+    """Sync chat completion request from core-api."""
+
+    system_prompt: str = Field(min_length=1, max_length=100_000)
+    user_content: str = Field(min_length=1, max_length=50_000)
+    history: list[dict[str, str]] = Field(default_factory=list)
+
+
+class CompleteResponse(BaseModel):
+    """Assistant text from DeepSeek."""
+
+    content: str
+    provider: str
+    model: str
 
 
 @asynccontextmanager
@@ -66,3 +85,35 @@ async def health() -> dict[str, Any]:
         "deepseek_configured": api_key_set,
         "transport": "rabbitmq",
     }
+
+
+@app.post("/v1/complete", response_model=CompleteResponse)
+async def complete(body: CompleteRequest) -> CompleteResponse:
+    """Synchronous chat completion for interactive UI chat."""
+    settings = app.state.settings
+    if not settings.deepseek_api_key:
+        raise HTTPException(status_code=503, detail="DEEPSEEK_API_KEY is not set")
+    try:
+        content = await chat_completion(
+            settings,
+            system_prompt=body.system_prompt,
+            user_content=body.user_content,
+            history=body.history,
+        )
+    except httpx.HTTPStatusError as exc:
+        detail = f"DeepSeek HTTP {exc.response.status_code}"
+        status = 502 if exc.response.status_code >= 500 else 400
+        raise HTTPException(status_code=status, detail=detail) from exc
+    except httpx.RequestError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"DeepSeek unavailable: {exc}",
+        ) from exc
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("complete_failed")
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    return CompleteResponse(
+        content=content,
+        provider=PROVIDER,
+        model=settings.deepseek_model,
+    )

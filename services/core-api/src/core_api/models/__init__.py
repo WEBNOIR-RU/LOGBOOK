@@ -15,7 +15,12 @@ from core_api.models.auth import (
 )
 from core_api.models.billing import Plan, PlanLimit, Role
 from core_api.models.calendar import CalendarEvent
-from core_api.models.chat import ChatMessage, ChatUsageEvent
+from core_api.models.chat import (
+    ChatMessage,
+    ChatReaction,
+    ChatUsageEvent,
+    ProductSurveyResponse,
+)
 from core_api.models.content import (
     Document,
     DocumentAsset,
@@ -42,7 +47,9 @@ __all__ = [
     "AlembicVersion",
     "CalendarEvent",
     "ChatMessage",
+    "ChatReaction",
     "ChatUsageEvent",
+    "ProductSurveyResponse",
     "Company",
     "CompanyMember",
     "CompanySetting",

@@ -105,6 +105,7 @@ services:
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_CLAIMS_EMAIL: ${VAPID_CLAIMS_EMAIL:-mailto:notify@log-book.tech}
+      LLM_SERVICE_URL: ${LLM_SERVICE_URL:-http://llm:8000}
     volumes:
       - media_data:/data/media
     depends_on:

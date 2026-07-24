@@ -8,6 +8,7 @@ import type { Me } from "../lib/api";
 const NAV = [
   { to: "/", label: "Обзор", icon: "bi-speedometer2", end: true },
   { to: "/users", label: "Пользователи", icon: "bi-people" },
+  { to: "/feedback", label: "Обратная связь", icon: "bi-hand-thumbs-up" },
   { to: "/database", label: "База данных", icon: "bi-diagram-3" },
   { to: "/sql", label: "SQL", icon: "bi-terminal" },
   { to: "/backups", label: "Бэкапы", icon: "bi-hdd" },

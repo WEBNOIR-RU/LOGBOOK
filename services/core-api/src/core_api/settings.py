@@ -40,6 +40,9 @@ class Settings(BaseServiceSettings):
     vapid_private_key: str = ""
     vapid_claims_email: str = "mailto:notify@log-book.tech"
 
+    # Interactive chat → llm worker HTTP
+    llm_service_url: str = "http://llm:8000"
+
     @model_validator(mode="after")
     def _reject_default_jwt_secret_in_production(self) -> Self:
         env = self.environment.lower()

@@ -19,6 +19,7 @@ from admin_api.api import audit as audit_routes
 from admin_api.api import auth as auth_routes
 from admin_api.api import backups as backups_routes
 from admin_api.api import database as database_routes
+from admin_api.api import feedback as feedback_routes
 from admin_api.api import queries as queries_routes
 from admin_api.api import sql as sql_routes
 from admin_api.api import system as system_routes
@@ -87,6 +88,7 @@ api = APIRouter(prefix="/api/v1/admin")
 api.include_router(auth_routes.router)
 api.include_router(users_routes.router)
 api.include_router(analytics_routes.router)
+api.include_router(feedback_routes.router)
 api.include_router(system_routes.router)
 api.include_router(database_routes.router)
 api.include_router(sql_routes.router)

@@ -494,3 +494,71 @@ class PushSubscriptionDelete(BaseModel):
     """Remove a browser push subscription."""
 
     endpoint: str
+
+
+class ChatHistoryItem(BaseModel):
+    """One prior turn sent from the client for LLM context."""
+
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=20_000)
+
+
+class ChatCompleteRequest(BaseModel):
+    """Ask the LLM about a document, folder, or calendar scope."""
+
+    workspace_id: int
+    scope_type: Literal["document", "folder", "calendar"]
+    scope_id: int
+    message: str = Field(min_length=1, max_length=8_000)
+    history: list[ChatHistoryItem] = Field(default_factory=list)
+
+
+class ChatMessageOut(BaseModel):
+    """Persisted chat message."""
+
+    id: int
+    role: str
+    content: str
+    created_at: datetime
+    reaction: Literal["up", "down"] | None = None
+
+
+class ChatCompleteResponse(BaseModel):
+    """User + assistant messages after a successful completion."""
+
+    user_message: ChatMessageOut
+    assistant_message: ChatMessageOut
+
+
+class ChatHistoryResponse(BaseModel):
+    """Recent messages for a chat scope."""
+
+    messages: list[ChatMessageOut]
+
+
+class ChatReactionUpdate(BaseModel):
+    """Set or clear a thumbs reaction on an assistant message."""
+
+    reaction: Literal["up", "down"] | None = None
+
+
+class ChatReactionResponse(BaseModel):
+    """Current reaction state for a message."""
+
+    message_id: int
+    reaction: Literal["up", "down"] | None = None
+
+
+class ProductSurveySubmit(BaseModel):
+    """Product quiz answers from Support."""
+
+    survey_key: str = Field(default="product_v1", min_length=1, max_length=64)
+    answers: dict[str, Any] = Field(default_factory=dict)
+
+
+class ProductSurveySubmitResponse(BaseModel):
+    """Ack for a stored survey response."""
+
+    id: int
+    survey_key: str
+    created_at: datetime

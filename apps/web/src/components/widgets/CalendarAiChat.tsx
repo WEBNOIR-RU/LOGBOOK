@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { completeChat, setChatReaction } from "../../lib/api";
 import { usePersistedChatMessages } from "../../hooks/usePersistedChatMessages";
 import { useStickyChatScroll } from "../../hooks/useStickyChatScroll";
 import { loadChatHistory, type ChatMessage } from "../../lib/chatStorage";
@@ -12,6 +13,7 @@ interface CalendarAiChatProps {
   events: CalendarEvent[];
   /** Stable key for calendar chat history */
   historyKey: string | null;
+  workspaceId?: number | null;
   onCreateEvent: (event: CalendarEvent) => void;
   onDeleteEvent: (eventId: string) => void;
   /** Без рамки — на весь экран в mobile sheet */
@@ -68,6 +70,7 @@ function UserAvatar() {
 export function CalendarAiChat({
   events,
   historyKey,
+  workspaceId = null,
   onCreateEvent,
   onDeleteEvent,
   flush = false,
@@ -91,6 +94,7 @@ export function CalendarAiChat({
   } = useStickyChatScroll();
 
   eventsRef.current = events;
+  const llmEnabled = workspaceId != null;
 
   const hasConversation = messages.length > 0;
 
@@ -139,15 +143,37 @@ export function CalendarAiChat({
     }
   };
 
+  const reactTo = async (message: ChatMessage, value: "up" | "down") => {
+    if (!message.serverId) return;
+    const next = message.reaction === value ? null : value;
+    setMessages((current) =>
+      current.map((item) =>
+        item.id === message.id ? { ...item, reaction: next } : item,
+      ),
+    );
+    try {
+      await setChatReaction(message.serverId, next);
+    } catch {
+      setMessages((current) =>
+        current.map((item) =>
+          item.id === message.id
+            ? { ...item, reaction: message.reaction ?? null }
+            : item,
+        ),
+      );
+    }
+  };
+
   const send = (raw: string) => {
     const text = raw.trim();
     if (!text || isThinking) return;
 
     unlockStick();
+    const localUserId = messageId();
     setMessages((current) => [
       ...current,
       {
-        id: messageId(),
+        id: localUserId,
         role: "user",
         text,
         time: formatClock(),
@@ -161,23 +187,89 @@ export function CalendarAiChat({
     });
     setIsThinking(true);
 
-    window.setTimeout(() => {
-      const result = processCalendarAiMessage(text, eventsRef.current);
-      if (result.created) onCreateEvent(result.created);
-      if (result.deletedIds) {
-        for (const id of result.deletedIds) onDeleteEvent(id);
+    void (async () => {
+      try {
+        const local = processCalendarAiMessage(text, eventsRef.current);
+        if (local.created || local.deletedIds?.length) {
+          if (local.created) onCreateEvent(local.created);
+          if (local.deletedIds) {
+            for (const id of local.deletedIds) onDeleteEvent(id);
+          }
+          setMessages((current) => [
+            ...current,
+            {
+              id: messageId(),
+              role: "assistant",
+              text: local.reply,
+              time: formatClock(),
+            },
+          ]);
+          return;
+        }
+
+        if (!llmEnabled || workspaceId == null) {
+          setMessages((current) => [
+            ...current,
+            {
+              id: messageId(),
+              role: "assistant",
+              text: local.reply,
+              time: formatClock(),
+            },
+          ]);
+          return;
+        }
+
+        const history = messages.slice(-12).map((item) => ({
+          role: item.role,
+          content: item.text,
+        }));
+        const result = await completeChat({
+          workspace_id: workspaceId,
+          scope_type: "calendar",
+          scope_id: workspaceId,
+          message: text,
+          history,
+        });
+        setMessages((current) => {
+          const withoutOptimisticUser = current.filter(
+            (item) => item.id !== localUserId,
+          );
+          return [
+            ...withoutOptimisticUser,
+            {
+              id: `srv-${result.user_message.id}`,
+              serverId: result.user_message.id,
+              role: "user",
+              text: result.user_message.content,
+              time: formatClock(new Date(result.user_message.created_at)),
+            },
+            {
+              id: `srv-${result.assistant_message.id}`,
+              serverId: result.assistant_message.id,
+              role: "assistant",
+              text: result.assistant_message.content,
+              time: formatClock(new Date(result.assistant_message.created_at)),
+              reaction: result.assistant_message.reaction,
+            },
+          ];
+        });
+      } catch (err) {
+        const detail =
+          err instanceof Error ? err.message : "Не удалось получить ответ ИИ";
+        setMessages((current) => [
+          ...current,
+          {
+            id: messageId(),
+            role: "assistant",
+            text: `Не удалось получить ответ: ${detail}`,
+            time: formatClock(),
+          },
+        ]);
+      } finally {
+        setIsThinking(false);
       }
-      setMessages((current) => [
-        ...current,
-        {
-          id: messageId(),
-          role: "assistant",
-          text: result.reply,
-          time: formatClock(),
-        },
-      ]);
-      setIsThinking(false);
-    }, 700 + Math.random() * 700);
+    })();
   };
 
   return (
@@ -314,7 +406,12 @@ export function CalendarAiChat({
                         <div className="mt-1.5 flex items-center gap-3 pl-0.5 text-on-surface/40">
                           <button
                             type="button"
-                            className="transition-colors hover:text-on-surface"
+                            onClick={() => void reactTo(message, "up")}
+                            disabled={!message.serverId}
+                            className={[
+                              "transition-colors hover:text-on-surface disabled:opacity-30",
+                              message.reaction === "up" ? "text-accent-blue" : "",
+                            ].join(" ")}
                             title="Нравится"
                             aria-label="Нравится"
                           >
@@ -322,7 +419,14 @@ export function CalendarAiChat({
                           </button>
                           <button
                             type="button"
-                            className="transition-colors hover:text-on-surface"
+                            onClick={() => void reactTo(message, "down")}
+                            disabled={!message.serverId}
+                            className={[
+                              "transition-colors hover:text-on-surface disabled:opacity-30",
+                              message.reaction === "down"
+                                ? "text-accent-blue"
+                                : "",
+                            ].join(" ")}
                             title="Не нравится"
                             aria-label="Не нравится"
                           >

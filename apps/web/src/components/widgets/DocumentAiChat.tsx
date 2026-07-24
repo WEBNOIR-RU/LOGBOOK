@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import {
+  completeChat,
+  setChatReaction,
+  type ChatScopeType,
+} from "../../lib/api";
 import { usePersistedChatMessages } from "../../hooks/usePersistedChatMessages";
 import { useStickyChatScroll } from "../../hooks/useStickyChatScroll";
 import { loadChatHistory, type ChatMessage } from "../../lib/chatStorage";
@@ -14,6 +19,10 @@ interface DocumentAiChatProps {
   folderTitle?: string;
   /** Stable key for per-file / per-folder chat history */
   historyKey: string | null;
+  workspaceId?: number | null;
+  /** When set, chat goes through core-api → llm worker */
+  chatScopeType?: ChatScopeType | null;
+  chatScopeId?: number | null;
   onUpdateReport?: (documentId: string, reportMarkdown: string) => void;
   /** Без рамки и внешних отступов — на весь экран в mobile sheet */
   flush?: boolean;
@@ -43,6 +52,14 @@ function formatClock(date = new Date()) {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+function formatApiTime(iso: string) {
+  try {
+    return formatClock(new Date(iso));
+  } catch {
+    return formatClock();
+  }
 }
 
 function AiAvatar({ size = "md" }: { size?: "sm" | "md" }) {
@@ -78,6 +95,9 @@ export function DocumentAiChat({
   scope,
   folderTitle,
   historyKey,
+  workspaceId = null,
+  chatScopeType = null,
+  chatScopeId = null,
   onUpdateReport,
   flush = false,
   onClose,
@@ -87,6 +107,7 @@ export function DocumentAiChat({
   const [isThinking, setIsThinking] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [typedIds, setTypedIds] = useState<Record<string, true>>({});
+  const [sendError, setSendError] = useState<string | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const documentsRef = useRef(documents);
   const {
@@ -100,6 +121,12 @@ export function DocumentAiChat({
   } = useStickyChatScroll();
 
   documentsRef.current = documents;
+
+  const llmEnabled =
+    workspaceId != null &&
+    chatScopeType != null &&
+    chatScopeId != null &&
+    Number.isFinite(chatScopeId);
 
   const hasConversation = messages.length > 0;
   const suggestions = scope === "file" ? FILE_SUGGESTIONS : FOLDER_SUGGESTIONS;
@@ -115,6 +142,7 @@ export function DocumentAiChat({
   useEffect(() => {
     setDraft("");
     setIsThinking(false);
+    setSendError(null);
     unlockStick();
     if (!historyKey) {
       setTypedIds({});
@@ -157,15 +185,38 @@ export function DocumentAiChat({
     }
   };
 
+  const reactTo = async (message: ChatMessage, value: "up" | "down") => {
+    if (!message.serverId) return;
+    const next = message.reaction === value ? null : value;
+    setMessages((current) =>
+      current.map((item) =>
+        item.id === message.id ? { ...item, reaction: next } : item,
+      ),
+    );
+    try {
+      await setChatReaction(message.serverId, next);
+    } catch {
+      setMessages((current) =>
+        current.map((item) =>
+          item.id === message.id
+            ? { ...item, reaction: message.reaction ?? null }
+            : item,
+        ),
+      );
+    }
+  };
+
   const send = (raw: string) => {
     const text = raw.trim();
     if (!text || isThinking) return;
 
     unlockStick();
+    setSendError(null);
+    const localUserId = messageId();
     setMessages((current) => [
       ...current,
       {
-        id: messageId(),
+        id: localUserId,
         role: "user",
         text,
         time: formatClock(),
@@ -179,38 +230,106 @@ export function DocumentAiChat({
     });
     setIsThinking(true);
 
-    window.setTimeout(() => {
-      const result = processDocumentAiMessage(
-        text,
-        documentsRef.current,
-        scope,
-      );
-      if (result.updatedReport) {
-        onUpdateReport?.(
-          result.updatedReport.documentId,
-          result.updatedReport.reportMarkdown,
+    void (async () => {
+      try {
+        // Keep local NLU only for structured "add to report" edits.
+        const local = processDocumentAiMessage(
+          text,
+          documentsRef.current,
+          scope,
         );
+        if (local.updatedReport) {
+          onUpdateReport?.(
+            local.updatedReport.documentId,
+            local.updatedReport.reportMarkdown,
+          );
+          setMessages((current) => [
+            ...current,
+            {
+              id: messageId(),
+              role: "assistant",
+              text: local.reply,
+              time: formatClock(),
+            },
+          ]);
+          return;
+        }
+
+        if (!llmEnabled || workspaceId == null || !chatScopeType || chatScopeId == null) {
+          setMessages((current) => [
+            ...current,
+            {
+              id: messageId(),
+              role: "assistant",
+              text: local.reply,
+              time: formatClock(),
+            },
+          ]);
+          return;
+        }
+
+        const history = messages
+          .slice(-12)
+          .map((item) => ({
+            role: item.role,
+            content: item.text,
+          }));
+
+        const result = await completeChat({
+          workspace_id: workspaceId,
+          scope_type: chatScopeType,
+          scope_id: chatScopeId,
+          message: text,
+          history,
+        });
+
+        setMessages((current) => {
+          const withoutOptimisticUser = current.filter(
+            (item) => item.id !== localUserId,
+          );
+          return [
+            ...withoutOptimisticUser,
+            {
+              id: `srv-${result.user_message.id}`,
+              serverId: result.user_message.id,
+              role: "user",
+              text: result.user_message.content,
+              time: formatApiTime(result.user_message.created_at),
+            },
+            {
+              id: `srv-${result.assistant_message.id}`,
+              serverId: result.assistant_message.id,
+              role: "assistant",
+              text: result.assistant_message.content,
+              time: formatApiTime(result.assistant_message.created_at),
+              reaction: result.assistant_message.reaction,
+            },
+          ];
+        });
+      } catch (err) {
+        const detail =
+          err instanceof Error ? err.message : "Не удалось получить ответ ИИ";
+        setSendError(detail);
+        setMessages((current) => [
+          ...current,
+          {
+            id: messageId(),
+            role: "assistant",
+            text: `Не удалось получить ответ: ${detail}`,
+            time: formatClock(),
+          },
+        ]);
+      } finally {
+        setIsThinking(false);
       }
-      setMessages((current) => [
-        ...current,
-        {
-          id: messageId(),
-          role: "assistant",
-          text: result.reply,
-          time: formatClock(),
-        },
-      ]);
-      setIsThinking(false);
-    }, 700 + Math.random() * 700);
+    })();
   };
 
   return (
     <div
       className={[
         "flex h-full min-h-0 flex-col overflow-hidden bg-surface-panel",
-        flush
-          ? ""
-          : "rounded-xl border border-border-muted shadow-sm",
+        flush ? "" : "rounded-xl border border-border-muted shadow-sm",
       ].join(" ")}
     >
       <header
@@ -232,6 +351,7 @@ export function DocumentAiChat({
             </p>
             <p className="truncate text-[10px] font-medium text-on-surface-variant opacity-55">
               {subtitle}
+              {llmEnabled ? " · LLM" : ""}
             </p>
           </div>
         </div>
@@ -239,8 +359,9 @@ export function DocumentAiChat({
           <button
             type="button"
             onClick={onClose}
-            className="touch-target flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container"
             aria-label="Закрыть"
+            title="Закрыть"
           >
             <Icon name="close" className="text-[16px]" />
           </button>
@@ -267,145 +388,167 @@ export function DocumentAiChat({
         ].join(" ")}
       >
         <div ref={contentRef} className="flex min-h-full flex-col">
-        {!hasConversation ? (
-          <div className="flex min-h-full flex-1 flex-col items-center justify-center px-2 py-8 text-center">
-            <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-border-muted bg-white text-on-surface/35 shadow-sm">
-              <Icon name="chat" className="text-[26px]" />
+          {!hasConversation ? (
+            <div className="flex min-h-full flex-1 flex-col items-center justify-center px-2 py-8 text-center">
+              <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-border-muted bg-white text-on-surface/35 shadow-sm">
+                <Icon name="chat" className="text-[26px]" />
+              </div>
+              <h2 className="text-[14px] font-bold text-on-surface">
+                {scope === "file" ? "Чат по файлу" : "Чат по папке"}
+              </h2>
+              <p className="mt-1 max-w-[240px] text-[11px] leading-relaxed text-on-surface-variant opacity-60">
+                {scope === "file"
+                  ? "Вопросы по отчёту и транскрибации этого файла."
+                  : "Ассистент видит отчёты и транскрибации файлов папки."}
+              </p>
             </div>
-            <h2 className="text-[14px] font-bold text-on-surface">
-              {scope === "file" ? "Чат по файлу" : "Чат по папке"}
-            </h2>
-            <p className="mt-1 max-w-[240px] text-[11px] leading-relaxed text-on-surface-variant opacity-60">
-              {scope === "file"
-                ? "Вопросы только по отчёту и транскрибации этого файла."
-                : "Ассистент видит каждый файл папки: отчёты и транскрибации."}
-            </p>
-          </div>
-        ) : (
-        <div className="flex min-h-full flex-col gap-4">
-          <div className="min-h-0 flex-1" aria-hidden />
+          ) : (
+            <div className="flex min-h-full flex-col gap-4">
+              <div className="min-h-0 flex-1" aria-hidden />
 
-          <AnimatePresence initial={false}>
-            {messages.map((message) => {
-              const isUser = message.role === "user";
-              return (
-                <motion.div
-                  key={message.id}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.25, ease: [0.2, 1, 0.2, 1] }}
-                  className={[
-                    "flex",
-                    isUser ? "justify-end" : "justify-start",
-                  ].join(" ")}
-                >
-                  <div
-                    className={[
-                      "flex max-w-[92%] min-w-0 gap-2",
-                      isUser ? "flex-row-reverse" : "flex-row",
-                    ].join(" ")}
-                  >
-                    {isUser ? <UserAvatar /> : <AiAvatar size="sm" />}
-
-                    <div className="min-w-0 max-w-full">
+              <AnimatePresence initial={false}>
+                {messages.map((message) => {
+                  const isUser = message.role === "user";
+                  return (
+                    <motion.div
+                      key={message.id}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.25, ease: [0.2, 1, 0.2, 1] }}
+                      className={[
+                        "flex",
+                        isUser ? "justify-end" : "justify-start",
+                      ].join(" ")}
+                    >
                       <div
                         className={[
-                          "rounded-2xl px-3.5 py-2.5 text-[12px] leading-relaxed shadow-sm",
-                          isUser
-                            ? "rounded-br-md bg-primary text-on-primary"
-                            : "rounded-bl-md border border-border-muted bg-white text-on-surface",
+                          "flex max-w-[92%] min-w-0 gap-2",
+                          isUser ? "flex-row-reverse" : "flex-row",
                         ].join(" ")}
                       >
-                        {isUser ? (
-                          <p className="overflow-hidden break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
-                            {message.text}
-                          </p>
-                        ) : (
-                          <AiMarkdownMessage
-                            text={message.text}
-                            animate={!typedIds[message.id]}
-                            onComplete={() => markTyped(message.id)}
-                          />
-                        )}
-                        <div
-                          className={[
-                            "mt-1.5 flex text-[9px] select-none opacity-55",
-                            isUser ? "justify-end" : "justify-start",
-                          ].join(" ")}
-                        >
-                          {message.time}
+                        {isUser ? <UserAvatar /> : <AiAvatar size="sm" />}
+
+                        <div className="min-w-0 max-w-full">
+                          <div
+                            className={[
+                              "rounded-2xl px-3.5 py-2.5 text-[12px] leading-relaxed shadow-sm",
+                              isUser
+                                ? "rounded-br-md bg-primary text-on-primary"
+                                : "rounded-bl-md border border-border-muted bg-white text-on-surface",
+                            ].join(" ")}
+                          >
+                            {isUser ? (
+                              <p className="overflow-hidden break-words whitespace-pre-wrap [overflow-wrap:anywhere]">
+                                {message.text}
+                              </p>
+                            ) : (
+                              <AiMarkdownMessage
+                                text={message.text}
+                                animate={!typedIds[message.id]}
+                                onComplete={() => markTyped(message.id)}
+                              />
+                            )}
+                            <div
+                              className={[
+                                "mt-1.5 flex text-[9px] select-none opacity-55",
+                                isUser ? "justify-end" : "justify-start",
+                              ].join(" ")}
+                            >
+                              {message.time}
+                            </div>
+                          </div>
+
+                          {!isUser && (
+                            <div className="mt-1.5 flex items-center gap-3 pl-0.5 text-on-surface/40">
+                              <button
+                                type="button"
+                                onClick={() => void reactTo(message, "up")}
+                                disabled={!message.serverId}
+                                className={[
+                                  "transition-colors hover:text-on-surface disabled:opacity-30",
+                                  message.reaction === "up"
+                                    ? "text-accent-blue"
+                                    : "",
+                                ].join(" ")}
+                                title="Нравится"
+                                aria-label="Нравится"
+                              >
+                                <Icon name="thumb_up" className="text-[13px]" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void reactTo(message, "down")}
+                                disabled={!message.serverId}
+                                className={[
+                                  "transition-colors hover:text-on-surface disabled:opacity-30",
+                                  message.reaction === "down"
+                                    ? "text-accent-blue"
+                                    : "",
+                                ].join(" ")}
+                                title="Не нравится"
+                                aria-label="Не нравится"
+                              >
+                                <Icon
+                                  name="thumb_down"
+                                  className="text-[13px]"
+                                />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void copyText(message)}
+                                className="transition-colors hover:text-on-surface"
+                                title="Копировать"
+                                aria-label="Копировать"
+                              >
+                                <Icon
+                                  name={
+                                    copiedId === message.id
+                                      ? "check_circle"
+                                      : "copy"
+                                  }
+                                  className="text-[13px]"
+                                />
+                              </button>
+                            </div>
+                          )}
                         </div>
                       </div>
+                    </motion.div>
+                  );
+                })}
+              </AnimatePresence>
 
-                      {!isUser && (
-                        <div className="mt-1.5 flex items-center gap-3 pl-0.5 text-on-surface/40">
-                          <button
-                            type="button"
-                            className="transition-colors hover:text-on-surface"
-                            title="Нравится"
-                            aria-label="Нравится"
-                          >
-                            <Icon name="thumb_up" className="text-[13px]" />
-                          </button>
-                          <button
-                            type="button"
-                            className="transition-colors hover:text-on-surface"
-                            title="Не нравится"
-                            aria-label="Не нравится"
-                          >
-                            <Icon name="thumb_down" className="text-[13px]" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void copyText(message)}
-                            className="transition-colors hover:text-on-surface"
-                            title="Копировать"
-                            aria-label="Копировать"
-                          >
-                            <Icon
-                              name={
-                                copiedId === message.id ? "check_circle" : "copy"
-                              }
-                              className="text-[13px]"
-                            />
-                          </button>
-                        </div>
-                      )}
+              {isThinking && (
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="flex justify-start"
+                >
+                  <div className="flex max-w-[92%] gap-2">
+                    <AiAvatar size="sm" />
+                    <div className="flex items-center gap-1.5 rounded-2xl rounded-bl-md border border-border-muted bg-white px-4 py-3 shadow-sm">
+                      <span className="logbook-typing-dot h-1.5 w-1.5 rounded-full bg-on-surface/40" />
+                      <span className="logbook-typing-dot h-1.5 w-1.5 rounded-full bg-on-surface/40" />
+                      <span className="logbook-typing-dot h-1.5 w-1.5 rounded-full bg-on-surface/40" />
                     </div>
                   </div>
                 </motion.div>
-              );
-            })}
-          </AnimatePresence>
-
-          {isThinking && (
-            <motion.div
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="flex justify-start"
-            >
-              <div className="flex max-w-[92%] gap-2">
-                <AiAvatar size="sm" />
-                <div className="flex items-center gap-1.5 rounded-2xl rounded-bl-md border border-border-muted bg-white px-4 py-3 shadow-sm">
-                  <span className="logbook-typing-dot h-1.5 w-1.5 rounded-full bg-on-surface/40" />
-                  <span className="logbook-typing-dot h-1.5 w-1.5 rounded-full bg-on-surface/40" />
-                  <span className="logbook-typing-dot h-1.5 w-1.5 rounded-full bg-on-surface/40" />
-                </div>
-              </div>
-            </motion.div>
+              )}
+            </div>
           )}
-        </div>
-        )}
-        <div ref={bottomRef} />
+          {sendError ? (
+            <p className="mt-2 text-center text-[10px] text-rose-600">
+              {sendError}
+            </p>
+          ) : null}
+          <div ref={bottomRef} />
         </div>
       </div>
 
       <div
         className={[
           "shrink-0 bg-gradient-to-t from-surface-panel via-surface-panel to-transparent",
-          flush
-            ? "px-2.5 pt-1.5"
-            : "px-3 pb-3 pt-2",
+          flush ? "px-2.5 pt-1.5" : "px-3 pb-3 pt-2",
         ].join(" ")}
         style={
           flush
@@ -454,11 +597,9 @@ export function DocumentAiChat({
             >
               <Icon name="attach" className="text-[15px]" />
             </button>
-
             <textarea
               ref={inputRef}
               value={draft}
-              rows={1}
               onChange={(event) => {
                 setDraft(event.target.value);
                 resizeTextarea();
@@ -469,15 +610,16 @@ export function DocumentAiChat({
                   send(draft);
                 }
               }}
+              rows={1}
               placeholder="Спросите по отчёту или записи…"
               className="max-h-28 min-h-[36px] flex-1 resize-none bg-transparent px-1 py-2 text-[12px] leading-relaxed outline-none placeholder:text-on-surface/35"
             />
-
             <button
               type="submit"
-              disabled={isThinking || !draft.trim()}
+              disabled={!draft.trim() || isThinking}
               className="mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-on-primary shadow-sm transition-opacity hover:opacity-90 disabled:opacity-40"
               aria-label="Отправить"
+              title="Отправить"
             >
               <Icon name="send" className="text-[13px]" />
             </button>
