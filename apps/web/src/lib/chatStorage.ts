@@ -72,3 +72,12 @@ export function saveChatHistory(
   }
   writeStore(store);
 }
+
+/** Wipe all locally cached chat transcripts (call on logout). */
+export function clearAllChatHistory(): void {
+  try {
+    localStorage.removeItem(CHAT_HISTORY_KEY);
+  } catch {
+    /* ignore */
+  }
+}

@@ -56,7 +56,7 @@ import { VkCompletePage } from "./components/auth/VkCompletePage";
 import { useDragSession } from "./hooks/useDragSession";
 import { useAppResume } from "./hooks/useAppResume";
 import { useRealtimeEvents } from "./hooks/useRealtimeEvents";
-import { getAuthSnapshot, getSessionId, logoutSession, subscribeAuth } from "./lib/auth";
+import { bootstrapSession, getAuthSnapshot, getSessionId, logoutSession, subscribeAuth } from "./lib/auth";
 import {
   createCalendarEventApi,
   createDocumentApi,
@@ -2135,6 +2135,25 @@ function RequireAuth() {
     getAuthSnapshot,
     () => false,
   );
+  const [booting, setBooting] = useState(!authenticated);
+
+  useEffect(() => {
+    if (authenticated) {
+      setBooting(false);
+      return;
+    }
+    let cancelled = false;
+    void bootstrapSession().finally(() => {
+      if (!cancelled) setBooting(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [authenticated]);
+
+  if (booting) {
+    return <AppShellSkeleton />;
+  }
   if (!authenticated) {
     return <Navigate to="/login" replace />;
   }

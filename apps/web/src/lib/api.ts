@@ -26,7 +26,7 @@ async function apiFetch<T>(
     headers.set("Content-Type", "application/json");
   }
 
-  const response = await fetch(path, { ...init, headers });
+  const response = await fetch(path, { ...init, headers, credentials: "include" });
   if (response.status === 401 && !retried) {
     const refreshed = await refreshSessionTokens();
     if (refreshed) {

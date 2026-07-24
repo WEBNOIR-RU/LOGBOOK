@@ -5,14 +5,22 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials
 from jose import JWTError
+from logbook_common.rate_limit import enforce_rate_limit
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core_api.auth.account_login import generate_account_login
+from core_api.auth.cookies import (
+    REFRESH_COOKIE_WEB,
+    clear_refresh_cookie,
+    read_refresh_token,
+    set_refresh_cookie,
+)
 from core_api.auth.deps import bearer_scheme, get_current_user
 from core_api.auth.display_name import pick_random_display_name
 from core_api.auth.registration import (
@@ -43,6 +51,7 @@ from core_api.broker import enqueue_send_otp
 from core_api.db import get_db
 from core_api.models import RegistrationChallenge, RevokedAccessJti, User, UserSession
 from core_api.realtime import (
+    get_redis,
     publish_other_sessions_revoked,
     publish_session_revoked,
 )
@@ -62,6 +71,45 @@ from core_api.services.user_provisioning import provision_personal_org
 from core_api.settings import Settings, get_settings
 
 router = APIRouter(tags=["auth"])
+
+
+def _token_response(
+    tokens: TokenPair,
+    *,
+    request: Request,
+    settings: Settings,
+) -> JSONResponse:
+    """Return tokens as JSON and set HttpOnly refresh cookie for browsers."""
+    payload = tokens.model_dump()
+    response = JSONResponse(content=payload)
+    set_refresh_cookie(
+        response,
+        request=request,
+        token=tokens.refresh_token,
+        max_age_seconds=settings.jwt_refresh_ttl_days * 24 * 60 * 60,
+        environment=settings.environment,
+        cookie_name=REFRESH_COOKIE_WEB,
+    )
+    return response
+
+
+async def _rate_limit_auth(request: Request, settings: Settings, *, email: str) -> None:
+    """Throttle login/register by IP and email."""
+    client = request.client.host if request.client else "unknown"
+    redis = await get_redis()
+    await enforce_rate_limit(
+        key=f"auth:ip:{client}",
+        limit=settings.auth_login_rate_limit,
+        window_seconds=settings.auth_login_rate_window_seconds,
+        redis=redis,
+    )
+    await enforce_rate_limit(
+        key=f"auth:email:{email.lower()}",
+        limit=max(5, settings.auth_login_rate_limit // 2),
+        window_seconds=settings.auth_login_rate_window_seconds,
+        redis=redis,
+        detail="Слишком много попыток для этого email. Подождите.",
+    )
 
 
 async def _issue_session_tokens(
@@ -239,9 +287,10 @@ async def register_verify(
     request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
     settings: Annotated[Settings, Depends(get_settings)],
-) -> TokenPair:
+) -> JSONResponse:
     """Verify OTP, create user with immutable login, and issue tokens."""
     email = str(body.email).lower()
+    await _rate_limit_auth(request, settings, email=email)
     code = body.code.strip()
 
     result = await db.execute(
@@ -317,7 +366,7 @@ async def register_verify(
             status_code=status.HTTP_409_CONFLICT,
             detail="Не удалось создать аккаунт",
         ) from exc
-    return tokens
+    return _token_response(tokens, request=request, settings=settings)
 
 
 @router.post("/auth/login", response_model=TokenPair)
@@ -326,9 +375,11 @@ async def login(
     request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
     settings: Annotated[Settings, Depends(get_settings)],
-) -> TokenPair:
+) -> JSONResponse:
     """Authenticate with email/password and issue JWT pair."""
-    result = await db.execute(select(User).where(User.email == body.email.lower()))
+    email = body.email.lower()
+    await _rate_limit_auth(request, settings, email=email)
+    result = await db.execute(select(User).where(User.email == email))
     user = result.scalar_one_or_none()
     if (
         user is None
@@ -352,7 +403,7 @@ async def login(
         settings=settings,
     )
     await db.commit()
-    return tokens
+    return _token_response(tokens, request=request, settings=settings)
 
 
 @router.post("/auth/refresh", response_model=TokenPair)
@@ -361,10 +412,21 @@ async def refresh(
     request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
     settings: Annotated[Settings, Depends(get_settings)],
-) -> TokenPair:
-    """Rotate tokens using a valid refresh token."""
+) -> JSONResponse:
+    """Rotate tokens using a valid refresh token (body or HttpOnly cookie)."""
+    refresh_token = read_refresh_token(
+        request,
+        body_token=body.refresh_token,
+        cookie_name=REFRESH_COOKIE_WEB,
+    )
+    if not refresh_token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Недействительный refresh token",
+        )
+
     try:
-        payload = decode_token(body.refresh_token, settings)
+        payload = decode_token(refresh_token, settings)
     except JWTError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -389,7 +451,7 @@ async def refresh(
 
     result = await db.execute(
         select(UserSession).where(
-            UserSession.refresh_token == body.refresh_token,
+            UserSession.refresh_token == refresh_token,
             UserSession.is_active.is_(True),
         )
     )
@@ -400,7 +462,7 @@ async def refresh(
             if (
                 reuse_candidate is not None
                 and reuse_candidate.user_id == user_id
-                and reuse_candidate.refresh_token != body.refresh_token
+                and reuse_candidate.refresh_token != refresh_token
             ):
                 await deactivate_user_sessions(db, user_id=user_id)
                 await db.commit()
@@ -436,23 +498,31 @@ async def refresh(
     if client:
         session.ip_address = client
     await db.commit()
-    return TokenPair(
+    tokens = TokenPair(
         access_token=access,
         refresh_token=new_refresh,
         session_id=session.id,
     )
+    return _token_response(tokens, request=request, settings=settings)
 
 
 @router.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
 async def logout(
     body: LogoutRequest,
+    request: Request,
+    response: Response,
     db: Annotated[AsyncSession, Depends(get_db)],
     settings: Annotated[Settings, Depends(get_settings)],
-) -> None:
+) -> Response:
     """Invalidate refresh session and optionally revoke access JTI."""
-    if body.refresh_token:
+    refresh_token = read_refresh_token(
+        request,
+        body_token=body.refresh_token,
+        cookie_name=REFRESH_COOKIE_WEB,
+    )
+    if refresh_token:
         result = await db.execute(
-            select(UserSession).where(UserSession.refresh_token == body.refresh_token)
+            select(UserSession).where(UserSession.refresh_token == refresh_token)
         )
         session = result.scalar_one_or_none()
         if session is not None:
@@ -474,6 +544,14 @@ async def logout(
             pass
 
     await db.commit()
+    clear_refresh_cookie(
+        response,
+        request=request,
+        environment=settings.environment,
+        cookie_name=REFRESH_COOKIE_WEB,
+    )
+    response.status_code = status.HTTP_204_NO_CONTENT
+    return response
 
 
 @router.get("/me", response_model=MeResponse)

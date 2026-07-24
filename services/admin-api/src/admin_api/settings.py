@@ -42,6 +42,13 @@ class Settings(BaseServiceSettings):
         default="/data/media",
         description="Media volume path (optional include in backups)",
     )
+    # Comma-separated browser origins for CORS (never "*")
+    cors_origins: str = (
+        "http://localhost:5174,http://127.0.0.1:5174,"
+        "http://localhost:8089,http://127.0.0.1:8089"
+    )
+    auth_login_rate_limit: int = 10
+    auth_login_rate_window_seconds: int = 300
 
     @property
     def admin_email_list(self) -> list[str]:

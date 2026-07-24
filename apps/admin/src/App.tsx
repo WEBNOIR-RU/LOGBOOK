@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { AdminLayout } from "./components/AdminLayout";
 import { api, type Me } from "./lib/api";
-import { clearTokens, isLoggedIn } from "./lib/auth";
+import { clearTokens, bootstrapAdminSession, isLoggedIn } from "./lib/auth";
 import { AuditPage } from "./pages/AuditPage";
 import { BackupsPage } from "./pages/BackupsPage";
 import { DashboardPage } from "./pages/DashboardPage";
@@ -32,7 +32,8 @@ export default function App() {
   const navigate = useNavigate();
 
   const refreshMe = useCallback(async () => {
-    if (!isLoggedIn()) {
+    const ok = isLoggedIn() || (await bootstrapAdminSession());
+    if (!ok) {
       setMe(null);
       setBooting(false);
       return;

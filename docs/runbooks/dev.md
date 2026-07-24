@@ -43,25 +43,11 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml exec rabbitmq rab
 docker compose -f docker-compose.yml -f docker-compose.dev.yml logs -f transcription
 ```
 
-## Пример команды через API
+## Worker commands
 
-```bash
-# ping (echo event)
-curl -s -X POST http://localhost:8080/api/v1/commands/transcription \
-  -H 'content-type: application/json' \
-  -d '{"action":"ping","payload":{"hello":true}}'
+Public `POST /api/v1/commands/{service}` was **removed** (unauthenticated abuse risk).
 
-# ASR (RouterAI) — результат в logbook.events: transcription.transcribe.done
-B64=$(base64 -w0 /path/to/meeting.m4a)
-curl -s -X POST http://localhost:8080/api/v1/commands/transcription \
-  -H 'content-type: application/json' \
-  -d "{\"action\":\"transcribe\",\"payload\":{\"filename\":\"meeting.m4a\",\"audio_base64\":\"$B64\",\"document_id\":1}}"
-
-# LLM report — результат: llm.generate_report.done
-curl -s -X POST http://localhost:8080/api/v1/commands/llm \
-  -H 'content-type: application/json' \
-  -d '{"action":"generate_report","payload":{"document_id":1,"transcript":"...","system_prompt":"Составь протокол"}}'
-```
+Workers receive commands only from **core-api** via the RabbitMQ outbox after normal authenticated API flows (e.g. document upload → transcription → report).
 
 Логи воркеров / events:
 

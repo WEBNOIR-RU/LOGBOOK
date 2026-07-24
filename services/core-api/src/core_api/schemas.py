@@ -38,9 +38,9 @@ class SessionItem(BaseModel):
 
 
 class RefreshRequest(BaseModel):
-    """Refresh token body."""
+    """Refresh token body (optional when HttpOnly cookie is present)."""
 
-    refresh_token: str = Field(min_length=1)
+    refresh_token: str | None = None
 
 
 class LogoutRequest(BaseModel):

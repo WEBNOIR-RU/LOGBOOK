@@ -12,6 +12,7 @@ from typing import Any
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from logbook_common.broker import BrokerSupervisor
+from logbook_common.cors import resolve_cors_origins
 from logbook_common.logging import configure_logging
 from logbook_common.messaging import BrokerTopology, start_events_consumer
 from sqlalchemy import text
@@ -87,9 +88,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="LOGBOOK Core API", version="0.1.0", lifespan=lifespan)
+_cors_settings = get_settings()
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=resolve_cors_origins(
+        _cors_settings.cors_origins,
+        defaults=[
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+            "http://localhost:8080",
+            "http://127.0.0.1:8080",
+        ],
+    ),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

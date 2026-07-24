@@ -112,13 +112,7 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 - UI: http://localhost:5173  
 - API: http://localhost:8080/health  
 
-Пример debug-команды воркеру (прод-путь — upload через `core-api`):
-
-```bash
-curl -s -X POST http://localhost:8080/api/v1/commands/transcription \
-  -H 'content-type: application/json' \
-  -d '{"action":"ping","payload":{"hello":true}}'
-```
+Worker commands are published only by **core-api** (transactional outbox) after authenticated domain actions — the public gateway command endpoint was removed.
 
 Подробнее: [docs/runbooks/dev.md](docs/runbooks/dev.md).
 

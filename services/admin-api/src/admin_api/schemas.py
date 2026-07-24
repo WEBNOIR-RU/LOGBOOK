@@ -24,9 +24,9 @@ class LoginRequest(BaseModel):
 
 
 class RefreshRequest(BaseModel):
-    """Refresh token body."""
+    """Refresh token body (optional when HttpOnly cookie is present)."""
 
-    refresh_token: str
+    refresh_token: str | None = None
 
 
 class LogoutRequest(BaseModel):

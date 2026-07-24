@@ -1,7 +1,8 @@
 """API Gateway FastAPI application.
 
 External clients use HTTP. Domain API is proxied to core-api.
-Downstream workers are reached only via RabbitMQ.
+Downstream workers are reached only via RabbitMQ (core-api outbox).
+Public HTTP command enqueue was removed — it had no authentication.
 """
 
 from __future__ import annotations
@@ -13,34 +14,25 @@ from typing import Any
 
 import httpx
 import redis.asyncio as redis
-from aio_pika.exceptions import AMQPError
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from logbook_common.broker import BrokerSupervisor
+from logbook_common.cors import resolve_cors_origins
 from logbook_common.logging import configure_logging
-from logbook_common.messaging import (
-    SERVICE_QUEUES,
-    BrokerTopology,
-    UnroutableError,
-    publish_command,
-)
-from pydantic import BaseModel, Field
+from logbook_common.messaging import BrokerTopology
 from starlette.responses import StreamingResponse
 
 from api_gateway.settings import Settings, get_settings
 
 logger = logging.getLogger("api-gateway")
 
-# Paths handled locally (not proxied to core-api)
-_LOCAL_API_PREFIXES = ("/api/v1/commands/",)
 _SSE_PATH = "events/stream"
-
-
-class CommandRequest(BaseModel):
-    """HTTP payload that becomes a broker command."""
-
-    action: str = Field(min_length=1, max_length=128)
-    payload: dict[str, Any] = Field(default_factory=dict)
+_DEFAULT_CORS = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:8080",
+    "http://127.0.0.1:8080",
+]
 
 
 @asynccontextmanager
@@ -83,14 +75,26 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await app.state.redis.aclose()
 
 
-app = FastAPI(title="LOGBOOK API Gateway", version="0.1.0", lifespan=lifespan)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+def create_app() -> FastAPI:
+    """Build the gateway app with CORS from settings."""
+    settings = get_settings()
+    application = FastAPI(
+        title="LOGBOOK API Gateway",
+        version="0.1.0",
+        lifespan=lifespan,
+    )
+    origins = resolve_cors_origins(settings.cors_origins, defaults=_DEFAULT_CORS)
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    return application
+
+
+app = create_app()
 
 
 @app.get("/health")
@@ -133,49 +137,6 @@ async def api_status() -> dict[str, Any]:
     return {
         "service": "api-gateway",
         "message": "LOGBOOK gateway — domain via core-api, workers via RabbitMQ",
-        "workers": sorted(SERVICE_QUEUES),
-        "core_api": app.state.settings.core_api_url,
-    }
-
-
-@app.post("/api/v1/commands/{service_name}")
-async def enqueue_command(
-    service_name: str,
-    body: CommandRequest,
-) -> dict[str, Any]:
-    """Accept an HTTP command and publish it to the worker via the broker."""
-    if service_name not in SERVICE_QUEUES:
-        raise HTTPException(status_code=404, detail=f"Unknown worker: {service_name}")
-
-    supervisor: BrokerSupervisor | None = getattr(
-        app.state,
-        "broker_supervisor",
-        None,
-    )
-    broker = supervisor.topology if supervisor is not None else None
-    if broker is None:
-        raise HTTPException(status_code=503, detail="RabbitMQ unavailable")
-
-    try:
-        envelope = await publish_command(
-            broker,
-            routing_key=f"{service_name}.{body.action}",
-            action=body.action,
-            payload=body.payload,
-            source="api-gateway",
-        )
-    except (AMQPError, UnroutableError, OSError, TimeoutError) as exc:
-        logger.exception("command_publish_failed service=%s", service_name)
-        raise HTTPException(
-            status_code=503,
-            detail=f"broker publish failed: {exc}",
-        ) from exc
-
-    return {
-        "status": "queued",
-        "service": service_name,
-        "routing_key": f"{service_name}.{body.action}",
-        "command": envelope,
     }
 
 
@@ -183,8 +144,30 @@ def _proxy_headers(request: Request) -> dict[str, str]:
     return {
         key: value
         for key, value in request.headers.items()
-        if key.lower() not in {"host", "content-length", "transfer-encoding"}
+        if key.lower()
+        not in {"host", "content-length", "transfer-encoding", "connection"}
     }
+
+
+def _copy_upstream_headers(upstream: httpx.Response) -> dict[str, str]:
+    excluded = {
+        "content-encoding",
+        "content-length",
+        "transfer-encoding",
+        "connection",
+        "set-cookie",
+    }
+    return {
+        key: value
+        for key, value in upstream.headers.items()
+        if key.lower() not in excluded
+    }
+
+
+def _attach_set_cookies(response: Response, upstream: httpx.Response) -> None:
+    """Forward all Set-Cookie headers (httpx may return several)."""
+    for cookie in upstream.headers.get_list("set-cookie"):
+        response.headers.append("set-cookie", cookie)
 
 
 async def _proxy_sse(path: str, request: Request) -> Response | StreamingResponse:
@@ -205,24 +188,21 @@ async def _proxy_sse(path: str, request: Request) -> Response | StreamingRespons
         logger.exception("core_api_sse_proxy_failed")
         raise HTTPException(status_code=502, detail="core-api unavailable") from exc
 
-    excluded = {"content-encoding", "content-length", "transfer-encoding", "connection"}
-    response_headers = {
-        key: value
-        for key, value in upstream.headers.items()
-        if key.lower() not in excluded
-    }
+    response_headers = _copy_upstream_headers(upstream)
     response_headers.setdefault("Cache-Control", "no-cache")
     response_headers.setdefault("X-Accel-Buffering", "no")
 
     if upstream.status_code != 200:
         body = await upstream.aread()
         await upstream.aclose()
-        return Response(
+        response = Response(
             content=body,
             status_code=upstream.status_code,
             headers=response_headers,
             media_type=upstream.headers.get("content-type"),
         )
+        _attach_set_cookies(response, upstream)
+        return response
 
     async def _stream() -> AsyncIterator[bytes]:
         try:
@@ -231,12 +211,14 @@ async def _proxy_sse(path: str, request: Request) -> Response | StreamingRespons
         finally:
             await upstream.aclose()
 
-    return StreamingResponse(
+    streamed = StreamingResponse(
         _stream(),
         status_code=upstream.status_code,
         headers=response_headers,
         media_type=upstream.headers.get("content-type", "text/event-stream"),
     )
+    _attach_set_cookies(streamed, upstream)
+    return streamed
 
 
 @app.api_route(
@@ -246,7 +228,7 @@ async def _proxy_sse(path: str, request: Request) -> Response | StreamingRespons
 async def proxy_core_api(path: str, request: Request) -> Response:
     """Proxy domain API requests to core-api."""
     full_path = f"/api/v1/{path}"
-    if full_path.startswith(_LOCAL_API_PREFIXES) or full_path == "/api/v1/status":
+    if full_path == "/api/v1/status":
         raise HTTPException(status_code=404, detail="Not found")
 
     if path == _SSE_PATH and request.method == "GET":
@@ -268,15 +250,11 @@ async def proxy_core_api(path: str, request: Request) -> Response:
         logger.exception("core_api_proxy_failed")
         raise HTTPException(status_code=502, detail="core-api unavailable") from exc
 
-    excluded = {"content-encoding", "content-length", "transfer-encoding", "connection"}
-    response_headers = {
-        key: value
-        for key, value in upstream.headers.items()
-        if key.lower() not in excluded
-    }
-    return Response(
+    response = Response(
         content=upstream.content,
         status_code=upstream.status_code,
-        headers=response_headers,
+        headers=_copy_upstream_headers(upstream),
         media_type=upstream.headers.get("content-type"),
     )
+    _attach_set_cookies(response, upstream)
+    return response

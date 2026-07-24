@@ -22,6 +22,18 @@ class Settings(BaseServiceSettings):
     jwt_algorithm: str = "HS256"
     media_root: str = "/data/media"
     outbox_poll_seconds: float = 1.0
+    # Comma-separated browser origins for CORS (never "*")
+    cors_origins: str = (
+        "http://localhost:5173,http://127.0.0.1:5173,"
+        "http://localhost:8080,http://127.0.0.1:8080"
+    )
+    # Auth brute-force limits (per IP / per email)
+    auth_login_rate_limit: int = 20
+    auth_login_rate_window_seconds: int = 300
+    # Interactive chat spend controls
+    chat_rate_limit_per_user: int = 30
+    chat_rate_window_seconds: int = 60
+    chat_daily_limit_per_user: int = 200
 
     # VK ID (OAuth 2.1 + PKCE)
     vk_client_id: str = ""

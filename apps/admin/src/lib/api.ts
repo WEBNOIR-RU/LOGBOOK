@@ -1,7 +1,6 @@
 import {
   clearTokens,
   getAccessToken,
-  getRefreshToken,
   setTokens,
 } from "./auth";
 
@@ -34,12 +33,11 @@ async function parseError(res: Response): Promise<string> {
 let refreshPromise: Promise<boolean> | null = null;
 
 async function tryRefresh(): Promise<boolean> {
-  const refresh = getRefreshToken();
-  if (!refresh) return false;
   const res = await fetch(`${API_BASE}/auth/refresh`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ refresh_token: refresh }),
+    credentials: "include",
+    body: JSON.stringify({}),
   });
   if (!res.ok) {
     clearTokens();
@@ -66,7 +64,11 @@ export async function api<T>(
   const token = getAccessToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);
 
-  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers,
+    credentials: "include",
+  });
 
   if (res.status === 401 && retry) {
     refreshPromise ??= tryRefresh().finally(() => {

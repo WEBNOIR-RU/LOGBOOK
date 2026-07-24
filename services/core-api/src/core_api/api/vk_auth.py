@@ -7,13 +7,17 @@ from typing import Annotated, Literal
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core_api.api.auth import _allocate_unique_login, _issue_session_tokens
+from core_api.api.auth import (
+    _allocate_unique_login,
+    _issue_session_tokens,
+    _token_response,
+)
 from core_api.auth.deps import _user_from_access_token, get_current_user
 from core_api.auth.display_name import pick_random_display_name
 from core_api.auth.vk_id import (
@@ -360,7 +364,7 @@ async def vk_exchange(
     request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
     settings: Annotated[Settings, Depends(get_settings)],
-) -> TokenPair:
+) -> JSONResponse:
     """Exchange a one-time OAuth ticket for a local JWT pair."""
     row = await db.get(OAuthLoginTicket, body.ticket)
     if row is None:
@@ -396,7 +400,7 @@ async def vk_exchange(
         settings=settings,
     )
     await db.commit()
-    return tokens
+    return _token_response(tokens, request=request, settings=settings)
 
 
 @router.get("/me/identities", response_model=list[IdentityOut])
