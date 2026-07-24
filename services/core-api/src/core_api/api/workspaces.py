@@ -31,6 +31,7 @@ from core_api.realtime import publish_document_pin_changed
 from core_api.schemas import (
     DocumentDetail,
     DocumentListItem,
+    DocumentMove,
     FolderCreate,
     FolderMemberOut,
     FolderOut,
@@ -387,6 +388,54 @@ async def get_document(
 ) -> DocumentDetail:
     """Get a document with transcription/report status."""
     document = await _load_accessible_document(db, user=user, document_id=document_id)
+    pinned_doc_ids = await load_pinned_ids(
+        db,
+        user_id=user.id,
+        entity_type=PIN_DOCUMENT,
+    )
+    return _document_detail(document, pinned=document.id in pinned_doc_ids)
+
+
+@router.patch("/documents/{document_id}", response_model=DocumentDetail)
+async def move_document(
+    document_id: int,
+    payload: DocumentMove,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> DocumentDetail:
+    """Move a document to another folder or to workspace root (`folder_id=null`)."""
+    document = await _load_accessible_document(db, user=user, document_id=document_id)
+
+    # Folder invitees (non-workspace members) may read shared docs but not rearrange.
+    is_ws_member = await _is_workspace_member(
+        db,
+        user_id=user.id,
+        workspace_id=document.workspace_id,
+    )
+    if not is_ws_member:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+
+    target_folder_id = payload.folder_id
+    if target_folder_id is not None:
+        ok = await _is_folder_member(db, user_id=user.id, folder_id=target_folder_id)
+        if not ok:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Folder not found",
+            )
+        folder = await db.get(Folder, target_folder_id)
+        if folder is None or folder.workspace_id != document.workspace_id:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Folder not found",
+            )
+
+    if document.folder_id != target_folder_id:
+        document.folder_id = target_folder_id
+        document.updated_at = datetime.now(UTC).replace(tzinfo=None)
+        await db.commit()
+        await db.refresh(document)
+
     pinned_doc_ids = await load_pinned_ids(
         db,
         user_id=user.id,

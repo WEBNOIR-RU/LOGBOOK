@@ -559,6 +559,16 @@ export function processDocumentApi(
   );
 }
 
+export function moveDocumentApi(
+  documentId: number,
+  folderId: number | null,
+): Promise<ApiDocumentDetail> {
+  return apiFetch<ApiDocumentDetail>(`/api/v1/documents/${documentId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ folder_id: folderId }),
+  });
+}
+
 export function fetchCalendarEvents(
   workspaceId: number,
   params?: {

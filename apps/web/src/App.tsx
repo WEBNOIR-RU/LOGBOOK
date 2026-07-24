@@ -79,6 +79,7 @@ import {
   fetchWorkspaces,
   inviteFolderMember,
   leaveFolder,
+  moveDocumentApi,
   removeFolderMember,
   setDocumentPin,
   setFolderPin,
@@ -1473,7 +1474,24 @@ function AppLayout() {
         if (target?.origin === "invited") return;
       }
 
+      const numericId = Number(documentId);
+      const targetFolderId =
+        targetAreaId == null ? null : Number(targetAreaId);
+      if (
+        !Number.isFinite(numericId) ||
+        (targetAreaId != null && !Number.isFinite(targetFolderId))
+      ) {
+        return;
+      }
+
       setDocumentsList((current) => moveDocument(current, documentId, targetAreaId));
+
+      void moveDocumentApi(numericId, targetFolderId).catch(() => {
+        setDocumentsList((current) =>
+          moveDocument(current, documentId, currentAreaId),
+        );
+        setToastMessage("Не удалось переместить файл");
+      });
 
       if (options?.silent) return;
 

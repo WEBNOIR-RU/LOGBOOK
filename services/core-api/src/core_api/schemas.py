@@ -232,6 +232,12 @@ class PinUpdate(BaseModel):
     pinned: bool
 
 
+class DocumentMove(BaseModel):
+    """Move a document to a folder or workspace root."""
+
+    folder_id: int | None
+
+
 class FolderCreate(BaseModel):
     """Create a folder in a workspace."""
 
