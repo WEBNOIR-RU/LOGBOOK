@@ -98,7 +98,7 @@ def test_lifespan_without_token() -> None:
     settings.api_gateway_url = "http://api-gateway:8000"
     settings.telegram_bot_internal_secret = ""
     settings.rabbitmq_url = "amqp://guest:guest@localhost/"
-    settings.polling_fallback_seconds = 300
+    settings.polling_fallback_seconds = 15
 
     with (
         patch("telegram_bot.main.get_settings", return_value=settings),

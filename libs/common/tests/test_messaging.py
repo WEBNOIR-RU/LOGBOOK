@@ -48,7 +48,10 @@ def test_with_broker_query_params_adds_heartbeat() -> None:
 
 
 def test_platform_events_queue_name() -> None:
+    from logbook_common.messaging import TELEGRAM_BOT_EVENTS_QUEUE
+
     assert PLATFORM_EVENTS_QUEUE == "platform.events"
+    assert TELEGRAM_BOT_EVENTS_QUEUE == "telegram_bot.events"
 
 
 def test_start_events_consumer_exported() -> None:

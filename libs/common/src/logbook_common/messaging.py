@@ -44,9 +44,13 @@ COMMANDS_DLX = "logbook.commands.dlx"
 EVENTS_DLX = "logbook.events.dlx"
 
 # Durable inbox for all worker completion / failure events (retained even if
-# core-api is temporarily down).
+# core-api is temporarily down).  **Only core-api may consume this queue.**
 PLATFORM_EVENTS_QUEUE = "platform.events"
 PLATFORM_EVENTS_DLQ = "platform.events.dlq"
+
+# Dedicated copy of worker events for telegram-bot notifications.  Same bindings
+# as ``platform.events`` but a separate queue so core-api is never starved.
+TELEGRAM_BOT_EVENTS_QUEUE = "telegram_bot.events"
 
 # Queue per worker service (bind to commands exchange by routing key)
 SERVICE_QUEUES: dict[str, str] = {
