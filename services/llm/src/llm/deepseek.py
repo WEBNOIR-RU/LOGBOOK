@@ -29,9 +29,9 @@ async def chat_completion(
     if history:
         for item in history:
             role = item.get("role", "")
-            content = item.get("content", "")
-            if role in {"user", "assistant"} and content.strip():
-                messages.append({"role": role, "content": content.strip()})
+            text = item.get("content", "")
+            if role in {"user", "assistant"} and text.strip():
+                messages.append({"role": role, "content": text.strip()})
     messages.append({"role": "user", "content": user_content})
 
     payload: dict[str, Any] = {
@@ -66,14 +66,14 @@ async def chat_completion(
         msg = "DeepSeek choice has no message"
         raise ValueError(msg)
 
-    content = message.get("content")
-    if not isinstance(content, str):
+    reply = message.get("content")
+    if not isinstance(reply, str):
         msg = "DeepSeek message content is not a string"
         raise TypeError(msg)
 
     logger.info(
         "chat_completion done model=%s len=%d",
         settings.deepseek_model,
-        len(content),
+        len(reply),
     )
-    return content
+    return reply
