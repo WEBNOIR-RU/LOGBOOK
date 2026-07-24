@@ -14,12 +14,14 @@ function Root() {
   useAppViewportHeight();
   useDisableViewportZoom();
   usePushNotifications();
-  const { needRefresh, updateApp } = usePwaUpdate();
+  const { needRefresh, updateApp, dismissUpdate } = usePwaUpdate();
 
   return (
     <BrowserRouter>
       <App />
-      {needRefresh ? <PwaUpdateBanner onUpdate={updateApp} /> : null}
+      {needRefresh ? (
+        <PwaUpdateBanner onUpdate={updateApp} onDismiss={dismissUpdate} />
+      ) : null}
     </BrowserRouter>
   );
 }

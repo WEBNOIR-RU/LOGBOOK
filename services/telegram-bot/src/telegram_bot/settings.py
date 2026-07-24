@@ -1,5 +1,7 @@
 """telegram-bot settings — Telegram Bot API + LogBook API gateway."""
 
+from pydantic import AliasChoices, Field, field_validator
+
 from logbook_common.settings import BaseServiceSettings
 
 
@@ -9,8 +11,21 @@ class Settings(BaseServiceSettings):
     service_name: str = "telegram-bot"
 
     # Telegram Bot API
-    telegram_bot_token: str = ""
-    telegram_proxy: str | None = None
+    telegram_bot_token: str = Field(
+        default="",
+        validation_alias=AliasChoices(
+            "TELEGRAM_BOT_TOKEN",
+            "TELEGRAM_TOKEN",
+            "telegram_bot_token",
+        ),
+    )
+    telegram_proxy: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "TELEGRAM_PROXY",
+            "telegram_proxy",
+        ),
+    )
     telegram_bot_username: str = ""
     telegram_bot_internal_secret: str = ""
 
@@ -21,6 +36,16 @@ class Settings(BaseServiceSettings):
     # Polling / fallback
     polling_fallback_seconds: int = 300  # fallback every 5 min
     polling_interval: int = 15  # legacy compat
+
+    @field_validator("telegram_proxy", mode="before")
+    @classmethod
+    def _empty_proxy_to_none(cls, value: object) -> object:
+        """Treat blank TELEGRAM_PROXY as unset."""
+        if value is None:
+            return None
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
 
 
 def get_settings() -> Settings:

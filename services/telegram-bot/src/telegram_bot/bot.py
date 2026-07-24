@@ -112,7 +112,9 @@ class TelegramBot:
             .pool_timeout(300)
         )
         if proxy:
+            # HTTP/SOCKS proxy for Bot API + long-polling getUpdates
             builder = builder.proxy(proxy).get_updates_proxy(proxy)
+            logger.info("telegram_bot_using_proxy")
 
         self._app: Application[Any, Any, Any, Any, Any, Any] = builder.build()
         self._register_handlers()

@@ -266,10 +266,11 @@ export function CompanyView({
             className="no-scrollbar min-h-0 flex-1 overflow-y-auto"
           >
             <div className="workspace-card-grid workspace-card-grid--airy grid grid-cols-2 gap-2 content-start sm:grid-cols-[repeat(auto-fill,minmax(116px,1fr))] sm:gap-3 md:grid-cols-[repeat(auto-fill,minmax(116px,140px))] min-[1920px]:grid-cols-[repeat(auto-fill,minmax(140px,168px))] min-[1920px]:gap-4">
-              <AnimatePresence initial={false}>
+              <AnimatePresence mode="popLayout" initial={false}>
                 {folders.map((folder) => (
                   <motion.div
-                    key={folder.id}
+                    key={`company-folder-${folder.id}`}
+                    layout
                     initial={{ opacity: 0, scale: 0.92 }}
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.9 }}
@@ -284,7 +285,7 @@ export function CompanyView({
                 ))}
                 {rootDocuments.map((doc) => (
                   <motion.div
-                    key={doc.id}
+                    key={`company-doc-${doc.id}`}
                     layout
                     initial={{ opacity: 0, scale: 0.92 }}
                     animate={{ opacity: 1, scale: 1 }}
@@ -360,10 +361,10 @@ export function CompanyView({
             className="no-scrollbar min-h-0 flex-1 overflow-y-auto"
           >
             <div className="workspace-card-grid grid grid-cols-2 gap-2 content-start sm:grid-cols-[repeat(auto-fill,minmax(116px,1fr))] sm:gap-3 md:grid-cols-[repeat(auto-fill,minmax(116px,140px))] min-[1920px]:grid-cols-[repeat(auto-fill,minmax(140px,168px))] min-[1920px]:gap-4">
-              <AnimatePresence initial={false}>
+              <AnimatePresence mode="popLayout" initial={false}>
                 {folderDocuments.map((doc) => (
                   <motion.div
-                    key={doc.id}
+                    key={`company-doc-${doc.id}`}
                     layout
                     initial={{ opacity: 0, scale: 0.92 }}
                     animate={{ opacity: 1, scale: 1 }}

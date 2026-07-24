@@ -41,15 +41,20 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     tracker: DocumentTracker | None = None
 
     token = settings.telegram_bot_token.strip()
+    proxy = (settings.telegram_proxy or "").strip() or None
     if token:
         bot = TelegramBot(
             token,
             api_client=api_client,
             sessions=sessions,
             document_tracker=None,  # wired after tracker is created
-            proxy=settings.telegram_proxy,
+            proxy=proxy,
             public_app_url=settings.public_app_url,
         )
+        if proxy:
+            logger.info("telegram_bot_proxy_enabled")
+        else:
+            logger.info("telegram_bot_proxy_disabled")
     else:
         logger.warning(
             "telegram_bot_token_missing — HTTP/RabbitMQ up, polling disabled",

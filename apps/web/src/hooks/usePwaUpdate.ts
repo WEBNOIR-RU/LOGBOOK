@@ -4,13 +4,21 @@ interface PwaUpdateState {
   needRefresh: boolean;
   offlineReady: boolean;
   updateApp: () => Promise<void>;
+  dismissUpdate: () => void;
 }
 
 /**
  * Track service-worker updates and expose an explicit reload action for PWAs.
+ *
+ * `useRegisterSW` returns React state tuples — destructure them; do not
+ * Boolean()-coerce the tuple itself (that is always true).
  */
 export function usePwaUpdate(): PwaUpdateState {
-  const { needRefresh, offlineReady, updateServiceWorker } = useRegisterSW({
+  const {
+    needRefresh: [needRefresh, setNeedRefresh],
+    offlineReady: [offlineReady],
+    updateServiceWorker,
+  } = useRegisterSW({
     immediate: true,
     onRegisteredSW(_swUrl, registration) {
       if (!registration) return;
@@ -30,10 +38,18 @@ export function usePwaUpdate(): PwaUpdateState {
   });
 
   return {
-    needRefresh: Boolean(needRefresh),
-    offlineReady: Boolean(offlineReady),
+    needRefresh,
+    offlineReady,
+    dismissUpdate: () => {
+      setNeedRefresh(false);
+    },
     updateApp: async () => {
-      await updateServiceWorker(true);
+      try {
+        await updateServiceWorker(true);
+      } finally {
+        // If nothing was waiting, still drop the banner so it cannot stick.
+        setNeedRefresh(false);
+      }
     },
   };
 }

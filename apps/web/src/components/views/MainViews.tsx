@@ -559,7 +559,7 @@ export function AreasView({
             {!isInsideFolder &&
               visibleAreas.map((area) => (
                 <motion.div
-                  key={area.id}
+                  key={`folder-${area.id}`}
                   layout
                   initial={{ opacity: 0, scale: 0.92 }}
                   animate={{ opacity: 1, scale: 1 }}
@@ -590,7 +590,7 @@ export function AreasView({
 
             {visibleDocuments.map((doc) => (
               <motion.div
-                key={doc.id}
+                key={`doc-${doc.id}`}
                 layout={draggedDocumentId !== doc.id}
                 initial={{ opacity: 0, scale: 0.92 }}
                 animate={{ opacity: 1, scale: 1 }}
