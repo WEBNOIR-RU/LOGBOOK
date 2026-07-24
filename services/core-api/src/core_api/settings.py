@@ -35,6 +35,11 @@ class Settings(BaseServiceSettings):
     telegram_bot_internal_secret: str = ""
     telegram_link_ttl_seconds: int = 600
 
+    # Web Push (PWA) — generate with: npx web-push generate-vapid-keys
+    vapid_public_key: str = ""
+    vapid_private_key: str = ""
+    vapid_claims_email: str = "mailto:notify@log-book.tech"
+
     @model_validator(mode="after")
     def _reject_default_jwt_secret_in_production(self) -> Self:
         env = self.environment.lower()

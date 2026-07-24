@@ -28,6 +28,7 @@ import { Toast } from "../ui/Toast";
 import { EditEmailModal } from "../profile/EditEmailModal";
 import { EditPersonalDataModal } from "../profile/EditPersonalDataModal";
 import { ActiveSessionsSection } from "../profile/ActiveSessionsSection";
+import { usePushNotificationControls } from "../../hooks/usePushNotifications";
 
 const TAB_EASE = [0.22, 1, 0.36, 1] as const;
 type PlanId = "FREE" | "START" | "PROFI";
@@ -279,6 +280,15 @@ function InfoTab({
     }
     return map;
   }, [linkedAccounts]);
+  const push = usePushNotificationControls();
+
+  const pushSubtitle = !push.supported
+    ? "Не поддерживается в этом браузере"
+    : push.enabled
+      ? "Push на это устройство включён"
+      : push.permission === "denied"
+        ? "Разрешение заблокировано в системе"
+        : "Получать уведомления даже при закрытом приложении";
 
   return (
     <div className="space-y-6">
@@ -374,10 +384,36 @@ function InfoTab({
         />
         <ProfileRow
           icon="notifications"
-          title="Уведомления в приложении"
-          subtitle="Включены"
-          actionLabel="Изменить"
-          onAction={() => onToast("Настройки уведомлений скоро будут доступны")}
+          title="Push-уведомления"
+          subtitle={pushSubtitle}
+          actionLabel={
+            !push.supported
+              ? undefined
+              : push.busy
+                ? "…"
+                : push.enabled
+                  ? "Отключить"
+                  : "Включить"
+          }
+          onAction={
+            !push.supported || push.busy
+              ? undefined
+              : () => {
+                  void (async () => {
+                    if (push.enabled) {
+                      await push.disable();
+                      onToast("Push-уведомления отключены");
+                      return;
+                    }
+                    const ok = await push.enable();
+                    onToast(
+                      ok
+                        ? "Push-уведомления включены"
+                        : "Не удалось включить push-уведомления",
+                    );
+                  })();
+                }
+          }
         />
       </Section>
 

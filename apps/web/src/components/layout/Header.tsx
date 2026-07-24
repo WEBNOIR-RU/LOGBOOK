@@ -53,7 +53,7 @@ export function Header({
       const rows = await fetchNotifications();
       const mapped = rows.map(mapApiNotification);
       setNotifications(mapped);
-      if (highlightId != null) {
+      if (highlightId != null && highlightId > 0) {
         const incoming = mapped.find((item) => item.id === String(highlightId));
         if (incoming) setPopupNotification(incoming);
       }

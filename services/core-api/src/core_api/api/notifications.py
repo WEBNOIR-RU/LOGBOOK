@@ -28,8 +28,24 @@ from core_api.realtime import (
     publish_notification_created,
 )
 from core_api.schemas import NotificationOut
+from core_api.services.web_push import send_push_for_notification
 
 router = APIRouter(tags=["notifications"])
+
+
+async def notify_user_inbox(
+    db: AsyncSession,
+    *,
+    user_id: int,
+    notification_id: int,
+) -> None:
+    """Fan-out inbox updates over SSE and Web Push."""
+    await publish_notification_created(user_id, notification_id=notification_id)
+    await send_push_for_notification(
+        db,
+        user_id=user_id,
+        notification_id=notification_id,
+    )
 
 
 def _notification_out(row: Notification) -> NotificationOut:
@@ -268,8 +284,9 @@ async def accept_notification(
         and inviter_id is not None
     ):
         await publish_folder_members_changed(db, accepted_folder_id)
-        await publish_notification_created(
-            inviter_id,
+        await notify_user_inbox(
+            db,
+            user_id=inviter_id,
             notification_id=accepted_notification_id,
         )
 
@@ -408,8 +425,9 @@ async def create_folder_invite_notification(
     await db.commit()
     await db.refresh(invite)
     await db.refresh(notification)
-    await publish_notification_created(
-        invitee.id,
+    await notify_user_inbox(
+        db,
+        user_id=invitee.id,
         notification_id=notification.id,
     )
     return invite, notification
@@ -497,8 +515,9 @@ async def create_company_invite_notification(
     await db.commit()
     await db.refresh(invite)
     await db.refresh(notification)
-    await publish_notification_created(
-        invitee.id,
+    await notify_user_inbox(
+        db,
+        user_id=invitee.id,
         notification_id=notification.id,
     )
     return invite, notification

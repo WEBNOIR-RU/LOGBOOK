@@ -26,6 +26,7 @@ from core_api.models.content import (
 from core_api.models.notifications import Invite, Notification
 from core_api.models.org import Company, CompanyMember, CompanySetting
 from core_api.models.outbox import OutboxMessage
+from core_api.models.push import PushSubscription
 from core_api.models.user_prefs import UserPin
 from core_api.models.workspace import (
     Folder,
@@ -57,6 +58,7 @@ __all__ = [
     "OutboxMessage",
     "Plan",
     "PlanLimit",
+    "PushSubscription",
     "RegistrationChallenge",
     "RegistrationConsumedJti",
     "Report",
