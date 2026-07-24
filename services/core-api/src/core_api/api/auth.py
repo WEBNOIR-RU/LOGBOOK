@@ -66,6 +66,7 @@ from core_api.schemas import (
     RegisterVerifyRequest,
     SessionItem,
     TokenPair,
+    UsageResponse,
 )
 from core_api.services.user_provisioning import provision_personal_org
 from core_api.settings import Settings, get_settings
@@ -564,6 +565,18 @@ async def logout(
 async def me(user: Annotated[User, Depends(get_current_user)]) -> User:
     """Return the current authenticated user."""
     return user
+
+
+@router.get("/me/usage", response_model=UsageResponse)
+async def me_usage(
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> UsageResponse:
+    """Return audio-hour and document usage against the user's plan limits."""
+    from core_api.services.plan_limits import get_usage_snapshot, usage_snapshot_dict
+
+    snapshot = await get_usage_snapshot(db, user=user)
+    return UsageResponse.model_validate(usage_snapshot_dict(snapshot))
 
 
 @router.get("/me/sessions", response_model=list[SessionItem])

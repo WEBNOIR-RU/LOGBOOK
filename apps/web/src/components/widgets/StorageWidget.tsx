@@ -67,7 +67,7 @@ export function StorageWidget({
         ].join(" ")}
       >
         <p className="text-[7px] font-bold uppercase tracking-widest text-on-surface-variant opacity-40">
-          Объектов
+          Файлов
         </p>
         <p className="text-base font-bold leading-tight text-on-surface">
           {formatNumber(stats.objects)}

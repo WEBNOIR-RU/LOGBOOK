@@ -242,6 +242,7 @@ class LogBookClient:
         file_path: str,
         title: str,
         report_type_id: int = 1,
+        duration_seconds: int | None = None,
     ) -> dict[str, Any] | None:
         """POST /api/v1/workspaces/{ws_id}/documents (multipart/form-data)."""
         client = await self._ensure_client()
@@ -249,14 +250,17 @@ class LogBookClient:
 
         path = Path(file_path)
         filename = path.name
+        form: dict[str, str] = {
+            "title": title,
+            "report_type_id": str(report_type_id),
+        }
+        if duration_seconds is not None and duration_seconds > 0:
+            form["duration_seconds"] = str(int(duration_seconds))
 
         try:
             resp = await client.post(
                 f"/api/v1/workspaces/{ws_id}/documents",
-                data={
-                    "title": title,
-                    "report_type_id": str(report_type_id),
-                },
+                data=form,
                 files={"audio": (filename, path.read_bytes(), "audio/ogg")},
                 headers=headers,
                 timeout=120.0,

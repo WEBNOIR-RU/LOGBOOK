@@ -77,6 +77,7 @@ import {
   fetchMe,
   fetchMyTeamCompany,
   fetchNotifications,
+  fetchUsage,
   fetchWorkspaces,
   inviteFolderMember,
   leaveFolder,
@@ -87,6 +88,7 @@ import {
   updateCalendarEventApi,
   type ApiNotification,
   type ApiTeamCompany,
+  type ApiUsage,
 } from "./lib/api";
 import {
   mapDocumentDetail,
@@ -116,7 +118,7 @@ import {
   syncAreaFileCounts,
   syncCompanyFolderFileCounts,
 } from "./lib/archive";
-import { buildStorageStats } from "./lib/plans";
+import { buildStorageStats, buildStorageStatsFromUsage } from "./lib/plans";
 import { isProfileTab, navFromPathname, pathForNav } from "./lib/routes";
 import {
   loadCompanyDocuments,
@@ -155,6 +157,7 @@ function AppLayout() {
     useState<ArchiveLoadState>("pending");
   /** Bumped on tab resume to re-fetch the open document detail. */
   const [detailRefreshKey, setDetailRefreshKey] = useState(0);
+  const [usageMeters, setUsageMeters] = useState<ApiUsage | null>(null);
   const [loadErrorMessage, setLoadErrorMessage] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [workspaceId, setWorkspaceId] = useState<number | null>(null);
@@ -204,15 +207,26 @@ function AppLayout() {
     [companyFoldersList, companyDocumentsList],
   );
 
-  const personalStorageStats = useMemo(
-    () => buildStorageStats(userProfile.plan, documentsList),
-    [userProfile.plan, documentsList],
-  );
+  const personalStorageStats = useMemo(() => {
+    if (usageMeters) return buildStorageStatsFromUsage(usageMeters);
+    return buildStorageStats(userProfile.plan, documentsList.length);
+  }, [documentsList.length, usageMeters, userProfile.plan]);
 
-  const teamStorageStats = useMemo(
-    () => buildStorageStats(userProfile.plan, companyDocumentsList),
-    [userProfile.plan, companyDocumentsList],
-  );
+  const teamStorageStats = useMemo(() => {
+    const base = usageMeters
+      ? buildStorageStatsFromUsage(usageMeters)
+      : buildStorageStats(userProfile.plan, companyDocumentsList.length);
+    return { ...base, objects: companyDocumentsList.length };
+  }, [companyDocumentsList.length, usageMeters, userProfile.plan]);
+
+  const refreshUsageMeters = useCallback(async () => {
+    try {
+      const usage = await fetchUsage();
+      setUsageMeters(usage);
+    } catch {
+      /* keep last known meters */
+    }
+  }, []);
 
   const reloadTeamCompany = useCallback(async () => {
     if (archiveLoadState !== "ready") return;
@@ -323,6 +337,13 @@ function AppLayout() {
         setCalendarEventList(personalEvents.map(mapApiCalendarEvent));
         setCompanyCalendarEventList(companyEvents.map(mapApiCalendarEvent));
         setArchiveLoadState("ready");
+        void fetchUsage()
+          .then((usage) => {
+            if (!cancelled) setUsageMeters(usage);
+          })
+          .catch(() => {
+            /* optional meters */
+          });
 
         const notifications = await fetchNotifications().catch(() => []);
         if (!cancelled) {
@@ -959,9 +980,15 @@ function AppLayout() {
     setNotificationEvent({ seq: Date.now(), notificationId: 0 });
     void reloadFoldersAfterInvite();
     void reloadTeamCompany();
+    void refreshUsageMeters();
     // Re-fetch open document detail in case list merge had nothing to preserve.
     setDetailRefreshKey((key) => key + 1);
-  }, [archiveLoadState, reloadFoldersAfterInvite, reloadTeamCompany]);
+  }, [
+    archiveLoadState,
+    refreshUsageMeters,
+    reloadFoldersAfterInvite,
+    reloadTeamCompany,
+  ]);
 
   useAppResume(handleAppResume);
 
@@ -1269,6 +1296,7 @@ function AppLayout() {
         );
         const mapped = mapDocumentDetail(created);
         setDocumentsList((current) => [mapped, ...current]);
+        void refreshUsageMeters();
         const qs = folderFilterQuery();
         if (mapped.areaId) {
           navigate(`/folder/${mapped.areaId}/doc/${mapped.id}${qs}`);
@@ -1282,7 +1310,7 @@ function AppLayout() {
         throw error instanceof Error ? error : new Error(message);
       }
     },
-    [folderFilterQuery, navigate, workspaceId],
+    [folderFilterQuery, navigate, refreshUsageMeters, workspaceId],
   );
 
   const handleDeleteFile = useCallback(
@@ -1310,6 +1338,7 @@ function AppLayout() {
 
       try {
         await deleteDocumentApi(numericId);
+        void refreshUsageMeters();
       } catch (error) {
         setDocumentsList((current) => {
           if (current.some((doc) => doc.id === removed.id)) return current;
@@ -1334,6 +1363,7 @@ function AppLayout() {
       documentsList,
       folderFilterQuery,
       navigate,
+      refreshUsageMeters,
       selectedAreaId,
       selectedDocumentId,
     ],
@@ -1463,6 +1493,7 @@ function AppLayout() {
           },
           ...current,
         ]);
+        void refreshUsageMeters();
         if (targetFolderId) {
           navigate(`/company/folder/${targetFolderId}/doc/${mapped.id}`);
         } else {
@@ -1475,7 +1506,7 @@ function AppLayout() {
         throw error instanceof Error ? error : new Error(message);
       }
     },
-    [navigate, teamCompany],
+    [navigate, refreshUsageMeters, teamCompany],
   );
 
   const handleDeleteCompanyFile = useCallback(
@@ -1505,6 +1536,7 @@ function AppLayout() {
 
       try {
         await deleteDocumentApi(numericId);
+        void refreshUsageMeters();
       } catch (error) {
         setCompanyDocumentsList((current) => {
           if (current.some((doc) => doc.id === removed.id)) return current;
@@ -1528,6 +1560,7 @@ function AppLayout() {
     [
       companyDocumentsList,
       navigate,
+      refreshUsageMeters,
       selectedCompanyDocumentId,
       selectedCompanyFolderId,
     ],

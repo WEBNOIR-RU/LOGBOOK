@@ -72,6 +72,16 @@ export interface ApiMe {
   marketing_opt_in: boolean;
 }
 
+export interface ApiUsage {
+  plan_id: number;
+  plan_slug: string;
+  plan_title: string;
+  used_audio_seconds: number;
+  limit_audio_seconds: number;
+  document_count: number;
+  limits: Record<string, number>;
+}
+
 export interface ApiWorkspace {
   id: number;
   title: string;
@@ -185,6 +195,10 @@ export interface ApiCalendarEventUpdate {
 
 export function fetchMe(): Promise<ApiMe> {
   return apiFetch<ApiMe>("/api/v1/me");
+}
+
+export function fetchUsage(): Promise<ApiUsage> {
+  return apiFetch<ApiUsage>("/api/v1/me/usage");
 }
 
 export interface ApiIdentity {

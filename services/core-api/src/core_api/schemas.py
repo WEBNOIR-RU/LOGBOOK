@@ -97,6 +97,18 @@ class MeResponse(BaseModel):
     marketing_opt_in: bool
 
 
+class UsageResponse(BaseModel):
+    """Plan usage meters for the current user (current UTC month)."""
+
+    plan_id: int
+    plan_slug: str
+    plan_title: str
+    used_audio_seconds: int
+    limit_audio_seconds: int
+    document_count: int
+    limits: dict[str, int]
+
+
 class VkStartRequest(BaseModel):
     """Start VK ID OAuth (login, register, or link)."""
 

@@ -175,6 +175,14 @@ async def handle_transcription_event(
         transcription.asr_elapsed = float(elapsed) if elapsed is not None else None
         chunks = payload.get("chunks")
         transcription.asr_chunks = int(chunks) if chunks is not None else None
+        duration = payload.get("duration_seconds")
+        if duration is not None:
+            try:
+                duration_int = int(duration)
+            except (TypeError, ValueError):
+                duration_int = 0
+            if duration_int > 0:
+                transcription.duration_seconds = duration_int
         transcription.error_message = None
         transcription.completed_at = _utcnow()
         document.status = "processing"

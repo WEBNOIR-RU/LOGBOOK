@@ -172,7 +172,11 @@ async def _handle_transcribe(
     )
 
     split_started = time.monotonic()
-    chunks, actual_ext = await asyncio.to_thread(split_audio, contents, ext)
+    chunks, actual_ext, duration_seconds = await asyncio.to_thread(
+        split_audio,
+        contents,
+        ext,
+    )
     split_sec = time.monotonic() - split_started
 
     try:
@@ -272,6 +276,7 @@ async def _handle_transcribe(
         "language": detected_language,
         "elapsed": transcribe_sec,
         "chunks": len(chunks),
+        "duration_seconds": duration_seconds,
         "provider": PROVIDER,
     }
 

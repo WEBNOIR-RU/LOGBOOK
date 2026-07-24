@@ -12,13 +12,19 @@ from sqlalchemy.orm import selectinload
 
 from core_api.broker import enqueue_transcribe
 from core_api.media import build_storage_key, save_bytes
+from core_api.media_duration import (
+    estimate_duration_from_size,
+    probe_audio_duration_seconds,
+)
 from core_api.models import (
     Document,
     DocumentAsset,
     Report,
     ReportType,
     Transcription,
+    User,
 )
+from core_api.services.plan_limits import assert_can_create_document
 from core_api.settings import Settings
 
 logger = logging.getLogger("core-api.documents")
@@ -35,12 +41,13 @@ async def create_document_with_audio(
     db: AsyncSession,
     *,
     settings: Settings,
-    user_id: int,
+    user: User,
     workspace_id: int,
     title: str,
     audio: UploadFile,
     folder_id: int | None = None,
     report_type_id: int | None = None,
+    known_duration_seconds: int | None = None,
 ) -> Document:
     """Create document + asset + pending rows and queue ASR via outbox."""
     filename = (audio.filename or "audio.bin").strip() or "audio.bin"
@@ -65,9 +72,23 @@ async def create_document_with_audio(
                 detail="Unknown report_type_id",
             )
 
+    duration_seconds = known_duration_seconds
+    if duration_seconds is None or duration_seconds <= 0:
+        duration_seconds = probe_audio_duration_seconds(data, filename=filename)
+    if duration_seconds is None or duration_seconds <= 0:
+        duration_seconds = estimate_duration_from_size(len(data))
+
+    await assert_can_create_document(
+        db,
+        user=user,
+        workspace_id=workspace_id,
+        folder_id=folder_id,
+        new_duration_seconds=duration_seconds,
+    )
+
     now = _utcnow()
     document = Document(
-        creator_id=user_id,
+        creator_id=user.id,
         workspace_id=workspace_id,
         folder_id=folder_id,
         report_type_id=report_type_id,
@@ -100,6 +121,7 @@ async def create_document_with_audio(
         document_id=document.id,
         asset_id=asset.id,
         status="processing",
+        duration_seconds=duration_seconds,
         created_at=now,
     )
     report = Report(

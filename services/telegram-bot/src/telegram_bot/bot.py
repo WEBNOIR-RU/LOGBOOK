@@ -679,6 +679,7 @@ class TelegramBot:
                 tmp_path,
                 title,
                 user.get("report_type", DEFAULT_REPORT_TYPE),
+                duration_seconds=duration if duration > 0 else None,
             )
             os.unlink(tmp_path)
 

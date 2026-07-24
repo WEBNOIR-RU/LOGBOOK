@@ -324,6 +324,7 @@ async def create_document(
     audio: Annotated[UploadFile, File()],
     folder_id: Annotated[int | None, Form()] = None,
     report_type_id: Annotated[int | None, Form()] = None,
+    duration_seconds: Annotated[int | None, Form()] = None,
 ) -> DocumentDetail:
     """Upload audio, create document rows, queue ASR via transactional outbox."""
     await _require_workspace_member(db, user_id=user.id, workspace_id=workspace_id)
@@ -342,16 +343,21 @@ async def create_document(
                 detail="Folder not found",
             )
 
+    known_duration: int | None = None
+    if duration_seconds is not None and duration_seconds > 0:
+        known_duration = int(duration_seconds)
+
     settings = get_settings()
     document = await create_document_with_audio(
         db,
         settings=settings,
-        user_id=user.id,
+        user=user,
         workspace_id=workspace_id,
         title=title,
         audio=audio,
         folder_id=folder_id,
         report_type_id=report_type_id,
+        known_duration_seconds=known_duration,
     )
     return _document_detail(document)
 
