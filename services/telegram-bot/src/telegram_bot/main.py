@@ -199,6 +199,33 @@ async def _on_document_ready(
     t_status = str(transcription.get("status") or "")
     r_status = str(report.get("status") or "")
 
+    from telegram_bot.i18n import lang_of, t
+
+    lang = lang_of(user)
+
+    if t_status == "failed" or r_status == "failed":
+        detail_parts: list[str] = []
+        t_err = transcription.get("error_message")
+        if isinstance(t_err, str) and t_err.strip():
+            detail_parts.append(f"Транскрибация: {t_err.strip()}")
+        r_err = report.get("error_message")
+        if isinstance(r_err, str) and r_err.strip():
+            detail_parts.append(f"Отчёт: {r_err.strip()}")
+        detail = "\n".join(detail_parts) if detail_parts else "Ошибка обработки"
+        try:
+            await bot.send_message(
+                chat_id,
+                t("failed", lang, title=title, detail=detail),
+            )
+        except Exception:
+            _logger.exception(
+                "document_failure_delivery_failed doc_id=%s chat_id=%s",
+                doc_id,
+                chat_id,
+            )
+        tracker.remove(doc_id)
+        return
+
     if t_status not in ("succeeded", "ready") or r_status not in ("ready",):
         return  # not ready yet
 
@@ -209,10 +236,6 @@ async def _on_document_ready(
 
     settings: Settings = _app.state.settings
     public_url = f"{settings.public_app_url}/workspace/{ws_id}/document/{doc_id}"
-
-    from telegram_bot.i18n import lang_of, t
-
-    lang = lang_of(user)
 
     # For short recordings include transcript + report in caption
     if duration < 300 and transcript_text:

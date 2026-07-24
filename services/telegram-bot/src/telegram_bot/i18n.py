@@ -61,6 +61,10 @@ _TEXTS: dict[str, dict[str, str]] = {
         "sent": (
             "**Отправлено!**\n{title}\n{dur}\n\nТранскрибация... пришлю результат."
         ),
+        "failed": (
+            "**Не удалось обработать**\n{title}\n\n{detail}\n\n"
+            "Попробуйте ещё раз или откройте документ в приложении."
+        ),
         "ready": (
             "**{title}**\n\n**Транскрипт:**\n{transcript}\n\n"
             "**Отчёт:**\n{report}\n\n[Открыть в LogBook]({url})"
@@ -131,6 +135,10 @@ _TEXTS: dict[str, dict[str, str]] = {
         "session_reset": "Bot session cleared. Next message will re-check the link.",
         "uploading": "Uploading ({size} MB)...",
         "sent": ("**Uploaded!**\n{title}\n{dur}\n\nTranscribing... will notify you."),
+        "failed": (
+            "**Processing failed**\n{title}\n\n{detail}\n\n"
+            "Try again or open the document in the app."
+        ),
         "ready": (
             "**{title}**\n\n**Transcript:**\n{transcript}\n\n"
             "**Report:**\n{report}\n\n[Open in LogBook]({url})"
