@@ -6,6 +6,7 @@ import contextlib
 import logging
 import os
 import tempfile
+from typing import Any
 
 logger = logging.getLogger("transcription.audio")
 
@@ -14,10 +15,8 @@ MAX_CHUNK_BYTES = 16 * 1024 * 1024  # 16 MB raw → ~21 MB base64
 MAX_AUDIO_BYTES = 100 * 1024 * 1024
 
 
-def probe_duration_seconds(data: bytes, ext: str) -> int | None:
-    """Return audio duration in whole seconds via pydub, or None on failure."""
-    if not data:
-        return None
+def _load_audio_segment(data: bytes, ext: str) -> Any | None:
+    """Load audio via pydub; return AudioSegment or None on failure."""
     from pydub import AudioSegment  # type: ignore[import-untyped]
 
     with tempfile.NamedTemporaryFile(suffix=f".{ext}", delete=False) as handle:
@@ -25,17 +24,25 @@ def probe_duration_seconds(data: bytes, ext: str) -> int | None:
         input_path = handle.name
 
     try:
-        audio = AudioSegment.from_file(
+        return AudioSegment.from_file(
             input_path,
             format=ext if ext != "opus" else "ogg",
         )
     except Exception:  # noqa: BLE001
-        logger.debug("pydub_duration_probe_failed ext=%s", ext, exc_info=True)
+        logger.debug("pydub_load_failed ext=%s", ext, exc_info=True)
         return None
     finally:
         with contextlib.suppress(OSError):
             os.unlink(input_path)
 
+
+def probe_duration_seconds(data: bytes, ext: str) -> int | None:
+    """Return audio duration in whole seconds via pydub, or None on failure."""
+    if not data:
+        return None
+    audio = _load_audio_segment(data, ext)
+    if audio is None:
+        return None
     seconds = int(round(len(audio) / 1000.0))
     return seconds if seconds > 0 else None
 
@@ -49,19 +56,8 @@ def split_audio(data: bytes, ext: str) -> tuple[list[bytes], str, int | None]:
     if len(data) <= MAX_CHUNK_BYTES:
         return [data], ext, probe_duration_seconds(data, ext)
 
-    from pydub import AudioSegment  # type: ignore[import-untyped]
-
-    with tempfile.NamedTemporaryFile(suffix=f".{ext}", delete=False) as handle:
-        handle.write(data)
-        input_path = handle.name
-
-    try:
-        audio = AudioSegment.from_file(
-            input_path,
-            format=ext if ext != "opus" else "ogg",
-        )
-    except Exception:  # noqa: BLE001
-        os.unlink(input_path)
+    audio = _load_audio_segment(data, ext)
+    if audio is None:
         logger.warning("pydub failed to read audio, returning as single chunk")
         return [data], ext, None
 
@@ -111,10 +107,8 @@ def split_audio(data: bytes, ext: str) -> tuple[list[bytes], str, int | None]:
         except Exception:  # noqa: BLE001
             if os.path.exists(out_path):
                 os.unlink(out_path)
-            os.unlink(input_path)
             return [data], ext, duration_seconds
 
-    os.unlink(input_path)
     logger.info(
         "split %d bytes into %d chunks (%.0fs + %ds overlap)",
         len(data),
