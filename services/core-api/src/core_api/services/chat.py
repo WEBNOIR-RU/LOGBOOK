@@ -38,7 +38,7 @@ async def _is_workspace_member(
     workspace_id: int,
 ) -> bool:
     result = await db.execute(
-        select(WorkspaceMember.id).where(
+        select(WorkspaceMember.user_id).where(
             WorkspaceMember.workspace_id == workspace_id,
             WorkspaceMember.user_id == user_id,
         )
@@ -53,7 +53,7 @@ async def _is_folder_member(
     folder_id: int,
 ) -> bool:
     result = await db.execute(
-        select(FolderMember.id).where(
+        select(FolderMember.user_id).where(
             FolderMember.folder_id == folder_id,
             FolderMember.user_id == user_id,
         )
@@ -365,9 +365,7 @@ async def list_scope_history(
     return [
         _message_out(
             row,
-            reaction=(
-                reactions.get(row.id) if row.role == "assistant" else None
-            ),
+            reaction=(reactions.get(row.id) if row.role == "assistant" else None),
         )
         for row in rows
     ]

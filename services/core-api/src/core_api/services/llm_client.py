@@ -52,6 +52,9 @@ async def complete_chat(
         raise LlmClientError(detail, status_code=response.status_code)
 
     data = response.json()
-    if not isinstance(data, dict) or not isinstance(data.get("content"), str):
+    if not isinstance(data, dict):
         raise LlmClientError("LLM service returned invalid payload")
-    return data["content"]
+    content = data.get("content")
+    if not isinstance(content, str):
+        raise LlmClientError("LLM service returned invalid payload")
+    return content
