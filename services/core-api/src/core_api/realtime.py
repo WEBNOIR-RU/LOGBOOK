@@ -16,6 +16,7 @@ from core_api.settings import get_settings
 logger = logging.getLogger(__name__)
 
 _redis: redis.Redis | None = None
+_redis_ping_ok: bool | None = None
 
 
 def user_channel(user_id: int) -> str:
@@ -28,16 +29,39 @@ async def get_redis() -> redis.Redis:
     global _redis
     if _redis is None:
         settings = get_settings()
-        _redis = redis.from_url(settings.redis_url, decode_responses=True)
+        _redis = redis.from_url(
+            settings.redis_url,
+            decode_responses=True,
+            socket_connect_timeout=0.5,
+            socket_timeout=0.5,
+        )
     return _redis
+
+
+async def get_redis_for_rate_limit() -> redis.Redis | None:
+    """Return Redis when ping succeeds quickly; else None for memory fallback."""
+    global _redis_ping_ok
+    if _redis_ping_ok is False:
+        return None
+    try:
+        import asyncio
+
+        client = await get_redis()
+        await asyncio.wait_for(client.ping(), timeout=0.2)
+        _redis_ping_ok = True
+        return client
+    except Exception:  # noqa: BLE001
+        _redis_ping_ok = False
+        return None
 
 
 async def close_redis() -> None:
     """Close the shared Redis client (app shutdown)."""
-    global _redis
+    global _redis, _redis_ping_ok
     if _redis is not None:
         await _redis.aclose()
         _redis = None
+    _redis_ping_ok = None
 
 
 async def publish_user_event(

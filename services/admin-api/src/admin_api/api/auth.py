@@ -8,7 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 from jose import JWTError
-from logbook_common.rate_limit import enforce_rate_limit
+from logbook_common.rate_limit import RateLimitExceeded, enforce_rate_limit
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -106,19 +106,25 @@ async def login(
     """Authenticate a platform admin with email/password."""
     email = body.email.lower().strip()
     client = request.client.host if request.client else "unknown"
-    await enforce_rate_limit(
-        key=f"admin-auth:ip:{client}",
-        limit=settings.auth_login_rate_limit,
-        window_seconds=settings.auth_login_rate_window_seconds,
-        redis=None,
-    )
-    await enforce_rate_limit(
-        key=f"admin-auth:email:{email}",
-        limit=max(5, settings.auth_login_rate_limit // 2),
-        window_seconds=settings.auth_login_rate_window_seconds,
-        redis=None,
-        detail="Слишком много попыток. Подождите.",
-    )
+    try:
+        await enforce_rate_limit(
+            key=f"admin-auth:ip:{client}",
+            limit=settings.auth_login_rate_limit,
+            window_seconds=settings.auth_login_rate_window_seconds,
+            redis=None,
+        )
+        await enforce_rate_limit(
+            key=f"admin-auth:email:{email}",
+            limit=max(5, settings.auth_login_rate_limit // 2),
+            window_seconds=settings.auth_login_rate_window_seconds,
+            redis=None,
+            detail="Слишком много попыток. Подождите.",
+        )
+    except RateLimitExceeded as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=exc.detail,
+        ) from exc
 
     result = await db.execute(select(User).where(User.email == email))
     user = result.scalar_one_or_none()

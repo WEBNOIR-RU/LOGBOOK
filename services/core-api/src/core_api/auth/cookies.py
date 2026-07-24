@@ -6,8 +6,8 @@ from typing import Literal
 
 from fastapi import Request, Response
 
-REFRESH_COOKIE_WEB = "logbook_refresh"
-REFRESH_COOKIE_ADMIN = "logbook_admin_refresh"
+REFRESH_COOKIE_WEB: Literal["logbook_refresh"] = "logbook_refresh"
+REFRESH_COOKIE_ADMIN: Literal["logbook_admin_refresh"] = "logbook_admin_refresh"
 
 
 def _is_secure(request: Request, environment: str) -> bool:

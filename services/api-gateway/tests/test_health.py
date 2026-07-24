@@ -53,7 +53,8 @@ def test_api_status(client: TestClient) -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["service"] == "api-gateway"
-    assert "transcription" in body["workers"]
+    assert "message" in body
+    assert "workers" not in body
 
 
 def test_health(client: TestClient) -> None:

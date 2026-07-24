@@ -4,14 +4,14 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
-from logbook_common.rate_limit import enforce_rate_limit
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from logbook_common.rate_limit import RateLimitExceeded, enforce_rate_limit
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core_api.auth.deps import get_current_user
 from core_api.db import get_db
 from core_api.models import User
-from core_api.realtime import get_redis
+from core_api.realtime import get_redis_for_rate_limit
 from core_api.schemas import (
     ChatCompleteRequest,
     ChatCompleteResponse,
@@ -34,21 +34,27 @@ async def chat_complete(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> ChatCompleteResponse:
     """Generate an LLM reply for a scope and persist both turns."""
-    redis = await get_redis()
-    await enforce_rate_limit(
-        key=f"chat:user:{user.id}",
-        limit=settings.chat_rate_limit_per_user,
-        window_seconds=settings.chat_rate_window_seconds,
-        redis=redis,
-        detail="Слишком много сообщений в чат. Подождите минуту.",
-    )
-    await enforce_rate_limit(
-        key=f"chat:user-day:{user.id}",
-        limit=settings.chat_daily_limit_per_user,
-        window_seconds=86_400,
-        redis=redis,
-        detail="Дневной лимит сообщений в чат исчерпан.",
-    )
+    redis = await get_redis_for_rate_limit()
+    try:
+        await enforce_rate_limit(
+            key=f"chat:user:{user.id}",
+            limit=settings.chat_rate_limit_per_user,
+            window_seconds=settings.chat_rate_window_seconds,
+            redis=redis,
+            detail="Слишком много сообщений в чат. Подождите минуту.",
+        )
+        await enforce_rate_limit(
+            key=f"chat:user-day:{user.id}",
+            limit=settings.chat_daily_limit_per_user,
+            window_seconds=86_400,
+            redis=redis,
+            detail="Дневной лимит сообщений в чат исчерпан.",
+        )
+    except RateLimitExceeded as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=exc.detail,
+        ) from exc
     result = await chat_service.complete_scope_chat(
         db,
         settings,

@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials
 from jose import JWTError
-from logbook_common.rate_limit import enforce_rate_limit
+from logbook_common.rate_limit import RateLimitExceeded, enforce_rate_limit
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -51,7 +51,7 @@ from core_api.broker import enqueue_send_otp
 from core_api.db import get_db
 from core_api.models import RegistrationChallenge, RevokedAccessJti, User, UserSession
 from core_api.realtime import (
-    get_redis,
+    get_redis_for_rate_limit,
     publish_other_sessions_revoked,
     publish_session_revoked,
 )
@@ -96,20 +96,26 @@ def _token_response(
 async def _rate_limit_auth(request: Request, settings: Settings, *, email: str) -> None:
     """Throttle login/register by IP and email."""
     client = request.client.host if request.client else "unknown"
-    redis = await get_redis()
-    await enforce_rate_limit(
-        key=f"auth:ip:{client}",
-        limit=settings.auth_login_rate_limit,
-        window_seconds=settings.auth_login_rate_window_seconds,
-        redis=redis,
-    )
-    await enforce_rate_limit(
-        key=f"auth:email:{email.lower()}",
-        limit=max(5, settings.auth_login_rate_limit // 2),
-        window_seconds=settings.auth_login_rate_window_seconds,
-        redis=redis,
-        detail="Слишком много попыток для этого email. Подождите.",
-    )
+    redis = await get_redis_for_rate_limit()
+    try:
+        await enforce_rate_limit(
+            key=f"auth:ip:{client}",
+            limit=settings.auth_login_rate_limit,
+            window_seconds=settings.auth_login_rate_window_seconds,
+            redis=redis,
+        )
+        await enforce_rate_limit(
+            key=f"auth:email:{email.lower()}",
+            limit=max(5, settings.auth_login_rate_limit // 2),
+            window_seconds=settings.auth_login_rate_window_seconds,
+            redis=redis,
+            detail="Слишком много попыток для этого email. Подождите.",
+        )
+    except RateLimitExceeded as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=exc.detail,
+        ) from exc
 
 
 async def _issue_session_tokens(
