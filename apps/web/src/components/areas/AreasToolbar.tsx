@@ -568,7 +568,7 @@ export function AreasToolbar({
             ? `Загрузить файл в «${selectedArea.title}»`
             : "Загрузить файл на главную"
         }
-        className="flex items-center gap-1 rounded-full border border-border-muted bg-white px-3 py-1.5 text-[10px] font-bold transition-colors hover:bg-surface-container min-[1920px]:px-3.5 min-[1920px]:py-2 min-[1920px]:text-[12px]"
+        className="hidden items-center gap-1 rounded-full border border-border-muted bg-white px-3 py-1.5 text-[10px] font-bold transition-colors hover:bg-surface-container md:flex min-[1920px]:px-3.5 min-[1920px]:py-2 min-[1920px]:text-[12px]"
       >
         <Icon name="upload" className="text-[14px] min-[1920px]:text-[16px]" />
         Загрузить файл

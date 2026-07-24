@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type DragEvent,
   type MouseEvent,
@@ -146,11 +147,14 @@ export function AreasView({
     if (formMode) setLastFormMode(formMode);
   }, [formMode]);
 
+  const onCreateActionHandledRef = useRef(onCreateActionHandled);
+  onCreateActionHandledRef.current = onCreateActionHandled;
+
   useEffect(() => {
     if (!createActionRequest) return;
     setFormMode(createActionRequest);
-    onCreateActionHandled?.();
-  }, [createActionRequest, onCreateActionHandled]);
+    onCreateActionHandledRef.current?.();
+  }, [createActionRequest]);
 
   const selectedArea = useMemo(
     () => areas.find((area) => area.id === selectedAreaId) ?? null,

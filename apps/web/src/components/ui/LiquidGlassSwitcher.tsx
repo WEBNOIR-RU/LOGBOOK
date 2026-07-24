@@ -81,7 +81,18 @@ export function LiquidGlassSwitcher({
           option.value === "areas" && createMode ? "Создать" : option.label;
 
         return (
-          <label key={option.value} className="lg-switcher__option">
+          <label
+            key={option.value}
+            className="lg-switcher__option"
+            onClick={() => {
+              // Re-tap on the active tab (e.g. "+" create on areas). Radio onChange
+              // does not fire on iOS when the input is already checked.
+              if (checked) {
+                setPrevious(optionAttr);
+                onChange(option.value);
+              }
+            }}
+          >
             <input
               className="lg-switcher__input"
               type="radio"
@@ -90,12 +101,6 @@ export function LiquidGlassSwitcher({
               checked={checked}
               aria-label={label}
               data-option={cOption}
-              onClick={() => {
-                if (checked) {
-                  setPrevious(optionAttr);
-                  onChange(option.value);
-                }
-              }}
               onChange={() => {
                 setPrevious(optionAttr);
                 onChange(option.value);
