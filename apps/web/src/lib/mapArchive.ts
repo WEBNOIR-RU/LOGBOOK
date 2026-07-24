@@ -124,10 +124,7 @@ export function mapFolderToArea(
   if (docs.length > 0) {
     subtitle = `${docs.length} файлов`;
   } else if (visibility === "shared") {
-    subtitle =
-      origin === "invited" && folder.owner_name
-        ? `${folder.owner_name} · ${formatMemberSubtitle(memberCount)}`
-        : formatMemberSubtitle(memberCount);
+    subtitle = formatMemberSubtitle(memberCount);
   } else {
     subtitle = "Пустая папка";
   }

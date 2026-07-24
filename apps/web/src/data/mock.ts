@@ -101,7 +101,7 @@ export const areas: Area[] = [
   {
     id: "design-sync",
     title: "Design Sync",
-    subtitle: "Анна К. · 4 участника",
+    subtitle: "4 участника",
     fileCount: 8,
     coverUrl: pickFolderCover(3),
     visibility: "shared",

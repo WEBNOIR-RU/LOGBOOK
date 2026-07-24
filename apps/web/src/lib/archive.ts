@@ -182,10 +182,7 @@ export function shareArea(area: Area, inviteHandle: string): Area {
     origin: area.origin === "invited" ? "invited" : "owned",
     memberCount: nextCount,
     members: nextMembers,
-    subtitle:
-      area.origin === "invited" && area.ownerName
-        ? area.subtitle
-        : formatMemberSubtitle(nextCount),
+    subtitle: formatMemberSubtitle(nextCount),
   };
 }
 
@@ -231,11 +228,7 @@ export function getAreaDisplaySubtitle(area: Area): string {
     return area.subtitle || "Личная";
   }
 
-  const members = formatMemberCount(area.memberCount ?? 1);
-  if (area.origin === "invited" && area.ownerName) {
-    return `${area.ownerName} · ${members}`;
-  }
-  return members;
+  return formatMemberCount(area.memberCount ?? 1);
 }
 
 export function createDocument(

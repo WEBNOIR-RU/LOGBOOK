@@ -69,10 +69,7 @@ function MembersPopover({
   const sharedMeta = formatMemberCount(
     area.memberCount ?? (members.length > 0 ? members.length : 1),
   );
-  const label =
-    area.origin === "invited" && area.ownerName
-      ? `${area.ownerName} · ${sharedMeta}`
-      : sharedMeta;
+  const label = sharedMeta;
 
   useScrollLock(open && isMobile);
 
