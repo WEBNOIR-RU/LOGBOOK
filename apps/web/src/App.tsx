@@ -1835,7 +1835,7 @@ function AppLayout() {
   const documentChatWorkspaceId = useMemo(() => {
     if (activeNav !== "areas") return null;
     if (selectedDocumentId) {
-      const doc = documents.find((item) => item.id === selectedDocumentId);
+      const doc = documentsList.find((item) => item.id === selectedDocumentId);
       if (doc?.workspaceId != null) return doc.workspaceId;
       if (doc?.areaId) {
         const area = areas.find((item) => item.id === doc.areaId);
@@ -1851,7 +1851,7 @@ function AppLayout() {
     activeNav,
     selectedDocumentId,
     selectedAreaId,
-    documents,
+    documentsList,
     areas,
     workspaceId,
   ]);
