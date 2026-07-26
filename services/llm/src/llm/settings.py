@@ -9,7 +9,9 @@ class Settings(BaseServiceSettings):
     service_name: str = "llm"
     deepseek_api_key: str = ""
     deepseek_base_url: str = "https://api.deepseek.com"
-    deepseek_model: str = "deepseek-chat"
+    # Post-2026-07-24: only deepseek-v4-flash / deepseek-v4-pro.
+    # Flash is the cheap default; client disables thinking (legacy chat mode).
+    deepseek_model: str = "deepseek-v4-flash"
     temperature: float = 0.1
 
 

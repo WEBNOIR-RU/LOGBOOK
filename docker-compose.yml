@@ -120,7 +120,8 @@ services:
     command:
       - sh
       - -c
-      - alembic upgrade head && exec uvicorn main:app --host 0.0.0.0 --port 8000 --app-dir src
+      # Prefer venv binaries (works even if image PATH is wrong / mix of targets).
+      - .venv/bin/alembic upgrade head && exec .venv/bin/uvicorn main:app --host 0.0.0.0 --port 8000 --app-dir src
 
   api-gateway:
     <<: *python-service
@@ -180,7 +181,7 @@ services:
       SERVICE_NAME: llm
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
-      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-chat}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-v4-flash}
       TEMPERATURE: ${TEMPERATURE:-0.1}
 
   telegram-bot:

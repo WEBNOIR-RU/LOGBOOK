@@ -12,6 +12,20 @@ from llm.settings import Settings
 logger = logging.getLogger("llm.deepseek")
 
 
+def _message_text(message: dict[str, Any]) -> str:
+    """Extract assistant text; prefer ``content``, fall back to reasoning."""
+    content = message.get("content")
+    if isinstance(content, str) and content.strip():
+        return content
+    reasoning = message.get("reasoning_content")
+    if isinstance(reasoning, str) and reasoning.strip():
+        return reasoning
+    if isinstance(content, str):
+        return content
+    msg = "DeepSeek message has no usable content"
+    raise ValueError(msg)
+
+
 async def chat_completion(
     settings: Settings,
     *,
@@ -22,6 +36,9 @@ async def chat_completion(
     """Call DeepSeek ``/chat/completions`` and return assistant text.
 
     Docs: https://api-docs.deepseek.com/
+
+    Uses non-thinking mode (legacy ``deepseek-chat`` behaviour). After
+    2026-07-24 only ``deepseek-v4-flash`` / ``deepseek-v4-pro`` are valid.
     """
     messages: list[dict[str, str]] = [
         {"role": "system", "content": system_prompt},
@@ -38,9 +55,11 @@ async def chat_completion(
         "model": settings.deepseek_model,
         "temperature": settings.temperature,
         "messages": messages,
+        # V4 defaults to thinking-on; keep chat/reports snappy like deepseek-chat.
+        "thinking": {"type": "disabled"},
     }
 
-    async with httpx.AsyncClient(timeout=300) as client:
+    async with httpx.AsyncClient(timeout=120) as client:
         response = await client.post(
             f"{settings.deepseek_base_url.rstrip('/')}/chat/completions",
             headers={
@@ -66,10 +85,7 @@ async def chat_completion(
         msg = "DeepSeek choice has no message"
         raise ValueError(msg)
 
-    reply = message.get("content")
-    if not isinstance(reply, str):
-        msg = "DeepSeek message content is not a string"
-        raise TypeError(msg)
+    reply = _message_text(message)
 
     logger.info(
         "chat_completion done model=%s len=%d",

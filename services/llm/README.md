@@ -4,7 +4,9 @@
 
 Основная модель: **DeepSeek** напрямую через официальный API  
 (`https://api.deepseek.com`, ключ с [platform.deepseek.com](https://platform.deepseek.com/)).  
-Модель по умолчанию: `deepseek-chat` (`DEEPSEEK_MODEL`).
+Модель по умолчанию: `deepseek-v4-flash` (`DEEPSEEK_MODEL`).
+После 2026-07-24 имена `deepseek-chat` / `deepseek-reasoner` не работают;
+клиент шлёт `thinking: disabled` (как старый `deepseek-chat`).
 
 ## Что делает сервис
 
@@ -46,8 +48,8 @@ curl -s -X POST http://localhost:8080/api/v1/commands/llm \
 
 ## Env
 
-`DEEPSEEK_API_KEY`, `DEEPSEEK_BASE_URL` (default `https://api.deepseek.com`),  
-`DEEPSEEK_MODEL` (default `deepseek-chat`), `TEMPERATURE`, `RABBITMQ_URL`
+`DEEPSEEK_API_KEY`, `DEEPSEEK_BASE_URL` (default `https://api.deepseek.com`),
+`DEEPSEEK_MODEL` (default `deepseek-v4-flash`), `TEMPERATURE`, `RABBITMQ_URL`
 
 ## Запуск
 
