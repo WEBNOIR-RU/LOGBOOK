@@ -6,14 +6,14 @@ import { APP_BASE_URL } from '@/lib/app-urls'
 export const SITE = {
   name: 'ЛОГБУК',
   nameLatin: 'LOGBOOK',
-  tagline: 'автоматическая база знаний встреч',
-  title: 'ЛОГБУК — Автоматическая база знаний встреч и AI-архив протоколов',
+  tagline: 'база знаний встреч',
+  title: 'ЛОГБУК — база знаний встреч: ИИ-протоколы и архив созвонов',
   description:
-    'Превращайте записи встреч и голосовые в структурированную базу знаний. Автоматическая транскрибация, ИИ-протоколы решений и умный поиск по всей истории созвонов.',
+    'ЛОГБУК превращает записи встреч и голосовые в структурированную базу знаний: автоматическая транскрибация, ИИ-протоколы с решениями и умный поиск по всей истории созвонов.',
   keywords: [
     'база знаний встреч',
-    'ai архив созвонов',
-    'протоколы встреч ии',
+    'ИИ протоколы встреч',
+    'архив созвонов',
     'транскрибация видео',
     'расшифровка аудио',
     'logbook ai',
@@ -29,9 +29,10 @@ export const SITE = {
   themeColor: '#0066FF',
   ogImage: MEDIA.images.ogPoster,
   ogImageType: 'image/jpeg',
-  ogImageWidth: 1920,
-  ogImageHeight: 1080,
-  ogImageAlt: 'ЛОГБУК — рабочая область базы знаний встреч и протоколов',
+  ogImageWidth: 1200,
+  ogImageHeight: 630,
+  ogImageAlt: 'LOGBOOK — база знаний встреч и ИИ-протоколы',
+  logo: '/icons/icon-192.png',
 } as const
 
 export interface PageSeo {
@@ -45,9 +46,9 @@ export interface PageSeo {
 }
 
 export const HOME_OG = {
-  title: 'ЛОГБУК — Живая база знаний ваших встреч и решений',
+  title: 'ЛОГБУК — база знаний встреч: ИИ-протоколы и архив созвонов',
   description:
-    'Записи созвонов → готовые протоколы → единый корпоративный и личный архив с ИИ-поиском. Ни одно решение не потеряется.',
+    'Записи созвонов → готовые протоколы с решениями → единый архив с ИИ-поиском. Для менеджеров, тимлидов и команд.',
 } as const
 
 export const HOME_SEO: PageSeo = {
@@ -179,7 +180,9 @@ export function applyPageSeo(seo: PageSeo) {
   const ogImage = absoluteUrl(SITE.ogImage)
   const ogTitle = seo.ogTitle ?? seo.title
   const ogDescription = seo.ogDescription ?? seo.description
-  const robots = seo.noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large'
+  const robots = seo.noindex
+    ? 'noindex, nofollow'
+    : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'
 
   document.documentElement.lang = SITE.language
   document.title = seo.title
@@ -223,10 +226,16 @@ export function applyPageSeo(seo: PageSeo) {
       '@context': 'https://schema.org',
       '@type': 'Organization',
       name: SITE.name,
-      alternateName: SITE.nameLatin,
+      alternateName: [SITE.nameLatin, 'LogBook', 'логбук'],
       url: SITE.url,
       email: SITE.email,
-      logo: absoluteUrl('/favicon.svg'),
+      logo: {
+        '@type': 'ImageObject',
+        url: absoluteUrl(SITE.logo),
+        width: 192,
+        height: 192,
+      },
+      image: ogImage,
       description: SITE.description,
     })
 
@@ -234,10 +243,18 @@ export function applyPageSeo(seo: PageSeo) {
       '@context': 'https://schema.org',
       '@type': 'WebSite',
       name: SITE.name,
-      alternateName: SITE.nameLatin,
+      alternateName: [SITE.nameLatin, 'LogBook'],
       url: SITE.url,
       inLanguage: SITE.language,
       description: SITE.description,
+      publisher: {
+        '@type': 'Organization',
+        name: SITE.name,
+        logo: {
+          '@type': 'ImageObject',
+          url: absoluteUrl(SITE.logo),
+        },
+      },
     })
 
     upsertJsonLd('software', {

@@ -2,8 +2,7 @@
 
 export const SITE_URL = "https://app.log-book.tech";
 export const OG_IMAGE = `${SITE_URL}/og/og-image.jpg`;
-export const OG_IMAGE_ALT =
-  "ЛОГБУК — рабочая область с папками и протоколами встреч";
+export const OG_IMAGE_ALT = "LOGBOOK — база знаний встреч и ИИ-протоколы";
 
 export interface SeoPage {
   title: string;

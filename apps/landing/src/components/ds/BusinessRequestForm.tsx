@@ -11,8 +11,9 @@ interface BusinessRequestFormProps {
   className?: string
 }
 
+/** `ym-disable-keys` — do not record keystrokes in Yandex Metrika Webvisor. */
 const INPUT_CLASS =
-  'w-full rounded-[14px] border border-black/10 bg-surface-white px-4 py-3 text-small text-text-primary placeholder:text-text-muted outline-none transition-[border-color,box-shadow] focus:border-text-accent/40 focus:shadow-[0_0_0_3px_rgba(0,102,255,0.12)]'
+  'ym-disable-keys w-full rounded-[14px] border border-black/10 bg-surface-white px-4 py-3 text-small text-text-primary placeholder:text-text-muted outline-none transition-[border-color,box-shadow] focus:border-text-accent/40 focus:shadow-[0_0_0_3px_rgba(0,102,255,0.12)]'
 
 const LABEL_CLASS = 'block text-small font-medium text-text-primary mb-1.5'
 

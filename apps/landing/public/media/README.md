@@ -16,6 +16,5 @@ public/media/
 ## Замена превью ссылки
 
 1. Обновите `videos/preview.mp4` — inline-видео в Telegram/VK (og:video)
-2. Перегенерируйте `images/og-poster.jpg` кадром из видео (og:image, обязателен JPG/PNG):
-   `ffmpeg -ss 0.5 -i videos/preview.mp4 -vframes 1 -q:v 2 images/og-poster.jpg`
+2. `images/og-poster.jpg` — баннер превью ссылки (og:image), целевой размер **1200×630** JPG.
 3. Пути и размеры задаются в `src/lib/media.ts` и дублируются в `index.html`

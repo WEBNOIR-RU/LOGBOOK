@@ -4,20 +4,32 @@ import { Cookie } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AppLink } from '@/lib/router'
 import { cn } from '@/lib/utils'
-
-const STORAGE_KEY = 'logbook-cookie-consent'
+import {
+  ensureAnalyticsFromConsent,
+  initYandexMetrika,
+  readCookieConsent,
+  writeCookieConsent,
+  type CookieConsentValue,
+} from '@/lib/yandex-metrika'
 
 export function CookieBanner() {
   const [visible, setVisible] = useState(false)
 
   useEffect(() => {
-    if (!localStorage.getItem(STORAGE_KEY)) {
-      setVisible(true)
+    const consent = readCookieConsent()
+    if (consent === 'accepted') {
+      ensureAnalyticsFromConsent()
+      return
     }
+    if (consent === 'necessary') return
+    setVisible(true)
   }, [])
 
-  const accept = () => {
-    localStorage.setItem(STORAGE_KEY, 'accepted')
+  const choose = (value: CookieConsentValue) => {
+    writeCookieConsent(value)
+    if (value === 'accepted') {
+      initYandexMetrika()
+    }
     setVisible(false)
   }
 
@@ -28,9 +40,7 @@ export function CookieBanner() {
       role="dialog"
       aria-labelledby="cookie-title"
       aria-describedby="cookie-desc"
-      className={cn(
-        'fixed bottom-0 inset-x-0 z-[200] p-4 sm:p-5 cookie-slide-up',
-      )}
+      className={cn('fixed bottom-0 inset-x-0 z-[200] p-4 sm:p-5 cookie-slide-up')}
     >
       <div className="container-ds max-w-none sm:max-w-[var(--container-max)] mx-auto">
         <div className="clay-card-section bg-surface-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4 shadow-[0_-4px_32px_rgba(0,0,0,0.08)] border border-black/8">
@@ -43,10 +53,11 @@ export function CookieBanner() {
                 Мы используем cookie
               </p>
               <p id="cookie-desc" className="text-small text-text-muted leading-relaxed">
-                Cookie помогают улучшать работу сайта и анализировать трафик. Продолжая
-                пользоваться Логбуком, вы соглашаетесь с{' '}
+                Необходимые cookie нужны для работы сайта. Аналитические (Яндекс Метрика,
+                включая карту кликов и Вебвизор) включаются только с вашего согласия. Подробнее
+                в{' '}
                 <AppLink to="/cookies" className="text-text-accent underline underline-offset-2">
-                  политикой cookie
+                  политике cookie
                 </AppLink>{' '}
                 и{' '}
                 <AppLink to="/privacy" className="text-text-accent underline underline-offset-2">
@@ -57,12 +68,16 @@ export function CookieBanner() {
             </div>
           </div>
           <div className="flex flex-col xs:flex-row gap-2 sm:shrink-0 w-full sm:w-auto">
-            <Button variant="primary" onClick={accept} className="w-full sm:w-auto justify-center">
-              Принять
+            <Button
+              variant="primary"
+              onClick={() => choose('accepted')}
+              className="w-full sm:w-auto justify-center"
+            >
+              Принять все
             </Button>
             <Button
               variant="outline"
-              onClick={accept}
+              onClick={() => choose('necessary')}
               className="w-full sm:w-auto justify-center !text-small"
             >
               Только необходимые
