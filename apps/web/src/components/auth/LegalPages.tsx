@@ -1,12 +1,29 @@
 import { Link } from "react-router-dom";
+import { useDocumentSeo } from "../../hooks/useDocumentSeo";
 import { AuthShell } from "./AuthShell";
 
 interface LegalPageProps {
   title: string;
   children: string;
+  seoTitle: string;
+  seoDescription: string;
+  path: string;
 }
 
-function LegalPage({ title, children }: LegalPageProps) {
+function LegalPage({
+  title,
+  children,
+  seoTitle,
+  seoDescription,
+  path,
+}: LegalPageProps) {
+  useDocumentSeo({
+    title: seoTitle,
+    description: seoDescription,
+    path,
+    robots: "index, follow",
+  });
+
   return (
     <AuthShell brandTitle="ЛОГБУК">
       <Link
@@ -15,9 +32,9 @@ function LegalPage({ title, children }: LegalPageProps) {
       >
         ← Назад ко входу
       </Link>
-      <h2 className="mb-4 text-[1.6rem] font-bold tracking-tight text-on-surface">
+      <h1 className="mb-4 text-[1.6rem] font-bold tracking-tight text-on-surface">
         {title}
-      </h2>
+      </h1>
       <p className="text-sm leading-relaxed text-secondary whitespace-pre-line">
         {children}
       </p>
@@ -27,7 +44,12 @@ function LegalPage({ title, children }: LegalPageProps) {
 
 export function TermsPage() {
   return (
-    <LegalPage title="Пользовательское соглашение">
+    <LegalPage
+      title="Пользовательское соглашение"
+      seoTitle="Пользовательское соглашение | ЛОГБУК"
+      seoDescription="Условия использования ЛОГБУК — автоматической базы знаний встреч."
+      path="/legal/terms"
+    >
       {`Используя сервис ЛОГБУК, вы подтверждаете, что ознакомлены с условиями использования платформы для хранения и обработки материалов встреч.
 
 Сервис предоставляется «как есть». Вы обязуетесь не нарушать права третьих лиц и соблюдать применимое законодательство.
@@ -39,7 +61,12 @@ export function TermsPage() {
 
 export function PrivacyPage() {
   return (
-    <LegalPage title="Политика конфиденциальности">
+    <LegalPage
+      title="Политика конфиденциальности"
+      seoTitle="Политика конфиденциальности | ЛОГБУК"
+      seoDescription="Как ЛОГБУК обрабатывает персональные данные в базе знаний встреч."
+      path="/legal/privacy"
+    >
       {`Мы обрабатываем персональные данные (email, имя, сведения об использовании сервиса) для предоставления доступа к ЛОГБУК, поддержки и улучшения продукта.
 
 Данные хранятся на защищённых серверах. Мы не продаём персональные данные третьим лицам.

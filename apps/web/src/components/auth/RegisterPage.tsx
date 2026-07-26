@@ -9,6 +9,8 @@ import {
   setTokens,
   startVkAuth,
 } from "../../lib/auth";
+import { useDocumentSeo } from "../../hooks/useDocumentSeo";
+import { AUTH_SEO } from "../../lib/seo";
 import {
   AuthField,
   AuthFormAlert,
@@ -27,6 +29,7 @@ const STEP_EASE = [0.22, 1, 0.36, 1] as const;
 type Step = "form" | "verify";
 
 export function RegisterPage() {
+  useDocumentSeo(AUTH_SEO.register);
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
   const [step, setStep] = useState<Step>("form");

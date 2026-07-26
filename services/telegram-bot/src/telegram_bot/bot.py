@@ -130,12 +130,34 @@ class TelegramBot:
 
     async def start(self) -> None:
         await self._app.initialize()
+        await self._sync_bot_profile()
         await self._app.start()
         updater = self._app.updater
         if updater is None:
             raise RuntimeError("telegram updater is not available")
         await updater.start_polling(allowed_updates=Update.ALL_TYPES)
         logger.info("telegram_bot_polling_started")
+
+    async def _sync_bot_profile(self) -> None:
+        """Keep BotFather display name / About aligned with SEO positioning."""
+        name = "ЛОГБУК | AI База знаний встреч"
+        about = (
+            "Присылайте сюда голосовые или аудио созвонов. "
+            "Я расшифрую запись, сгенерирую протокол и добавлю его "
+            "в вашу базу знаний ЛОГБУК."
+        )
+        short = (
+            "Голосовые и аудио созвонов → расшифровка, "
+            "ИИ-протокол и база знаний ЛОГБУК."
+        )
+        bot = self._app.bot
+        try:
+            await bot.set_my_name(name=name)
+            await bot.set_my_description(description=about)
+            await bot.set_my_short_description(short_description=short)
+            logger.info("telegram_bot_profile_synced")
+        except Exception:
+            logger.exception("telegram_bot_profile_sync_failed")
 
     async def stop(self) -> None:
         if self._app.updater is not None:

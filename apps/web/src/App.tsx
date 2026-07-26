@@ -120,6 +120,8 @@ import {
 } from "./lib/archive";
 import { buildStorageStats, buildStorageStatsFromUsage } from "./lib/plans";
 import { isProfileTab, navFromPathname, pathForNav } from "./lib/routes";
+import { resolveAppSeo } from "./lib/seo";
+import { useDocumentSeo } from "./hooks/useDocumentSeo";
 import {
   loadCompanyDocuments,
   loadCompanyFolders,
@@ -1773,6 +1775,12 @@ function AppLayout() {
     selectedCompanyFolderId,
     selectedCompanyDocumentId,
   ]);
+
+  useDocumentSeo(
+    resolveAppSeo(location.pathname, {
+      aiChat: rightPanelVariant === "document",
+    }),
+  );
 
   const documentChatHistoryKey = useMemo(() => {
     if (activeNav === "folders") {

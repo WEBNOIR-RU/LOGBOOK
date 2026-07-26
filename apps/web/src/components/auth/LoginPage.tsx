@@ -6,6 +6,8 @@ import {
   setTokens,
   startVkAuth,
 } from "../../lib/auth";
+import { useDocumentSeo } from "../../hooks/useDocumentSeo";
+import { AUTH_SEO } from "../../lib/seo";
 import {
   AuthField,
   AuthFormAlert,
@@ -20,6 +22,7 @@ const PROVIDER_LABELS: Record<string, string> = {
 };
 
 export function LoginPage() {
+  useDocumentSeo(AUTH_SEO.login);
   const navigate = useNavigate();
   const location = useLocation();
   const notice =
