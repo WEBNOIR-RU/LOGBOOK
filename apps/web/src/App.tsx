@@ -1831,6 +1831,31 @@ function AppLayout() {
     return { scopeType: null, scopeId: null };
   }, [workspaceId, activeNav, selectedDocumentId, selectedAreaId]);
 
+  /** Prefer entity workspace (invited folders live in the owner's workspace). */
+  const documentChatWorkspaceId = useMemo(() => {
+    if (activeNav !== "areas") return null;
+    if (selectedDocumentId) {
+      const doc = documents.find((item) => item.id === selectedDocumentId);
+      if (doc?.workspaceId != null) return doc.workspaceId;
+      if (doc?.areaId) {
+        const area = areas.find((item) => item.id === doc.areaId);
+        if (area?.workspaceId != null) return area.workspaceId;
+      }
+    }
+    if (selectedAreaId) {
+      const area = areas.find((item) => item.id === selectedAreaId);
+      if (area?.workspaceId != null) return area.workspaceId;
+    }
+    return workspaceId;
+  }, [
+    activeNav,
+    selectedDocumentId,
+    selectedAreaId,
+    documents,
+    areas,
+    workspaceId,
+  ]);
+
   const mobilePanelTitle = useMemo(() => {
     switch (rightPanelVariant) {
       case "calendar":
@@ -2155,9 +2180,7 @@ function AppLayout() {
                       : undefined
                 }
                 documentChatHistoryKey={documentChatHistoryKey}
-                documentChatWorkspaceId={
-                  activeNav === "areas" ? workspaceId : null
-                }
+                documentChatWorkspaceId={documentChatWorkspaceId}
                 documentChatScopeType={documentChatApi.scopeType}
                 documentChatScopeId={documentChatApi.scopeId}
                 calendarChatHistoryKey={calendarChatHistoryKey}
@@ -2243,7 +2266,7 @@ function AppLayout() {
                 : undefined
           }
           documentChatHistoryKey={documentChatHistoryKey}
-          documentChatWorkspaceId={activeNav === "areas" ? workspaceId : null}
+          documentChatWorkspaceId={documentChatWorkspaceId}
           documentChatScopeType={documentChatApi.scopeType}
           documentChatScopeId={documentChatApi.scopeId}
           calendarChatHistoryKey={calendarChatHistoryKey}

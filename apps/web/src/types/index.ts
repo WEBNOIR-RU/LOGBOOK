@@ -74,6 +74,8 @@ export interface Area {
   members?: FolderMember[];
   /** Закреплена в начале рабочей области */
   pinned?: boolean;
+  /** Canonical workspace that owns the folder (may differ for invited folders) */
+  workspaceId?: number;
 }
 
 export type CompanyRole = "admin" | "member" | "viewer";
@@ -116,6 +118,8 @@ export interface Document {
   assetCount?: number;
   /** Статус пайплайна с API: draft|uploaded|processing|ready */
   apiStatus?: string;
+  /** Canonical workspace that owns the document */
+  workspaceId?: number;
 }
 
 export interface CalendarEvent {

@@ -145,6 +145,7 @@ export function mapFolderToArea(
     memberCount,
     members: (folder.members ?? []).map(mapFolderMember),
     pinned: folder.pinned ?? false,
+    workspaceId: folder.workspace_id,
   };
 }
 
@@ -169,6 +170,7 @@ export function mapDocumentListItem(doc: ApiDocumentListItem): Document {
     assetCount: doc.asset_count ?? 0,
     apiStatus: doc.status,
     pinned: doc.pinned ?? false,
+    workspaceId: doc.workspace_id,
   };
 }
 

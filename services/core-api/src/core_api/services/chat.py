@@ -182,7 +182,14 @@ async def _assert_scope_access(
     workspace_id: int,
     scope_type: str,
     scope_id: int,
-) -> None:
+) -> int:
+    """Authorize chat access and return the canonical entity workspace_id.
+
+    Request ``workspace_id`` may be the invitee's active workspace and must not
+    be required to equal ``folder.workspace_id`` / ``document.workspace_id``.
+    Access is decided via folder membership (shared folders) or workspace
+    membership (calendar / root documents).
+    """
     if scope_type == SCOPE_CALENDAR:
         await _require_workspace_access(db, user=user, workspace_id=workspace_id)
         if scope_id != workspace_id:
@@ -190,7 +197,7 @@ async def _assert_scope_access(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="calendar scope_id must equal workspace_id",
             )
-        return
+        return workspace_id
 
     if scope_type == SCOPE_DOCUMENT:
         result = await db.execute(
@@ -200,33 +207,32 @@ async def _assert_scope_access(
             )
         )
         document = result.scalar_one_or_none()
-        if document is None or document.workspace_id != workspace_id:
+        if document is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND, detail="Not found"
             )
-        is_ws = await _is_workspace_member(
-            db, user_id=user.id, workspace_id=workspace_id
-        )
-        is_folder_ok = False
         if document.folder_id is not None:
             is_folder_ok = await _is_folder_member(
                 db, user_id=user.id, folder_id=document.folder_id
             )
-        if document.folder_id is None:
+            if not is_folder_ok:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND, detail="Not found"
+                )
+        else:
+            is_ws = await _is_workspace_member(
+                db, user_id=user.id, workspace_id=document.workspace_id
+            )
             if not is_ws:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND,
                     detail="Not found",
                 )
-        elif not is_folder_ok:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND, detail="Not found"
-            )
-        return
+        return document.workspace_id
 
     if scope_type == SCOPE_FOLDER:
         folder = await db.get(Folder, scope_id)
-        if folder is None or folder.workspace_id != workspace_id:
+        if folder is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND, detail="Not found"
             )
@@ -235,7 +241,7 @@ async def _assert_scope_access(
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND, detail="Not found"
             )
-        return
+        return folder.workspace_id
 
     raise HTTPException(
         status_code=status.HTTP_400_BAD_REQUEST,
@@ -265,7 +271,7 @@ async def complete_scope_chat(
     history: list[dict[str, str]],
 ) -> dict[str, Any]:
     """Persist user+assistant messages and return both rows."""
-    await _assert_scope_access(
+    canonical_workspace_id = await _assert_scope_access(
         db,
         user=user,
         workspace_id=workspace_id,
@@ -277,7 +283,7 @@ async def complete_scope_chat(
         db,
         scope_type=scope_type,
         scope_id=scope_id,
-        workspace_id=workspace_id,
+        workspace_id=canonical_workspace_id,
     )
     trimmed_history = history[-MAX_HISTORY:]
 
@@ -293,7 +299,7 @@ async def complete_scope_chat(
 
     now = datetime.now(UTC).replace(tzinfo=None)
     user_row = ChatMessage(
-        workspace_id=workspace_id,
+        workspace_id=canonical_workspace_id,
         user_id=user.id,
         scope_type=scope_type,
         scope_id=scope_id,
@@ -302,7 +308,7 @@ async def complete_scope_chat(
         created_at=now,
     )
     assistant_row = ChatMessage(
-        workspace_id=workspace_id,
+        workspace_id=canonical_workspace_id,
         user_id=user.id,
         scope_type=scope_type,
         scope_id=scope_id,
@@ -312,7 +318,7 @@ async def complete_scope_chat(
     )
     usage = ChatUsageEvent(
         user_id=user.id,
-        workspace_id=workspace_id,
+        workspace_id=canonical_workspace_id,
         scope_type=scope_type,
         scope_id=scope_id,
         created_at=now,
@@ -338,7 +344,7 @@ async def list_scope_history(
     limit: int = 80,
 ) -> list[dict[str, Any]]:
     """Return recent chat messages for a scope with the user's reaction."""
-    await _assert_scope_access(
+    canonical_workspace_id = await _assert_scope_access(
         db,
         user=user,
         workspace_id=workspace_id,
@@ -348,7 +354,7 @@ async def list_scope_history(
     result = await db.execute(
         select(ChatMessage)
         .where(
-            ChatMessage.workspace_id == workspace_id,
+            ChatMessage.workspace_id == canonical_workspace_id,
             ChatMessage.scope_type == scope_type,
             ChatMessage.scope_id == scope_id,
             ChatMessage.user_id == user.id,
