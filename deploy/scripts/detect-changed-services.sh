@@ -59,6 +59,11 @@ for path in "${CHANGED[@]}"; do
     services/notifications/*) NEED[notifications]=1 ;;
     apps/web/*) NEED[web]=1 ;;
     apps/admin/*) NEED[admin]=1 ;;
+    apps/landing/server/*|apps/landing/Dockerfile.contact)
+      NEED[landing-contact]=1
+      NEED[landing]=1
+      ;;
+    apps/landing/*) NEED[landing]=1 ;;
     .env.example|.gitignore|.gitattributes|STRUCTURE.md|LICENSE|LICENSE.*|README.md)
       # Repo meta / env template — no image rebuild.
       ;;
@@ -85,7 +90,7 @@ if [[ "${NEED_INFRA}" -eq 1 ]]; then
   NEED[postgres]=1
 fi
 
-ORDER=(redis rabbitmq postgres core-api api-gateway transcription llm telegram-bot notifications web)
+ORDER=(redis rabbitmq postgres core-api api-gateway transcription llm telegram-bot notifications web admin landing-contact landing)
 OUT=()
 for svc in "${ORDER[@]}"; do
   if [[ -n "${NEED[$svc]+x}" ]]; then

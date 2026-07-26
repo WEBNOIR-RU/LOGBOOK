@@ -137,9 +137,55 @@ services:
       - admin-api
     restart: "no"
 
+  landing-contact:
+    profiles: ["web"]
+    build:
+      context: ./apps/landing
+      dockerfile: Dockerfile.contact
+      target: production
+    ports:
+      - "${LANDING_CONTACT_PORT:-8787}:8000"
+    environment:
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USE_SSL: ${SMTP_USE_SSL:-true}
+      SMTP_USE_TLS: ${SMTP_USE_TLS:-false}
+      MAIL_LOGIN_NOTIFY: ${MAIL_LOGIN_NOTIFY:-}
+      MAIL_PASSWORD_NOTIFY: ${MAIL_PASSWORD_NOTIFY:-}
+      MAIL_LOGIN_AUTH: ${MAIL_LOGIN_AUTH:-}
+      MAIL_PASSWORD_AUTH: ${MAIL_PASSWORD_AUTH:-}
+      CORS_ORIGINS: https://log-book.tech,http://127.0.0.1:5175,http://localhost:5175
+      CORE_API_URL: ${CORE_API_URL:-http://core-api:8000}
+    depends_on:
+      - core-api
+    networks:
+      - edge
+      - backend
+    restart: "no"
+
+  landing:
+    profiles: ["web"]
+    build:
+      context: ./apps/landing
+      dockerfile: Dockerfile
+      target: development
+    ports:
+      - "${LANDING_WEB_PORT:-5175}:5175"
+    volumes:
+      - ./apps/landing:/app
+      - landing_node_modules:/app/node_modules
+    environment:
+      CHOKIDAR_USEPOLLING: "true"
+      CONTACT_API_TARGET: http://landing-contact:8000
+    depends_on:
+      - landing-contact
+    restart: "no"
+
 volumes:
   web_node_modules:
   admin_node_modules:
+  landing_node_modules:
   api_gateway_venv:
   core_api_venv:
   admin_api_venv:

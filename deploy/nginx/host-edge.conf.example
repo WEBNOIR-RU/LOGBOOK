@@ -1,13 +1,16 @@
 # Host nginx — public entries for LOGBOOK.
 #
 # Traffic:
-#   app.log-book.tech  :443 → 127.0.0.1:8088 (Docker web → api-gateway)
-#   admin.log-book.tech:443 → 127.0.0.1:8089 (Docker admin → admin-api)
+#   log-book.tech       :443 → 127.0.0.1:8090 (Docker landing → landing-contact)
+#   app.log-book.tech   :443 → 127.0.0.1:8088 (Docker web → api-gateway)
+#   admin.log-book.tech :443 → 127.0.0.1:8089 (Docker admin → admin-api)
 #
 # Setup (as root):
 #   1. In /opt/logbook/.env set:
+#        PROD_LANDING_PORT=8090
 #        PROD_WEB_PORT=8088
 #        PROD_ADMIN_PORT=8089
+#        PUBLIC_LANDING_URL=https://log-book.tech
 #        PUBLIC_APP_URL=https://app.log-book.tech
 #        PUBLIC_ADMIN_URL=https://admin.log-book.tech
 #        ADMIN_JWT_SECRET=<strong-secret>
@@ -17,10 +20,15 @@
 #   2. Recreate: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 #   3. Copy this file to /etc/nginx/sites-available/logbook
 #   4. ln -s /etc/nginx/sites-available/logbook /etc/nginx/sites-enabled/
-#   5. certbot --nginx -d app.log-book.tech -d admin.log-book.tech
-#   6. ufw allow 22,80,443 — do NOT open 8088/8089/8000 to the world
+#   5. certbot --nginx -d log-book.tech -d www.log-book.tech -d app.log-book.tech -d admin.log-book.tech
+#   6. ufw allow 22,80,443 — do NOT open 8088/8089/8090/8000 to the world
 #
 # See also: docs/runbooks/prod.md , docs/runbooks/cicd.md §10
+
+upstream logbook_landing {
+    server 127.0.0.1:8090;
+    keepalive 8;
+}
 
 upstream logbook_web {
     server 127.0.0.1:8088;
@@ -30,6 +38,53 @@ upstream logbook_web {
 upstream logbook_admin {
     server 127.0.0.1:8089;
     keepalive 8;
+}
+
+# --- Marketing landing (apex) ---
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name log-book.tech www.log-book.tech;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/html;
+    }
+
+    location / {
+        return 301 https://log-book.tech$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name log-book.tech www.log-book.tech;
+
+    # Managed by certbot (or paste paths manually):
+    # ssl_certificate     /etc/letsencrypt/live/log-book.tech/fullchain.pem;
+    # ssl_certificate_key /etc/letsencrypt/live/log-book.tech/privkey.pem;
+    # include /etc/letsencrypt/options-ssl-nginx.conf;
+    # ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+
+    # www → apex
+    if ($host = www.log-book.tech) {
+        return 301 https://log-book.tech$request_uri;
+    }
+
+    client_max_body_size 2m;
+
+    location / {
+        proxy_pass http://logbook_landing;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Connection "";
+        proxy_read_timeout 60s;
+        proxy_send_timeout 60s;
+    }
 }
 
 # --- Product app ---

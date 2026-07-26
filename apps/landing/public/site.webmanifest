@@ -1,0 +1,19 @@
+{
+  "name": "ЛОГБУК — база знаний встреч",
+  "short_name": "ЛОГБУК",
+  "description": "Автоматическая база знаний встреч: транскрибация, ИИ-протоколы и умный поиск по архиву созвонов.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F8F9FB",
+  "theme_color": "#0066FF",
+  "lang": "ru",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

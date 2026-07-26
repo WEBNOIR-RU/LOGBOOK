@@ -44,15 +44,18 @@ COMPOSE=(
 
 WAIT_TIMEOUT="${DEPLOY_WAIT_TIMEOUT:-180}"
 WEB_PORT="${PROD_WEB_PORT:-8088}"
+LANDING_PORT="${PROD_LANDING_PORT:-8090}"
 # Gateway is not published on the host in prod — probe inside the container unless overridden.
 HEALTH_URL="${DEPLOY_HEALTH_URL:-}"
 WEB_HEALTH_URL="${DEPLOY_WEB_HEALTH_URL:-http://127.0.0.1:${WEB_PORT}/health}"
+LANDING_HEALTH_URL="${DEPLOY_LANDING_HEALTH_URL:-http://127.0.0.1:${LANDING_PORT}/health}"
 
 DEPLOY_MARKER="${ROOT}/.deploy-last-sha"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 CRITICAL_SERVICES=(redis rabbitmq postgres core-api api-gateway web)
 WORKER_SERVICES=(transcription llm telegram-bot notifications)
+FRONTEND_EXTRA=(admin landing-contact landing)
 
 resolve_services() {
   if [[ $# -gt 0 ]]; then
@@ -153,12 +156,14 @@ post_deploy_health() {
   local services=("$@")
   local need_gateway=0
   local need_web=0
+  local need_landing=0
   local svc
 
   for svc in "${services[@]}"; do
     case "${svc}" in
       api-gateway|core-api|ALL) need_gateway=1 ;;
       web|ALL) need_web=1 ;;
+      landing|landing-contact|ALL) need_landing=1 ;;
     esac
   done
 
@@ -172,6 +177,10 @@ post_deploy_health() {
   if [[ "${need_web}" -eq 1 ]]; then
     wait_http "${WEB_HEALTH_URL}" "web health"
     assert_web_production
+  fi
+  if [[ "${need_landing}" -eq 1 ]]; then
+    wait_http "${LANDING_HEALTH_URL}" "landing health"
+    assert_landing_production
   fi
 }
 
@@ -193,6 +202,26 @@ assert_web_production() {
     return 1
   fi
   echo "web production OK (nginx, label=${mode:-unset})"
+}
+
+assert_landing_production() {
+  local cid cmd mode
+  cid="$("${COMPOSE[@]}" ps -q landing 2>/dev/null || true)"
+  if [[ -z "${cid}" ]]; then
+    echo "landing container not running" >&2
+    return 1
+  fi
+  cmd="$(docker inspect -f '{{json .Config.Cmd}}' "${cid}")"
+  mode="$(docker inspect -f '{{index .Config.Labels "logbook.landing.mode"}}' "${cid}" 2>/dev/null || true)"
+  if [[ "${cmd}" != *nginx* ]]; then
+    echo "landing is not nginx production image (Cmd=${cmd}). Refusing Vite/dev frontend on prod." >&2
+    return 1
+  fi
+  if [[ -n "${mode}" && "${mode}" != "production" ]]; then
+    echo "landing label logbook.landing.mode=${mode} (expected production)" >&2
+    return 1
+  fi
+  echo "landing production OK (nginx, label=${mode:-unset})"
 }
 
 record_deploy_sha() {
@@ -251,7 +280,7 @@ deploy_services() {
   local workers=()
 
   if [[ ${#services[@]} -eq 1 && "${services[0]}" == "ALL" ]]; then
-    services=("${CRITICAL_SERVICES[@]}" "${WORKER_SERVICES[@]}")
+    services=("${CRITICAL_SERVICES[@]}" "${WORKER_SERVICES[@]}" "${FRONTEND_EXTRA[@]}")
   fi
 
   if [[ ${#services[@]} -eq 0 ]]; then

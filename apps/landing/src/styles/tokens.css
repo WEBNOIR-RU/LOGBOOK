@@ -1,0 +1,86 @@
+/* Logbook Design System — Design Tokens */
+
+:root {
+  /* Text */
+  --text-primary: #111111;
+  --text-lead: #333333;
+  --text-body: #555555;
+  --text-accent: #0066ff;
+  --text-muted: #777777;
+  --text-inverse: #ffffff;
+
+  /* Surfaces */
+  --surface-light: #f8f9fb;
+  --surface-white: #ffffff;
+  --surface-accent: #0066ff;
+  --surface-accent-hover: #0058e6;
+  --surface-dark: #111111;
+  --surface-clay: #e9eaf5;
+  --text-on-accent: #ffffff;
+  --surface-card-bottom: #e0e5ec;
+  --surface-card-middle: #d0c8d8;
+
+  /* Spacing */
+  --container-max: 1200px;
+  --container-padding: 20px;
+  --grid-gap: 32px;
+  --section-gap: 48px;
+  --section-padding-y: 64px;
+
+  /* Radius */
+  --radius-pill: 30px;
+  --radius-button: 9999px;
+  --radius-card: 24px;
+  --radius-card-inner: 16px;
+  --radius-thumb: 16px;
+
+  --font-family: 'Cousine', monospace;
+
+  /* Typography — web-readable (hero uses local overrides) */
+  --text-h1: clamp(22px, 2.8vw, 32px);
+  --text-h2: clamp(18px, 2.2vw, 24px);
+  --text-h3: clamp(15px, 1.6vw, 18px);
+  --text-lead-size: clamp(15px, 1.4vw, 17px);
+  --text-body-size: clamp(14px, 1.3vw, 16px);
+  --text-accent-size: clamp(14px, 1.3vw, 16px);
+  --text-caption: clamp(12px, 1.2vw, 14px);
+  --text-nav: 13px;
+  --text-small: 12px;
+
+  --leading-heading: 1.35;
+  --leading-body: 1.65;
+
+  /* Clay shadows — softer, no overlap bleed */
+  --shadow-clay-light:
+    0 2px 8px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.05),
+    inset 1px 1px 0 rgba(255, 255, 255, 0.9);
+  --shadow-clay-deep:
+    0 4px 12px rgba(0, 0, 0, 0.06), 0 16px 32px rgba(0, 0, 0, 0.08),
+    inset 1px 1px 0 rgba(255, 255, 255, 0.85);
+  --shadow-clay-btn:
+    0 2px 6px rgba(0, 0, 0, 0.06), inset 1px 1px 0 rgba(255, 255, 255, 0.8);
+  --shadow-btn-primary:
+    0 4px 14px rgba(0, 102, 255, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  --shadow-btn-primary-hover:
+    0 6px 20px rgba(0, 102, 255, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  --shadow-clay-dark:
+    0 2px 8px rgba(0, 0, 0, 0.2), inset 1px 1px 0 rgba(255, 255, 255, 0.15);
+}
+
+@theme inline {
+  --color-text-primary: var(--text-primary);
+  --color-text-lead: var(--text-lead);
+  --color-text-body: var(--text-body);
+  --color-text-accent: var(--text-accent);
+  --color-text-muted: var(--text-muted);
+  --color-text-inverse: var(--text-inverse);
+  --color-surface-light: var(--surface-light);
+  --color-surface-white: var(--surface-white);
+  --color-surface-accent: var(--surface-accent);
+  --color-surface-accent-hover: var(--surface-accent-hover);
+  --color-text-on-accent: var(--text-on-accent);
+  --color-surface-dark: var(--surface-dark);
+  --color-surface-clay: var(--surface-clay);
+  --font-mono: var(--font-family);
+  --radius-button: 9999px;
+}

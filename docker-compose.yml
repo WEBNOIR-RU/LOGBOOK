@@ -284,6 +284,43 @@ services:
       - edge
     restart: unless-stopped
 
+  landing-contact:
+    profiles: ["web"]
+    build:
+      context: ./apps/landing
+      dockerfile: Dockerfile.contact
+      target: production
+    environment:
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USE_SSL: ${SMTP_USE_SSL:-true}
+      SMTP_USE_TLS: ${SMTP_USE_TLS:-false}
+      MAIL_LOGIN_NOTIFY: ${MAIL_LOGIN_NOTIFY:-}
+      MAIL_PASSWORD_NOTIFY: ${MAIL_PASSWORD_NOTIFY:-}
+      MAIL_LOGIN_AUTH: ${MAIL_LOGIN_AUTH:-}
+      MAIL_PASSWORD_AUTH: ${MAIL_PASSWORD_AUTH:-}
+      CORS_ORIGINS: https://log-book.tech,http://127.0.0.1:5175
+      CORE_API_URL: ${CORE_API_URL:-http://core-api:8000}
+    depends_on:
+      - core-api
+    networks:
+      - edge
+      - backend
+    restart: unless-stopped
+
+  landing:
+    profiles: ["web"]
+    build:
+      context: ./apps/landing
+      dockerfile: Dockerfile
+      target: production
+    depends_on:
+      - landing-contact
+    networks:
+      - edge
+    restart: unless-stopped
+
 networks:
   edge:
     driver: bridge
