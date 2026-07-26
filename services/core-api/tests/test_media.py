@@ -6,7 +6,13 @@ from pathlib import Path
 
 import pytest
 
-from core_api.media import build_storage_key, media_path, sanitize_filename
+from core_api.media import (
+    avatar_url_for_user,
+    build_avatar_key,
+    build_storage_key,
+    media_path,
+    sanitize_filename,
+)
 
 
 def test_sanitize_filename() -> None:
@@ -18,6 +24,14 @@ def test_build_storage_key_contains_document_id() -> None:
     key = build_storage_key(document_id=42, filename="a.wav")
     assert key.startswith("documents/42/")
     assert key.endswith("_a.wav")
+
+
+def test_build_avatar_key_stable() -> None:
+    assert build_avatar_key(9) == "avatars/9/avatar.webp"
+    assert avatar_url_for_user(9) == "/api/v1/users/9/avatar"
+    assert avatar_url_for_user(9, version="deadbeefcafebabe") == (
+        "/api/v1/users/9/avatar?v=deadbeefcafe"
+    )
 
 
 def test_media_path_rejects_traversal(tmp_path: Path) -> None:

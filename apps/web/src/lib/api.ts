@@ -243,6 +243,21 @@ export function updateProfile(payload: {
   });
 }
 
+export function uploadAvatar(file: Blob, filename = "avatar.jpg"): Promise<ApiMe> {
+  const body = new FormData();
+  body.append("file", file, filename);
+  return apiFetch<ApiMe>("/api/v1/me/avatar", {
+    method: "POST",
+    body,
+  });
+}
+
+export function deleteAvatar(): Promise<ApiMe> {
+  return apiFetch<ApiMe>("/api/v1/me/avatar", {
+    method: "DELETE",
+  });
+}
+
 export interface EmailChangeStartResult {
   email: string;
   expires_in_seconds: number;

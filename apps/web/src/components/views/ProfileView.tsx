@@ -7,6 +7,7 @@ import {
   type ProfileTab,
 } from "../../lib/routes";
 import {
+  deleteAvatar,
   fetchIdentities,
   resendEmailChange,
   startEmailChange,
@@ -14,6 +15,7 @@ import {
   unlinkTelegramIdentity,
   unlinkVkIdentity,
   updateProfile,
+  uploadAvatar,
   verifyEmailChange,
 } from "../../lib/api";
 import { mapMeToUser } from "../../lib/mapArchive";
@@ -25,6 +27,7 @@ import { YandexIdIcon } from "../auth/YandexIdIcon";
 import { VkLogo } from "../auth/VkLogo";
 import { Icon } from "../ui/Icon";
 import { Toast } from "../ui/Toast";
+import { AvatarCropModal } from "../profile/AvatarCropModal";
 import { EditEmailModal } from "../profile/EditEmailModal";
 import { EditPersonalDataModal } from "../profile/EditPersonalDataModal";
 import { ActiveSessionsSection } from "../profile/ActiveSessionsSection";
@@ -787,6 +790,7 @@ export function ProfileView({
   const [toast, setToast] = useState<string | null>(null);
   const [personalOpen, setPersonalOpen] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
+  const [avatarOpen, setAvatarOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
   const [emailInfo, setEmailInfo] = useState<string | null>(null);
@@ -924,6 +928,40 @@ export function ProfileView({
     }
   };
 
+  const handleSaveAvatar = async (blob: Blob) => {
+    setModalError(null);
+    setSaving(true);
+    try {
+      const me = await uploadAvatar(blob);
+      onUserUpdated?.(mapMeToUser(me, user));
+      setAvatarOpen(false);
+      setToast("Фото профиля обновлено");
+    } catch (err) {
+      setModalError(
+        err instanceof Error ? err.message : "Не удалось загрузить фото",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteAvatar = async () => {
+    setModalError(null);
+    setSaving(true);
+    try {
+      const me = await deleteAvatar();
+      onUserUpdated?.(mapMeToUser(me, user));
+      setAvatarOpen(false);
+      setToast("Фото профиля удалено");
+    } catch (err) {
+      setModalError(
+        err instanceof Error ? err.message : "Не удалось удалить фото",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleRequestEmailCode = async (email: string) => {
     setModalError(null);
     setEmailInfo(null);
@@ -988,12 +1026,24 @@ export function ProfileView({
         <div className="flex items-center gap-4">
           <button
             type="button"
+            onClick={() => {
+              setModalError(null);
+              setAvatarOpen(true);
+            }}
             className="group relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-tr from-purple-500 to-indigo-500 text-white shadow-sm"
             title="Изменить фото"
             aria-label="Изменить фото профиля"
           >
-            <span className="text-lg font-bold">{initials}</span>
-            <span className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition-opacity group-hover:opacity-100">
+            {user.avatarUrl ? (
+              <img
+                src={user.avatarUrl}
+                alt=""
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <span className="text-lg font-bold">{initials}</span>
+            )}
+            <span className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
               <Icon name="camera" className="text-[18px] text-white" />
             </span>
           </button>
@@ -1092,6 +1142,20 @@ export function ProfileView({
           setModalError(null);
         }}
         onSave={(payload) => void handleSavePersonal(payload)}
+      />
+
+      <AvatarCropModal
+        open={avatarOpen}
+        saving={saving}
+        error={modalError}
+        hasAvatar={Boolean(user.avatarUrl)}
+        onClose={() => {
+          if (saving) return;
+          setAvatarOpen(false);
+          setModalError(null);
+        }}
+        onSave={(blob) => void handleSaveAvatar(blob)}
+        onDelete={() => void handleDeleteAvatar()}
       />
 
       <EditEmailModal

@@ -29,6 +29,7 @@ class BackupSettings:
     schedule_minute: int = 0
     retention_days: int = 14
     include_database: bool = True
+    # Whole MEDIA_ROOT tree (document audio + user avatars under avatars/).
     include_media: bool = False
     keep_logs_days: int = 30
     last_run_at: str | None = None

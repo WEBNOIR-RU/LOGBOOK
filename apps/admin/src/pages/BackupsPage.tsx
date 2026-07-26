@@ -316,9 +316,13 @@ export function BackupsPage() {
                 setDraft({ ...draft, include_media: e.target.checked })
               }
             />
-            Медиафайлы
+            Медиафайлы (аудио документов и аватары пользователей)
           </label>
         </div>
+        <p className="mt-2 text-xs text-secondary m-0">
+          Аватары лежат в MEDIA_ROOT/avatars/ как WebP — только на диске, не в SQL.
+          Для восстановления нужны и дамп БД, и media-архив.
+        </p>
       </section>
 
       <section className="soft-panel overflow-auto">

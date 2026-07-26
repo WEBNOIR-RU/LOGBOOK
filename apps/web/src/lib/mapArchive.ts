@@ -92,7 +92,7 @@ export function mapMeToUser(me: ApiMe, fallback: User): User {
     fullName: fullName || fallback.fullName,
     email: me.email,
     login: me.login || fallback.login,
-    avatarUrl: me.avatar_url || fallback.avatarUrl,
+    avatarUrl: me.avatar_url ?? "",
     plan:
       me.plan_id === 1
         ? "FREE"

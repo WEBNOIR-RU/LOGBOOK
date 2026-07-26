@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi.responses import FileResponse
+from logbook_common.rate_limit import RateLimitExceeded, enforce_rate_limit
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,9 +24,22 @@ from core_api.auth.registration import (
     otp_expires_at,
     verify_otp_code,
 )
+from core_api.avatar_image import (
+    AVATAR_MAX_UPLOAD_BYTES,
+    AvatarImageError,
+    process_avatar_image,
+)
 from core_api.broker import enqueue_send_otp
 from core_api.db import get_db
+from core_api.media import (
+    avatar_url_for_user,
+    build_avatar_key,
+    delete_bytes,
+    media_path,
+    save_bytes,
+)
 from core_api.models import EmailChangeChallenge, User
+from core_api.realtime import get_redis_for_rate_limit
 from core_api.schemas import (
     EmailChangeStartRequest,
     EmailChangeVerifyRequest,
@@ -59,6 +75,92 @@ async def update_profile(
     await db.commit()
     await db.refresh(user)
     return user
+
+
+@router.post("/me/avatar", response_model=MeResponse)
+async def upload_avatar(
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    file: Annotated[UploadFile, File()],
+) -> User:
+    """Upload, compress, and store the current user's avatar as WebP."""
+    redis = await get_redis_for_rate_limit()
+    try:
+        await enforce_rate_limit(
+            key=f"avatar:user:{user.id}",
+            limit=settings.avatar_upload_rate_limit,
+            window_seconds=settings.avatar_upload_rate_window_seconds,
+            redis=redis,
+            detail="Слишком много загрузок аватара. Подождите немного.",
+        )
+    except RateLimitExceeded as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=exc.detail,
+        ) from exc
+
+    raw = await file.read(AVATAR_MAX_UPLOAD_BYTES + 1)
+    try:
+        processed = await asyncio.to_thread(process_avatar_image, raw)
+    except AvatarImageError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+
+    key = build_avatar_key(user.id)
+    _path, digest = await save_bytes(settings.media_root, key, processed.data)
+    user.avatar_url = avatar_url_for_user(user.id, version=digest)
+    await db.commit()
+    await db.refresh(user)
+    return user
+
+
+@router.delete("/me/avatar", response_model=MeResponse)
+async def delete_avatar(
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> User:
+    """Remove the current user's avatar file and clear ``avatar_url``."""
+    key = build_avatar_key(user.id)
+    await delete_bytes(settings.media_root, key)
+    user.avatar_url = ""
+    await db.commit()
+    await db.refresh(user)
+    return user
+
+
+@router.get("/users/{user_id}/avatar")
+async def get_user_avatar(
+    user_id: int,
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> FileResponse:
+    """Serve a stored avatar image.
+
+    Public on purpose: ``<img src>`` cannot send Bearer tokens. Avatars are
+    non-sensitive 256px WebP thumbnails addressed by opaque numeric ids.
+    """
+    key = build_avatar_key(user_id)
+    try:
+        path = media_path(settings.media_root, key)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Аватар не найден",
+        ) from exc
+    exists = await asyncio.to_thread(path.is_file)
+    if not exists:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Аватар не найден",
+        )
+    return FileResponse(
+        path,
+        media_type="image/webp",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
 
 
 @router.post("/me/email/change", response_model=RegisterStartResponse)

@@ -23,6 +23,22 @@ def build_storage_key(*, document_id: int, filename: str) -> str:
     return f"documents/{document_id}/{uuid4().hex}_{safe}"
 
 
+def build_avatar_key(user_id: int) -> str:
+    """Build a stable relative storage key for a user avatar."""
+    return f"avatars/{user_id}/avatar.webp"
+
+
+def avatar_url_for_user(user_id: int, *, version: str | None = None) -> str:
+    """Return the public API path used in ``users.avatar_url``.
+
+    ``version`` is an optional cache-buster (e.g. content sha256 prefix).
+    """
+    base = f"/api/v1/users/{user_id}/avatar"
+    if version:
+        return f"{base}?v={version[:12]}"
+    return base
+
+
 def media_path(media_root: str, storage_key: str) -> Path:
     """Resolve absolute path; reject path traversal."""
     root = Path(media_root).resolve()
@@ -61,3 +77,18 @@ async def read_bytes(media_root: str, storage_key: str) -> bytes:
         msg = f"asset not found: {storage_key}"
         raise FileNotFoundError(msg)
     return await asyncio.to_thread(path.read_bytes)
+
+
+async def delete_bytes(media_root: str, storage_key: str) -> bool:
+    """Delete a media file if it exists. Returns True when removed."""
+    import asyncio
+
+    path = media_path(media_root, storage_key)
+
+    def _unlink() -> bool:
+        if not path.is_file():
+            return False
+        path.unlink()
+        return True
+
+    return await asyncio.to_thread(_unlink)
