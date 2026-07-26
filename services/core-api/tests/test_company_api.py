@@ -143,12 +143,17 @@ def _mock_db(*, execute_results: list[_FakeResult] | None = None) -> MagicMock:
     return db
 
 
-def test_can_create_team_company() -> None:
-    assert can_create_team_company(_user(plan_id=1)) is False
-    assert can_create_team_company(_user(plan_id=2)) is False
-    assert can_create_team_company(_user(plan_id=3)) is True
-    assert can_create_team_company(_user(plan_id=4)) is True
-    assert can_create_team_company(_user(plan_id=5)) is True
+@pytest.mark.asyncio
+async def test_can_create_team_company_falls_back_to_plan_ids() -> None:
+    """Missing allow_team_company limit uses legacy PROFI plan ids."""
+    db = MagicMock()
+    db.execute = AsyncMock(return_value=_FakeResult(one=None))
+
+    assert await can_create_team_company(db, _user(plan_id=1)) is False
+    assert await can_create_team_company(db, _user(plan_id=2)) is False
+    assert await can_create_team_company(db, _user(plan_id=3)) is True
+    assert await can_create_team_company(db, _user(plan_id=4)) is True
+    assert await can_create_team_company(db, _user(plan_id=5)) is True
 
 
 def test_slugify_company_name() -> None:
@@ -223,7 +228,7 @@ async def test_create_company_forbidden_for_free_plan(client: AsyncClient) -> No
     async def _current() -> SimpleNamespace:
         return me
 
-    db = _mock_db()
+    db = _mock_db(execute_results=[_FakeResult(one=None)])
 
     async def _get_db() -> AsyncIterator[MagicMock]:
         yield db
@@ -248,7 +253,8 @@ async def test_create_company_conflict_when_already_member(client: AsyncClient) 
 
     db = _mock_db(
         execute_results=[
-            _FakeResult(one=100),
+            _FakeResult(one=None),  # allow_team_company missing → PROFI fallback
+            _FakeResult(one=100),  # already a member
         ],
     )
 

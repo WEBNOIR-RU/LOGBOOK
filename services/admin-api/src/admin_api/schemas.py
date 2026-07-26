@@ -416,3 +416,64 @@ class BackupRunResponse(BaseModel):
     created: list[str] = []
     cleanup: dict[str, int] = {}
     engine: str | None = None
+
+
+
+class PlanLimitItem(BaseModel):
+    """Single plan limit key/value."""
+
+    limit_key: str
+    limit_value: int
+
+
+class PlanItem(BaseModel):
+    """Plan catalogue row for admin UI."""
+
+    id: int
+    title: str
+    slug: str
+    price_rub_month: int
+    is_active: bool
+    description: str = ""
+    sort_order: int = 0
+    is_public: bool = True
+    badge: str | None = None
+    features: list[str] = Field(default_factory=list)
+    limits: list[PlanLimitItem] = Field(default_factory=list)
+    users_count: int = 0
+
+
+class PlanListResponse(BaseModel):
+    """List of plans."""
+
+    items: list[PlanItem]
+
+
+class PlanUpsertRequest(BaseModel):
+    """Create or replace plan fields + limits."""
+
+    title: str = Field(min_length=1, max_length=255)
+    slug: str = Field(min_length=2, max_length=64)
+    price_rub_month: int = Field(ge=0, le=10_000_000)
+    is_active: bool = True
+    description: str = ""
+    sort_order: int = 0
+    is_public: bool = True
+    badge: str | None = Field(default=None, max_length=64)
+    features: list[str] = Field(default_factory=list)
+    limits: dict[str, int] = Field(default_factory=dict)
+
+
+class PlanPatchRequest(BaseModel):
+    """Partial plan update."""
+
+    title: str | None = Field(default=None, min_length=1, max_length=255)
+    slug: str | None = Field(default=None, min_length=2, max_length=64)
+    price_rub_month: int | None = Field(default=None, ge=0, le=10_000_000)
+    is_active: bool | None = None
+    description: str | None = None
+    sort_order: int | None = None
+    is_public: bool | None = None
+    badge: str | None = Field(default=None, max_length=64)
+    features: list[str] | None = None
+    limits: dict[str, int] | None = None

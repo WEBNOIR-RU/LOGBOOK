@@ -426,19 +426,19 @@ function InfoTab({
   );
 }
 
-function PlansTab({
-  plan,
-  onChangePlan,
-  onToast,
-}: {
-  plan: PlanId;
-  onChangePlan: (plan: PlanId) => void;
-  onToast: (message: string) => void;
-}) {
+function PlansTab({ plan }: { plan: PlanId }) {
   const currentPlan = PLANS.find((item) => item.id === plan) ?? PLANS[0];
 
   return (
     <div className="space-y-6">
+      <div
+        role="status"
+        className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[12px] text-amber-900"
+      >
+        Смена тарифа временно недоступна — платёжная система ещё не подключена.
+        Сейчас можно только просмотреть лимиты и сравнение планов.
+      </div>
+
       <Section title="Текущий тариф">
         <ProfileRow
           icon="speedometer"
@@ -461,23 +461,17 @@ function PlansTab({
         />
       </Section>
 
-      <Section title="Выбрать тариф">
+      <Section title="Доступные тарифы">
         <div className="space-y-2 py-3">
           {PLANS.map((item) => {
             const isActive = item.id === plan;
             return (
-              <button
+              <div
                 key={item.id}
-                type="button"
-                onClick={() => {
-                  if (isActive) return;
-                  onChangePlan(item.id);
-                  onToast(`Тариф изменён на ${item.title}`);
-                }}
-                className={`flex w-full items-start justify-between gap-3 rounded-xl border px-3 py-3 text-left transition-colors ${
+                className={`flex w-full items-start justify-between gap-3 rounded-xl border px-3 py-3 text-left ${
                   isActive
                     ? "border-blue-300 bg-blue-50"
-                    : "border-border-muted bg-white hover:bg-gray-50"
+                    : "border-border-muted bg-white opacity-80"
                 }`}
               >
                 <div className="min-w-0">
@@ -490,7 +484,11 @@ function PlansTab({
                       <span className="ml-2 text-[11px] font-bold text-blue-600">
                         текущий
                       </span>
-                    ) : null}
+                    ) : (
+                      <span className="ml-2 text-[11px] font-bold text-on-surface-variant opacity-70">
+                        скоро
+                      </span>
+                    )}
                   </p>
                   <p className="mt-0.5 text-[12px] text-on-surface-variant opacity-60">
                     {item.description}
@@ -503,12 +501,7 @@ function PlansTab({
                       : ""}
                   </p>
                 </div>
-                {!isActive && (
-                  <span className="shrink-0 rounded-full bg-surface-container px-3 py-1 text-[11px] font-bold">
-                    Выбрать
-                  </span>
-                )}
-              </button>
+              </div>
             );
           })}
         </div>
@@ -778,7 +771,7 @@ export function ProfileView({
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
   const [linkedAccounts, setLinkedAccounts] = useState<LinkedAccount[]>([]);
-  const [plan, setPlan] = useState<PlanId>(() => normalizePlan(user.plan));
+  const plan = normalizePlan(user.plan);
   const [toast, setToast] = useState<string | null>(null);
   const [personalOpen, setPersonalOpen] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
@@ -1105,9 +1098,7 @@ export function ProfileView({
                 onCreateCompany={onCreateCompany}
               />
             )}
-            {activeTab === "plans" && (
-              <PlansTab plan={plan} onChangePlan={setPlan} onToast={setToast} />
-            )}
+            {activeTab === "plans" && <PlansTab plan={plan} />}
             {activeTab === "history" && <HistoryTab />}
           </motion.div>
         </AnimatePresence>

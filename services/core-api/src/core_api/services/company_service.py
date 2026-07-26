@@ -13,15 +13,28 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core_api.folder_access import ROLE_MEMBER, ROLE_OWNER, user_display_name
 from core_api.models import Company, CompanyMember, User, Workspace, WorkspaceMember
 from core_api.schemas import CompanyMemberOut, CompanyRoleSlug
+from core_api.services.plan_limits import (
+    LIMIT_ALLOW_TEAM_COMPANY,
+    get_plan_limit_value,
+)
 from core_api.services.user_provisioning import COMPANY_KIND_TEAM
 
+# Fallback when ``allow_team_company`` limit row is missing (pre-migration).
 PROFI_PLAN_IDS = frozenset({3, 4, 5})
 ROLE_ADMIN = 3
 
 
-def can_create_team_company(user: User) -> bool:
+async def can_create_team_company(db: AsyncSession, user: User) -> bool:
     """Return True when the user's plan allows creating a team company."""
-    return user.plan_id in PROFI_PLAN_IDS
+    value = await get_plan_limit_value(
+        db,
+        plan_id=user.plan_id,
+        limit_key=LIMIT_ALLOW_TEAM_COMPANY,
+        default=-1,
+    )
+    if value < 0:
+        return user.plan_id in PROFI_PLAN_IDS
+    return value >= 1
 
 
 def company_role_slug(role_id: int) -> CompanyRoleSlug:
@@ -175,7 +188,7 @@ async def create_team_company(
     logo_url: str | None,
 ) -> tuple[Company, Workspace]:
     """Create a team company with default workspace for a PROFI+ user."""
-    if not can_create_team_company(user):
+    if not await can_create_team_company(db, user):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Company creation requires PROFI plan",

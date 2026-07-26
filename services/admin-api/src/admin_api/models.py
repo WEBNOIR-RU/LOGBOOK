@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from admin_api.db import Base
@@ -45,6 +46,26 @@ class Plan(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     slug: Mapped[str] = mapped_column(String(64), nullable=False)
     price_rub_month: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    is_public: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    badge: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    features: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)
+
+
+class PlanLimit(Base):
+    """Numeric limit keyed by plan."""
+
+    __tablename__ = "plan_limits"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    plan_id: Mapped[int] = mapped_column(
+        ForeignKey("plans.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    limit_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    limit_value: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
 class UserSession(Base):

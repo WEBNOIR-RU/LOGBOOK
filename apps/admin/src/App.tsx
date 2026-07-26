@@ -10,6 +10,7 @@ import { DatabasePage } from "./pages/DatabasePage";
 import { FeedbackPage } from "./pages/FeedbackPage";
 import { LoginPage } from "./pages/LoginPage";
 import { SqlPage } from "./pages/SqlPage";
+import { PlansPage } from "./pages/PlansPage";
 import { UsersPage } from "./pages/UsersPage";
 
 function RequireAuth({
@@ -87,6 +88,7 @@ export default function App() {
       >
         <Route index element={<DashboardPage />} />
         <Route path="users" element={<UsersPage />} />
+        <Route path="plans" element={<PlansPage />} />
         <Route path="feedback" element={<FeedbackPage />} />
         <Route path="database" element={<DatabasePage />} />
         <Route path="sql" element={<SqlPage />} />

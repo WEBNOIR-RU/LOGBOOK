@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from sqlalchemy import Boolean, ForeignKey, Integer, String, UniqueConstraint
+from typing import Any
+
+from sqlalchemy import Boolean, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from core_api.db import Base
@@ -19,6 +22,11 @@ class Plan(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     slug: Mapped[str] = mapped_column(String(64), nullable=False)
     price_rub_month: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    is_public: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    badge: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    features: Mapped[list[Any]] = mapped_column(JSONB, nullable=False, default=list)
 
     limits: Mapped[list[PlanLimit]] = relationship(back_populates="plan")
 

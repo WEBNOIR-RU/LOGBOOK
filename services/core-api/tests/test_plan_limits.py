@@ -12,6 +12,7 @@ from fastapi import HTTPException
 from core_api.services.plan_limits import (
     LIMIT_AUDIO_HOURS,
     LIMIT_DOCS_PER_FOLDER,
+    LIMIT_MEETING_DURATION_MINUTES,
     assert_can_create_document,
     month_window_utc,
 )
@@ -102,6 +103,34 @@ async def test_assert_can_create_blocks_audio_hours() -> None:
         )
     assert exc.value.status_code == 402
     assert "лимит аудио" in str(exc.value.detail).lower()
+
+
+@pytest.mark.asyncio
+async def test_assert_can_create_blocks_meeting_duration() -> None:
+    user = SimpleNamespace(id=1, plan_id=1)
+    db = MagicMock()
+    db.execute = AsyncMock(
+        side_effect=[
+            _FakeResult(
+                many=[
+                    (LIMIT_DOCS_PER_FOLDER, 1_000_000),
+                    (LIMIT_AUDIO_HOURS, 100_000),
+                    (LIMIT_MEETING_DURATION_MINUTES, 45),
+                ]
+            ),
+        ]
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        await assert_can_create_document(
+            db,
+            user=user,  # type: ignore[arg-type]
+            workspace_id=10,
+            folder_id=None,
+            new_duration_seconds=46 * 60,
+        )
+    assert exc.value.status_code == 402
+    assert "длительность" in str(exc.value.detail).lower()
 
 
 @pytest.mark.asyncio

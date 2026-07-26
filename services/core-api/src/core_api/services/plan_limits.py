@@ -24,9 +24,29 @@ LIMIT_AUDIO_HOURS = "max_audio_hours_month"
 LIMIT_DOCS_PER_FOLDER = "max_documents_per_folder"
 LIMIT_CHAT_REQUESTS = "max_chat_requests_month"
 LIMIT_FOLDER_CHAT = "max_folder_chat_requests_month"
+LIMIT_MEETING_DURATION_MINUTES = "max_meeting_duration_minutes"
+LIMIT_RETENTION_DAYS = "retention_days"
+LIMIT_ALLOW_TEAM_COMPANY = "allow_team_company"
+
+KNOWN_PLAN_LIMIT_KEYS: frozenset[str] = frozenset(
+    {
+        LIMIT_AUDIO_HOURS,
+        LIMIT_DOCS_PER_FOLDER,
+        LIMIT_CHAT_REQUESTS,
+        LIMIT_FOLDER_CHAT,
+        LIMIT_MEETING_DURATION_MINUTES,
+        LIMIT_RETENTION_DAYS,
+        LIMIT_ALLOW_TEAM_COMPANY,
+    }
+)
 
 # Soft "unlimited" ceiling used in seed data for Profi+.
 _EFFECTIVELY_UNLIMITED = 100_000
+
+
+def is_effectively_unlimited(value: int) -> bool:
+    """Return True when a numeric cap should be treated as unlimited."""
+    return value <= 0 or value >= _EFFECTIVELY_UNLIMITED
 
 
 @dataclass(frozen=True, slots=True)
@@ -188,7 +208,7 @@ async def assert_can_create_document(
     limits = await load_plan_limits(db, plan_id=user.plan_id)
 
     max_docs = int(limits.get(LIMIT_DOCS_PER_FOLDER, 3))
-    if max_docs < _EFFECTIVELY_UNLIMITED:
+    if not is_effectively_unlimited(max_docs):
         current_docs = await count_documents_in_folder(
             db,
             workspace_id=workspace_id,
@@ -204,9 +224,21 @@ async def assert_can_create_document(
                 ),
             )
 
+    max_meeting_minutes = int(limits.get(LIMIT_MEETING_DURATION_MINUTES, 0))
+    if not is_effectively_unlimited(max_meeting_minutes) and new_duration_seconds > 0:
+        max_seconds = max_meeting_minutes * 60
+        if new_duration_seconds > max_seconds:
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail=(
+                    f"Длительность файла превышает лимит тарифа "
+                    f"({max_meeting_minutes} мин на встречу). Обновите тариф."
+                ),
+            )
+
     max_hours = int(limits.get(LIMIT_AUDIO_HOURS, 2))
     limit_seconds = max(0, max_hours) * 3600
-    if limit_seconds > 0 and max_hours < _EFFECTIVELY_UNLIMITED:
+    if limit_seconds > 0 and not is_effectively_unlimited(max_hours):
         used = await used_audio_seconds_this_month(db, user_id=user.id)
         if used + max(0, new_duration_seconds) > limit_seconds:
             used_h = used / 3600
