@@ -444,8 +444,7 @@ function PlansTab({ plan }: { plan: PlanId }) {
           icon="speedometer"
           title={currentPlan.title}
           subtitle={`${currentPlan.priceLabel} · ${currentPlan.description}`}
-          actionLabel="Текущий"
-          actionTone="primary"
+          readOnly
         />
         <ProfileRow
           icon="note_add"
@@ -462,13 +461,14 @@ function PlansTab({ plan }: { plan: PlanId }) {
       </Section>
 
       <Section title="Доступные тарифы">
-        <div className="space-y-2 py-3">
+        <div className="space-y-2 py-3" aria-disabled="true">
           {PLANS.map((item) => {
             const isActive = item.id === plan;
             return (
               <div
                 key={item.id}
-                className={`flex w-full items-start justify-between gap-3 rounded-xl border px-3 py-3 text-left ${
+                aria-current={isActive ? "true" : undefined}
+                className={`pointer-events-none flex w-full items-start justify-between gap-3 rounded-xl border px-3 py-3 text-left select-none ${
                   isActive
                     ? "border-blue-300 bg-blue-50"
                     : "border-border-muted bg-white opacity-80"
@@ -652,7 +652,8 @@ function CompanyTab({
           </p>
           <p className="mt-1 text-[12px] leading-relaxed text-on-surface-variant opacity-70">
             На вашем тарифе можно только присоединиться к компании по
-            приглашению. Обновите тариф до Профи, чтобы создать свою компанию.
+            приглашению. Создание своей компании станет доступно после
+            подключения оплаты и перехода на тариф Профи.
           </p>
         </section>
       )}

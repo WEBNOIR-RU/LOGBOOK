@@ -166,13 +166,13 @@ export function Header({
               type="button"
               onClick={onUpgradePro}
               className="hidden h-7 items-center gap-1 rounded-full bg-primary px-3 text-[10px] font-bold tracking-wide text-on-primary transition-opacity hover:opacity-90 sm:flex min-[1920px]:h-7 min-[1920px]:px-3 min-[1920px]:text-[10px]"
-              title="Обновиться до Pro"
+              title="Смотреть тарифы"
             >
               <Icon
                 name="sparkles"
                 className="text-[11px] min-[1920px]:text-[12px]"
               />
-              <span className="hidden md:inline">Обновиться до PRO</span>
+              <span className="hidden md:inline">Тарифы</span>
             </button>
           )}
 

@@ -8,6 +8,7 @@ import { useAppViewportHeight } from "./hooks/useAppViewportHeight";
 import { useDisableViewportZoom } from "./hooks/useDisableViewportZoom";
 import { usePushNotifications } from "./hooks/usePushNotifications";
 import { usePwaUpdate } from "./hooks/usePwaUpdate";
+import { clearDevServiceWorkers } from "./lib/clearDevServiceWorkers";
 import "./index.css";
 
 function Root() {
@@ -26,8 +27,10 @@ function Root() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <Root />
-  </StrictMode>,
-);
+void clearDevServiceWorkers().finally(() => {
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <Root />
+    </StrictMode>,
+  );
+});
