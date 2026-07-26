@@ -179,8 +179,16 @@ export function Sidebar({
           aria-label="Профиль"
           aria-current={activeNav === "profile" ? "page" : undefined}
         >
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/20 bg-gradient-to-tr from-purple-500 to-indigo-500 text-white shadow-sm">
-            <span className="text-xs font-bold">{initials}</span>
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/20 bg-gradient-to-tr from-purple-500 to-indigo-500 text-white shadow-sm">
+            {user.avatarUrl ? (
+              <img
+                src={user.avatarUrl}
+                alt=""
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <span className="text-xs font-bold">{initials}</span>
+            )}
           </div>
           <div className="flex flex-col overflow-hidden whitespace-nowrap transition-[width,opacity,transform] duration-300 ease-gemini group-data-[collapsed=true]/sidebar:w-0 group-data-[collapsed=true]/sidebar:-translate-x-2 group-data-[collapsed=true]/sidebar:opacity-0">
             <span className="text-[13px] font-normal leading-tight">

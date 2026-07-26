@@ -366,6 +366,13 @@ html.scroll-locked [data-workspace-scroll] {
   line-height: 1;
 }
 
+.lg-switcher__avatar--image {
+  display: block;
+  object-fit: cover;
+  padding: 0;
+  background: transparent;
+}
+
 .lg-switcher__option {
   display: flex;
   justify-content: center;

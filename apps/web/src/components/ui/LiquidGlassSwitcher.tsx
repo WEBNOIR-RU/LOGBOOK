@@ -108,7 +108,15 @@ export function LiquidGlassSwitcher({
             />
             <span className="lg-switcher__icon" aria-hidden="true">
               {option.kind === "avatar" ? (
-                <span className="lg-switcher__avatar">{initials}</span>
+                user.avatarUrl ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt=""
+                    className="lg-switcher__avatar lg-switcher__avatar--image"
+                  />
+                ) : (
+                  <span className="lg-switcher__avatar">{initials}</span>
+                )
               ) : (
                 <Icon name={iconName!} className="text-[18px]" />
               )}
