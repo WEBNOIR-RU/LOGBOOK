@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from "react";
 import type { NavItem, User } from "../../types";
 import { Icon } from "./Icon";
+import { UserAvatar } from "./UserAvatar";
 
 export type GlassNavItem = Extract<
   NavItem,
@@ -21,15 +22,6 @@ const OPTIONS: GlassSwitcherOption[] = [
   { value: "folders", label: "Компания", icon: "domain", kind: "icon" },
   { value: "profile", label: "Профиль", kind: "avatar" },
 ];
-
-function userInitials(name: string) {
-  return name
-    .split(/[\s.]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
-}
 
 interface LiquidGlassSwitcherProps {
   value: GlassNavItem;
@@ -53,7 +45,6 @@ export function LiquidGlassSwitcher({
   const name = useId();
   const rootRef = useRef<HTMLFieldSetElement>(null);
   const [previous, setPrevious] = useState("1");
-  const initials = userInitials(user.fullName || user.name || "U");
 
   const selectedIndex = Math.max(
     0,
@@ -108,15 +99,11 @@ export function LiquidGlassSwitcher({
             />
             <span className="lg-switcher__icon" aria-hidden="true">
               {option.kind === "avatar" ? (
-                user.avatarUrl ? (
-                  <img
-                    src={user.avatarUrl}
-                    alt=""
-                    className="lg-switcher__avatar lg-switcher__avatar--image"
-                  />
-                ) : (
-                  <span className="lg-switcher__avatar">{initials}</span>
-                )
+                <UserAvatar
+                  user={user}
+                  imgClassName="lg-switcher__avatar lg-switcher__avatar--image"
+                  initialsClassName="lg-switcher__avatar"
+                />
               ) : (
                 <Icon name={iconName!} className="text-[18px]" />
               )}

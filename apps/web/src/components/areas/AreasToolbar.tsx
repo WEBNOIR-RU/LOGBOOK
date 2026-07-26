@@ -24,13 +24,21 @@ interface AreasToolbarProps {
 
 function MemberAvatar({ member }: { member: FolderMember }) {
   const initials = getMemberInitials(member.name);
+  const [failed, setFailed] = useState(false);
+  const avatarUrl = member.avatarUrl?.trim() ?? "";
 
-  if (member.avatarUrl) {
+  useEffect(() => {
+    setFailed(false);
+  }, [avatarUrl]);
+
+  if (avatarUrl && !failed) {
     return (
       <img
-        src={member.avatarUrl}
+        src={avatarUrl}
         alt=""
         className="h-8 w-8 shrink-0 rounded-full object-cover"
+        onError={() => setFailed(true)}
+        decoding="async"
       />
     );
   }

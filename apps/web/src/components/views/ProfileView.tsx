@@ -31,6 +31,7 @@ import { AvatarCropModal } from "../profile/AvatarCropModal";
 import { EditEmailModal } from "../profile/EditEmailModal";
 import { EditPersonalDataModal } from "../profile/EditPersonalDataModal";
 import { ActiveSessionsSection } from "../profile/ActiveSessionsSection";
+import { UserAvatar } from "../ui/UserAvatar";
 import { usePushNotificationControls } from "../../hooks/usePushNotifications";
 
 const TAB_EASE = [0.22, 1, 0.36, 1] as const;
@@ -170,15 +171,6 @@ interface ProfileViewProps {
   onOpenCompany?: () => void;
   onCreateCompany?: () => void;
   onUserUpdated?: (user: User) => void;
-}
-
-function userInitials(name: string) {
-  return name
-    .split(/[\s.]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
 }
 
 function normalizePlan(plan: string): PlanId {
@@ -796,11 +788,6 @@ export function ProfileView({
   const [emailInfo, setEmailInfo] = useState<string | null>(null);
   const [devCode, setDevCode] = useState<string | null>(null);
 
-  const initials = useMemo(
-    () => userInitials(user.fullName || user.name),
-    [user.fullName, user.name],
-  );
-
   useEffect(() => {
     let cancelled = false;
 
@@ -1034,15 +1021,10 @@ export function ProfileView({
             title="Изменить фото"
             aria-label="Изменить фото профиля"
           >
-            {user.avatarUrl ? (
-              <img
-                src={user.avatarUrl}
-                alt=""
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <span className="text-lg font-bold">{initials}</span>
-            )}
+            <UserAvatar
+              user={user}
+              initialsClassName="text-lg font-bold"
+            />
             <span className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
               <Icon name="camera" className="text-[18px] text-white" />
             </span>

@@ -153,6 +153,7 @@ def _copy_upstream_headers(upstream: httpx.Response) -> dict[str, str]:
     excluded = {
         "content-encoding",
         "content-length",
+        "content-type",
         "transfer-encoding",
         "connection",
         "set-cookie",
