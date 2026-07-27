@@ -8,6 +8,54 @@ interface PwaUpdateState {
 }
 
 /**
+ * Delete every Cache Storage entry so the next navigation cannot serve a
+ * stale Workbox precache from a previous deploy.
+ */
+async function clearServiceWorkerCaches(): Promise<void> {
+  if (!("caches" in window)) return;
+  const keys = await caches.keys();
+  await Promise.all(keys.map((key) => caches.delete(key)));
+}
+
+/**
+ * Activate a waiting service worker (if any), then resolve once the page
+ * has a new controller — or after a short timeout so we never hang.
+ */
+async function activateWaitingWorker(): Promise<void> {
+  if (!("serviceWorker" in navigator)) return;
+
+  const registration = await navigator.serviceWorker.getRegistration();
+  const waiting = registration?.waiting;
+  if (!waiting) return;
+
+  await new Promise<void>((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      navigator.serviceWorker.removeEventListener("controllerchange", onChange);
+      resolve();
+    };
+
+    const onChange = () => {
+      finish();
+    };
+
+    navigator.serviceWorker.addEventListener("controllerchange", onChange);
+    waiting.postMessage({ type: "SKIP_WAITING" });
+    window.setTimeout(finish, 2_000);
+  });
+}
+
+/**
+ * Hard navigation that bypasses bfcache and picks up a fresh index.html.
+ * Query-string busting is avoided so React Router paths stay clean.
+ */
+function hardReload(): void {
+  window.location.reload();
+}
+
+/**
  * Track service-worker updates and expose an explicit reload action for PWAs.
  *
  * `useRegisterSW` returns React state tuples — destructure them; do not
@@ -44,11 +92,21 @@ export function usePwaUpdate(): PwaUpdateState {
       setNeedRefresh(false);
     },
     updateApp: async () => {
+      setNeedRefresh(false);
       try {
-        await updateServiceWorker(true);
+        // 1) Drop precached shells/assets from previous deploys.
+        await clearServiceWorkerCaches();
+        // 2) Promote waiting SW without the plugin's own reload (we reload once below).
+        await activateWaitingWorker();
+        try {
+          await updateServiceWorker(false);
+        } catch {
+          // Registration may already be gone; hard reload still applies the update.
+        }
+        // 3) Wipe again in case activation briefly re-seeded an old cache.
+        await clearServiceWorkerCaches();
       } finally {
-        // If nothing was waiting, still drop the banner so it cannot stick.
-        setNeedRefresh(false);
+        hardReload();
       }
     },
   };
