@@ -5,6 +5,9 @@ import type { ApiUsage } from "./api";
 
 export type PlanTier = "FREE" | "START" | "PROFI" | "BUSINESS";
 
+/** Temporarily off while company creation is being redesigned. */
+export const TEAM_COMPANY_CREATION_ENABLED = false;
+
 export interface PlanLimits {
   audioHours: number;
   documentsPerFolder: number;
@@ -39,6 +42,7 @@ export function getPlanLimits(plan: string): PlanLimits {
 }
 
 export function canCreateTeamCompany(plan: string): boolean {
+  if (!TEAM_COMPANY_CREATION_ENABLED) return false;
   const normalized = plan.trim().toUpperCase();
   return (
     normalized === "PROFI" ||

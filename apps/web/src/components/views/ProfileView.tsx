@@ -648,12 +648,11 @@ function CompanyTab({
       {!hasTeamCompany && !canCreate && (
         <section className="rounded-2xl border border-border-muted bg-white/70 px-4 py-4">
           <p className="text-[13px] font-bold text-on-surface">
-            Создание компании недоступно
+            Создание компании временно недоступно
           </p>
           <p className="mt-1 text-[12px] leading-relaxed text-on-surface-variant opacity-70">
-            На вашем тарифе можно только присоединиться к компании по
-            приглашению. Создание своей компании станет доступно после
-            подключения оплаты и перехода на тариф Профи.
+            Мы дорабатываем корпоративное пространство. Пока можно только
+            присоединиться к компании по приглашению.
           </p>
         </section>
       )}

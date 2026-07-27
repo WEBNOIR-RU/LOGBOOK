@@ -23,9 +23,18 @@ from core_api.services.user_provisioning import COMPANY_KIND_TEAM
 PROFI_PLAN_IDS = frozenset({3, 4, 5})
 ROLE_ADMIN = 3
 
+# Temporarily off while the company product model is being redesigned.
+TEAM_COMPANY_CREATION_ENABLED = False
+TEAM_COMPANY_CREATION_DISABLED_DETAIL = (
+    "Создание компаний временно недоступно — мы дорабатываем это решение. "
+    "Присоединиться по приглашению по-прежнему можно."
+)
+
 
 async def can_create_team_company(db: AsyncSession, user: User) -> bool:
     """Return True when the user's plan allows creating a team company."""
+    if not TEAM_COMPANY_CREATION_ENABLED:
+        return False
     value = await get_plan_limit_value(
         db,
         plan_id=user.plan_id,
@@ -188,6 +197,11 @@ async def create_team_company(
     logo_url: str | None,
 ) -> tuple[Company, Workspace]:
     """Create a team company with default workspace for a PROFI+ user."""
+    if not TEAM_COMPANY_CREATION_ENABLED:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=TEAM_COMPANY_CREATION_DISABLED_DETAIL,
+        )
     if not await can_create_team_company(db, user):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

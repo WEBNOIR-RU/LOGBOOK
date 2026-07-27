@@ -15,6 +15,7 @@ from core_api.auth.deps import get_current_user
 from core_api.db import get_db
 from core_api.folder_access import ROLE_OWNER
 from core_api.main import app
+from core_api.services import company_service
 from core_api.services.company_service import (
     can_create_team_company,
     slugify_company_name,
@@ -144,8 +145,11 @@ def _mock_db(*, execute_results: list[_FakeResult] | None = None) -> MagicMock:
 
 
 @pytest.mark.asyncio
-async def test_can_create_team_company_falls_back_to_plan_ids() -> None:
+async def test_can_create_team_company_falls_back_to_plan_ids(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Missing allow_team_company limit uses legacy PROFI plan ids."""
+    monkeypatch.setattr(company_service, "TEAM_COMPANY_CREATION_ENABLED", True)
     db = MagicMock()
     db.execute = AsyncMock(return_value=_FakeResult(one=None))
 
@@ -154,6 +158,17 @@ async def test_can_create_team_company_falls_back_to_plan_ids() -> None:
     assert await can_create_team_company(db, _user(plan_id=3)) is True
     assert await can_create_team_company(db, _user(plan_id=4)) is True
     assert await can_create_team_company(db, _user(plan_id=5)) is True
+
+
+@pytest.mark.asyncio
+async def test_can_create_team_company_globally_disabled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(company_service, "TEAM_COMPANY_CREATION_ENABLED", False)
+    db = MagicMock()
+    db.execute = AsyncMock(return_value=_FakeResult(one=None))
+    assert await can_create_team_company(db, _user(plan_id=3)) is False
+    assert await can_create_team_company(db, _user(plan_id=5)) is False
 
 
 def test_slugify_company_name() -> None:
@@ -222,7 +237,34 @@ async def test_get_my_team_company_found(client: AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
-async def test_create_company_forbidden_for_free_plan(client: AsyncClient) -> None:
+async def test_create_company_temporarily_disabled(client: AsyncClient) -> None:
+    me = _user(plan_id=3)
+
+    async def _current() -> SimpleNamespace:
+        return me
+
+    db = _mock_db(execute_results=[])
+
+    async def _get_db() -> AsyncIterator[MagicMock]:
+        yield db
+
+    app.dependency_overrides[get_current_user] = _current
+    app.dependency_overrides[get_db] = _get_db
+
+    response = await client.post(
+        "/api/v1/companies",
+        json={"name": "New Team"},
+    )
+    assert response.status_code == 503
+    assert "временно" in response.json()["detail"].lower()
+
+
+@pytest.mark.asyncio
+async def test_create_company_forbidden_for_free_plan(
+    client: AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(company_service, "TEAM_COMPANY_CREATION_ENABLED", True)
     me = _user(plan_id=1)
 
     async def _current() -> SimpleNamespace:
@@ -245,7 +287,11 @@ async def test_create_company_forbidden_for_free_plan(client: AsyncClient) -> No
 
 
 @pytest.mark.asyncio
-async def test_create_company_conflict_when_already_member(client: AsyncClient) -> None:
+async def test_create_company_conflict_when_already_member(
+    client: AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(company_service, "TEAM_COMPANY_CREATION_ENABLED", True)
     me = _user(plan_id=3)
 
     async def _current() -> SimpleNamespace:
