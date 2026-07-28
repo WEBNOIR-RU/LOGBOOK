@@ -32,6 +32,7 @@ const PLAN_ICONS: Record<PricingPlan['id'], LucideIcon> = {
 
 export function PricingCard({ plan, index, className, compact = false }: PricingCardProps) {
   const Icon = PLAN_ICONS[plan.id] ?? Gift
+  const isClickable = Boolean(plan.href)
 
   return (
     <article
@@ -39,6 +40,7 @@ export function PricingCard({ plan, index, className, compact = false }: Pricing
         'pricing-card gsap-pricing-card relative flex flex-col h-full rounded-card bg-surface-white',
         compact ? 'p-5 md:p-6' : 'p-6 md:p-8',
         plan.highlighted && 'pricing-card--highlighted xl:-translate-y-2 z-[1]',
+        isClickable && 'pricing-card--clickable',
         className,
       )}
     >
@@ -86,8 +88,9 @@ export function PricingCard({ plan, index, className, compact = false }: Pricing
             href={plan.href}
             className={cn(
               buttonVariants({ variant: plan.highlighted ? 'primary' : 'secondary' }),
-              'w-full justify-center no-underline gsap-press-btn mt-auto',
+              'pricing-card-link w-full justify-center no-underline gsap-press-btn mt-auto',
             )}
+            aria-label={`${plan.cta}: ${plan.name}`}
           >
             {plan.cta}
           </a>

@@ -7,6 +7,27 @@
   will-change: transform;
 }
 
+/* Stretched link: whole card is the hit target, CTA stays visual only */
+.pricing-card--clickable {
+  cursor: pointer;
+}
+
+.pricing-card-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+.pricing-card-link:focus {
+  outline: none;
+}
+
+.pricing-card--clickable:has(.pricing-card-link:focus-visible) {
+  outline: 2px solid var(--color-text-accent, #0066ff);
+  outline-offset: 3px;
+}
+
 .pricing-card::before {
   content: '';
   position: absolute;
