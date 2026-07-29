@@ -1,10 +1,13 @@
-import { Button } from '@/components/ui/button'
+import { ArrowUpRight } from 'lucide-react'
+
+import { buttonVariants } from '@/components/ui/button'
 import { BentoCard } from '@/components/ds/BentoCard'
-import { IconButton } from '@/components/ds/IconButton'
 import { ImageBlock, USE_CASE_ICONS, UseCaseCard } from '@/components/ds/InfoRow'
 import { SectionDivider, SectionLabel } from '@/components/ds/SectionDecor'
 import { Heading, Text } from '@/components/ds/Typography'
+import { APP_URLS } from '@/lib/app-urls'
 import { MEDIA } from '@/lib/media'
+import { cn } from '@/lib/utils'
 
 const PROBLEMS = [
   'Заметки остаются в чатах',
@@ -94,10 +97,25 @@ export function BentoSection({ bentoRef }: BentoSectionProps) {
           <div className="flex justify-between items-start gap-4 mb-2">
             <span className="text-4xl font-serif text-white/80 leading-none select-none">"</span>
             <div className="flex items-center gap-2 shrink-0">
-              <Button variant="outline-light" className="!text-xs !py-1.5 !px-3">
-                Подробнее
-              </Button>
-              <IconButton variant="dark" className="!w-8 !h-8" />
+              <a
+                href={APP_URLS.workspace}
+                className={cn(
+                  buttonVariants({ variant: 'outline-light' }),
+                  '!text-xs !py-1.5 !px-3 no-underline',
+                )}
+              >
+                Проверить
+              </a>
+              <a
+                href={APP_URLS.workspace}
+                aria-label="Открыть приложение ЛОГБУК"
+                className={cn(
+                  'inline-flex w-8 h-8 items-center justify-center rounded-full border-none',
+                  'bg-surface-dark text-text-inverse shadow-clay-dark no-underline gsap-press-btn',
+                )}
+              >
+                <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={2} />
+              </a>
             </div>
           </div>
           <Heading as="h2" id="solution-heading" className="mb-3 normal-case">
