@@ -544,6 +544,18 @@ export function AreasToolbar({
               <span className="hidden md:inline">Поделиться</span>
             </button>
           )}
+          {onEditFolder && selectedArea.origin !== "invited" && (
+            <button
+              type="button"
+              onClick={onEditFolder}
+              title={`Редактировать «${selectedArea.title}»`}
+              aria-label={`Редактировать «${selectedArea.title}»`}
+              className="hidden h-8 w-8 items-center justify-center rounded-full border border-border-muted bg-white text-on-surface transition-colors hover:bg-surface-container md:flex md:h-8 md:w-auto md:gap-1 md:px-2.5 md:text-[10px] md:font-bold min-[1920px]:md:h-9 min-[1920px]:md:px-3 min-[1920px]:md:text-[11px]"
+            >
+              <Icon name="pencil" className="text-[14px]" />
+              <span className="hidden md:inline">Редактировать</span>
+            </button>
+          )}
         </div>
       )}
 

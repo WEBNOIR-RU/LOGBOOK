@@ -185,6 +185,7 @@ function AppLayout() {
   const [rootDropActive, setRootDropActive] = useState(false);
   const [folderDropId, setFolderDropId] = useState<string | null>(null);
   const [isEditFolderOpen, setIsEditFolderOpen] = useState(false);
+  const [editingAreaId, setEditingAreaId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
   const [areasCreateAction, setAreasCreateAction] = useState<
@@ -558,11 +559,13 @@ function AppLayout() {
     if (archiveLoadState !== "ready") return;
     if (!selectedAreaId) {
       setIsEditFolderOpen(false);
+      setEditingAreaId(null);
       return;
     }
     const exists = areasList.some((area) => area.id === selectedAreaId);
     if (!exists) {
       setIsEditFolderOpen(false);
+      setEditingAreaId(null);
       navigate("/", { replace: true });
     }
   }, [archiveLoadState, areasList, navigate, selectedAreaId]);
@@ -1231,10 +1234,11 @@ function AppLayout() {
 
   const handleUpdateFolder = useCallback(
     (payload: { title: string; subtitle: string; coverUrl: string }) => {
-      if (!selectedAreaId) return;
+      const targetId = editingAreaId ?? selectedAreaId;
+      if (!targetId) return;
       setAreasList((current) =>
         current.map((area) =>
-          area.id === selectedAreaId
+          area.id === targetId
             ? {
                 ...area,
                 title: payload.title,
@@ -1245,14 +1249,22 @@ function AppLayout() {
         ),
       );
       setIsEditFolderOpen(false);
+      setEditingAreaId(null);
       setToastMessage("Папка обновлена");
     },
-    [selectedAreaId],
+    [editingAreaId, selectedAreaId],
   );
 
+  const openEditFolder = useCallback((areaId: string) => {
+    setEditingAreaId(areaId);
+    setIsEditFolderOpen(true);
+  }, []);
+
   const editingArea = useMemo(
-    () => areas.find((area) => area.id === selectedAreaId) ?? null,
-    [areas, selectedAreaId],
+    () =>
+      areas.find((area) => area.id === (editingAreaId ?? selectedAreaId)) ??
+      null,
+    [areas, editingAreaId, selectedAreaId],
   );
 
   const handleFolderFilterChange = useCallback(
@@ -1943,7 +1955,7 @@ function AppLayout() {
             onDeleteFolder={handleDeleteFolder}
             onShareFolder={handleShareFolder}
             onRemoveMember={handleRemoveMember}
-            onEditFolder={() => setIsEditFolderOpen(true)}
+            onEditFolder={openEditFolder}
             onAddFile={handleAddFile}
             onDeleteFile={handleDeleteFile}
             onMoveFile={handleMoveFile}
@@ -2282,7 +2294,10 @@ function AppLayout() {
       <EditFolderModal
         open={isEditFolderOpen}
         area={editingArea}
-        onClose={() => setIsEditFolderOpen(false)}
+        onClose={() => {
+          setIsEditFolderOpen(false);
+          setEditingAreaId(null);
+        }}
         onSave={handleUpdateFolder}
       />
       {toastMessage && (

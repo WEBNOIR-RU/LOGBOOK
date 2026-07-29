@@ -403,6 +403,14 @@ export function AreasView({
           onSelect: () => onTogglePinFolder(area.id),
         },
       ];
+      if (onEditFolder && area.origin !== "invited") {
+        items.push({
+          id: "edit-folder",
+          label: "Редактировать",
+          icon: "pencil",
+          onSelect: () => onEditFolder(area.id),
+        });
+      }
       if (area.origin !== "invited") {
         items.push({
           id: "share-folder",
@@ -506,6 +514,7 @@ export function AreasView({
     areas,
     contextMenu,
     onAreaSelect,
+    onEditFolder,
     onMoveFile,
     onOpenDocument,
     onTogglePinDocument,
