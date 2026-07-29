@@ -70,6 +70,7 @@ _TEXTS: dict[str, dict[str, str]] = {
             "**Отчёт:**\n{report}\n\n[Открыть в LogBook]({url})"
         ),
         "ready_long": ("**{title}**\n\n[Открыть в LogBook]({url})"),
+        "ready_caption": "{title}\n{url}",
         "token_expired": (
             "**Сессия истекла.**\n"
             "Если Telegram всё ещё привязан — отправь сообщение снова."
@@ -144,6 +145,7 @@ _TEXTS: dict[str, dict[str, str]] = {
             "**Report:**\n{report}\n\n[Open in LogBook]({url})"
         ),
         "ready_long": ("**{title}**\n\n[Open in LogBook]({url})"),
+        "ready_caption": "{title}\n{url}",
         "token_expired": (
             "**Session expired.**\nIf Telegram is still linked — send a message again."
         ),

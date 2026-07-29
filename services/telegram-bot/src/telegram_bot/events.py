@@ -52,6 +52,15 @@ class DocumentTracker:
         """Stop tracking a document."""
         self._pending.pop(doc_id, None)
 
+    def take(self, doc_id: int) -> dict[str, Any] | None:
+        """Atomically claim a pending document for delivery.
+
+        Returns ``None`` if the document was already claimed/removed — used to
+        prevent duplicate Telegram messages when multiple ``*.done`` events
+        arrive close together.
+        """
+        return self._pending.pop(doc_id, None)
+
     @property
     def pending_count(self) -> int:
         return len(self._pending)

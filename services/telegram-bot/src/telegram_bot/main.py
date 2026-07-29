@@ -230,51 +230,50 @@ async def _on_document_ready(
     if t_status not in ("succeeded", "ready") or r_status not in ("ready",):
         return  # not ready yet
 
-    # Document is ready — build message
+    # Claim delivery slot before any await — avoids duplicate sends when both
+    # transcription.done and report.done fire while the doc is already ready.
+    claimed = tracker.take(doc_id)
+    if claimed is None:
+        _logger.info("document_already_claimed doc_id=%s", doc_id)
+        return
+
     transcript_text = str(transcription.get("text") or "")
     report_md = str(report.get("content_markdown") or "")
     duration = info.get("duration", 999)
 
     settings: Settings = _app.state.settings
     public_url = f"{settings.public_app_url}/workspace/{ws_id}/document/{doc_id}"
+    caption = t("ready_caption", lang, title=title, url=public_url)
 
-    # For short recordings include transcript + report in caption
-    if duration < 300 and transcript_text:
-        short_transcript = transcript_text[:900] + (
-            "..." if len(transcript_text) > 900 else ""
-        )
-        short_report = report_md[:900] + ("..." if len(report_md) > 900 else "")
-        text = t(
-            "ready",
-            lang,
-            title=title,
-            transcript=short_transcript,
-            report=short_report,
-            url=public_url,
-        )
-    else:
-        text = t("ready_long", lang, title=title, url=public_url)
-
-    # Send result to user
     try:
-        await bot.send_message(chat_id, text)
-
-        # For long recordings — send transcript + report as files
-        if transcript_text and duration >= 300:
-            await bot.app.bot.send_document(
-                chat_id=chat_id,
-                document=utf8_text_input_file(
-                    transcript_text,
-                    f"{title}_transcript.txt",
-                ),
-            )
-
         if report_md:
             await bot.app.bot.send_document(
                 chat_id=chat_id,
                 document=utf8_text_input_file(
                     report_md,
                     f"{title}_report.md",
+                ),
+                caption=caption[:1024],
+            )
+        elif transcript_text and duration >= 300:
+            await bot.app.bot.send_document(
+                chat_id=chat_id,
+                document=utf8_text_input_file(
+                    transcript_text,
+                    f"{title}_transcript.txt",
+                ),
+                caption=caption[:1024],
+            )
+        else:
+            # No report yet as file — fall back to a short link-only message.
+            await bot.send_message(chat_id, caption)
+
+        if report_md and transcript_text and duration >= 300:
+            await bot.app.bot.send_document(
+                chat_id=chat_id,
+                document=utf8_text_input_file(
+                    transcript_text,
+                    f"{title}_transcript.txt",
                 ),
             )
 
@@ -285,8 +284,8 @@ async def _on_document_ready(
             doc_id,
             chat_id,
         )
-
-    tracker.remove(doc_id)
+        # Re-queue so fallback poll can retry.
+        tracker.add(doc_id, claimed)
 
 
 app = FastAPI(title="LOGBOOK telegram-bot", version="0.2.0", lifespan=lifespan)

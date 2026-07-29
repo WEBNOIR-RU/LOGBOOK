@@ -68,6 +68,20 @@ async def test_document_tracker_accepts_string_document_id() -> None:
 
 
 @pytest.mark.asyncio
+async def test_document_tracker_take_claims_once() -> None:
+    topology = MagicMock()
+    tracker = DocumentTracker(topology, on_ready=AsyncMock())
+    tracker.add(5, {"chat_id": 10, "title": "A"})
+
+    first = tracker.take(5)
+    second = tracker.take(5)
+
+    assert first == {"chat_id": 10, "title": "A"}
+    assert second is None
+    assert tracker.pending_count == 0
+
+
+@pytest.mark.asyncio
 async def test_document_tracker_handles_failed_event() -> None:
     topology = MagicMock()
     on_ready = AsyncMock()
