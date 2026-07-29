@@ -19,6 +19,7 @@ from telegram_bot.events import DocumentTracker
 from telegram_bot.handler import make_handler, set_send_message_impl
 from telegram_bot.sessions import UserSessions
 from telegram_bot.settings import Settings, get_settings
+from telegram_bot.utf8_document import utf8_text_input_file
 
 logger = logging.getLogger("telegram-bot")
 
@@ -260,42 +261,22 @@ async def _on_document_ready(
 
         # For long recordings — send transcript + report as files
         if transcript_text and duration >= 300:
-            import os
-            import tempfile
-
-            with tempfile.NamedTemporaryFile(
-                mode="w", suffix=".txt", delete=False, encoding="utf-8"
-            ) as f:
-                f.write(transcript_text)
-                transcript_path = f.name
-            try:
-                with open(transcript_path, "rb") as doc_file:
-                    await bot.app.bot.send_document(
-                        chat_id=chat_id,
-                        document=doc_file,
-                        filename=f"{title}_transcript.txt",
-                    )
-            finally:
-                os.unlink(transcript_path)
+            await bot.app.bot.send_document(
+                chat_id=chat_id,
+                document=utf8_text_input_file(
+                    transcript_text,
+                    f"{title}_transcript.txt",
+                ),
+            )
 
         if report_md:
-            import os
-            import tempfile
-
-            with tempfile.NamedTemporaryFile(
-                mode="w", suffix=".md", delete=False, encoding="utf-8"
-            ) as f:
-                f.write(report_md)
-                report_path = f.name
-            try:
-                with open(report_path, "rb") as doc_file:
-                    await bot.app.bot.send_document(
-                        chat_id=chat_id,
-                        document=doc_file,
-                        filename=f"{title}_report.md",
-                    )
-            finally:
-                os.unlink(report_path)
+            await bot.app.bot.send_document(
+                chat_id=chat_id,
+                document=utf8_text_input_file(
+                    report_md,
+                    f"{title}_report.md",
+                ),
+            )
 
         _logger.info("document_delivered doc_id=%s chat_id=%s", doc_id, chat_id)
     except Exception:
