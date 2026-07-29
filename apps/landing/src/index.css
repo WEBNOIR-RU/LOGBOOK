@@ -1,6 +1,6 @@
 @import 'tailwindcss';
-@import '@fontsource/cousine/cyrillic-400.css';
-@import '@fontsource/cousine/cyrillic-700.css';
+@import '@fontsource/cousine/400.css';
+@import '@fontsource/cousine/700.css';
 @import './styles/tokens.css';
 @import './styles/typography.css';
 @import './styles/clay.css';
@@ -26,6 +26,7 @@
     color: var(--text-primary);
     overflow-x: hidden;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   .page-shell {

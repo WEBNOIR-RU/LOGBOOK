@@ -6,6 +6,7 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
+        sans: ['Cousine', 'monospace'],
         mono: ['Cousine', 'monospace'],
       },
       colors: {
