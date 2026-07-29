@@ -2217,6 +2217,7 @@ function AppLayout() {
         }
         onCreateFolder={() => setAreasCreateAction("folder")}
         onAddFile={() => setAreasCreateAction("file")}
+        hidden={mobilePanelOpen}
       />
 
       {showMobileChatFab && !mobilePanelOpen && (

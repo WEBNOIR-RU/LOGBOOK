@@ -16,6 +16,8 @@ interface MobileBottomNavProps {
   createMode?: boolean;
   onCreateFolder?: () => void;
   onAddFile?: () => void;
+  /** Full-screen overlay (AI chat sheet) — dock must not sit above the keyboard */
+  hidden?: boolean;
 }
 
 function CreateActionSheet({
@@ -159,6 +161,7 @@ export function MobileBottomNav({
   createMode = false,
   onCreateFolder,
   onAddFile,
+  hidden = false,
 }: MobileBottomNavProps) {
   const [createOpen, setCreateOpen] = useState(false);
   const prevNavRef = useRef(activeNav);
@@ -166,6 +169,10 @@ export function MobileBottomNav({
   useEffect(() => {
     if (!createMode) setCreateOpen(false);
   }, [createMode]);
+
+  useEffect(() => {
+    if (hidden) setCreateOpen(false);
+  }, [hidden]);
 
   useEffect(() => {
     prevNavRef.current = activeNav;
@@ -185,10 +192,15 @@ export function MobileBottomNav({
     onNavChange(next);
   };
 
+  if (hidden) {
+    return null;
+  }
+
   return (
     <>
       <nav
         aria-label="Основная навигация"
+        data-mobile-bottom-nav
         className="safe-x pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center px-3 pt-2 md:hidden"
         style={{
           paddingBottom: "max(0.5rem, env(safe-area-inset-bottom, 0px))",

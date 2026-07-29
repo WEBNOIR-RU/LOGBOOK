@@ -164,6 +164,11 @@ html.scroll-locked [data-workspace-scroll] {
       var(--keyboard-inset, 0px)
     );
   }
+
+  /* Soft keyboard open: hide fixed mobile dock so inputs sit on the keyboard. */
+  html[data-keyboard-open="true"] [data-mobile-bottom-nav] {
+    display: none !important;
+  }
 }
 
 @media (hover: none) {

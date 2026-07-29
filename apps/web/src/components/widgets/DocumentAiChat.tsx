@@ -553,8 +553,11 @@ export function DocumentAiChat({
         style={
           flush
             ? {
+                // Sheet already uses --app-height (visual viewport). Extra
+                // --keyboard-inset would lift the composer and leave a gap
+                // where the mobile dock can peek above the keyboard.
                 paddingBottom:
-                  "max(0.5rem, env(safe-area-inset-bottom, 0px), var(--keyboard-inset, 0px))",
+                  "max(0.5rem, env(safe-area-inset-bottom, 0px))",
               }
             : undefined
         }
