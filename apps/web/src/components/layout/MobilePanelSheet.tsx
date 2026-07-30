@@ -56,8 +56,12 @@ export function MobilePanelSheet({
 
   return createPortal(
     <div
-      className="fixed inset-x-0 top-0 z-[60] h-[var(--app-height)] lg:hidden"
+      className="fixed inset-x-0 z-[60] lg:hidden"
       role="presentation"
+      style={{
+        top: "var(--app-offset-top, 0px)",
+        height: "var(--app-height)",
+      }}
     >
       <div
         role="dialog"

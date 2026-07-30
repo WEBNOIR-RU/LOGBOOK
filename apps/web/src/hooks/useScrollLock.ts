@@ -1,9 +1,13 @@
 import { useEffect } from "react";
 
 let lockCount = 0;
-const lockedScrollables = new Map<HTMLElement, { overflow: string; overflowY: string }>();
+const lockedScrollables = new Map<
+  HTMLElement,
+  { overflow: string; overflowY: string }
+>();
 
-function isInsideScrollExempt(target: EventTarget | null): boolean {
+/** True when the event target is inside a scroll-exempt overlay (dialog/sheet/menu). */
+export function isInsideScrollExempt(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
   return Boolean(
     target.closest(
@@ -34,11 +38,8 @@ function collectScrollables(): HTMLElement[] {
     ].join(","),
   );
   return Array.from(nodes).filter((el) => {
-    if (
-      el.closest(
-        '[role="dialog"], [role="menu"], [data-scroll-lock-exempt]',
-      )
-    ) {
+    // Never lock scroll containers inside dialogs/sheets — chat list must stay live.
+    if (isInsideScrollExempt(el)) {
       return false;
     }
     const style = window.getComputedStyle(el);
@@ -96,6 +97,7 @@ function releaseScrollLock() {
 /**
  * Locks page/app scroll while overlays (modals, sheets) are open.
  * Uses a ref-count so nested dialogs stay locked until the last one closes.
+ * Chat / sheet lists marked with role=dialog or data-scroll-lock-exempt stay scrollable.
  */
 export function useScrollLock(locked: boolean): void {
   useEffect(() => {

@@ -548,19 +548,8 @@ export function DocumentAiChat({
       <div
         className={[
           "shrink-0 bg-gradient-to-t from-surface-panel via-surface-panel to-transparent",
-          flush ? "px-2.5 pt-1.5" : "px-3 pb-3 pt-2",
+          flush ? "chat-flush-composer px-2.5 pt-1.5" : "px-3 pb-3 pt-2",
         ].join(" ")}
-        style={
-          flush
-            ? {
-                // Sheet already uses --app-height (visual viewport). Extra
-                // --keyboard-inset would lift the composer and leave a gap
-                // where the mobile dock can peek above the keyboard.
-                paddingBottom:
-                  "max(0.5rem, env(safe-area-inset-bottom, 0px))",
-              }
-            : undefined
-        }
       >
         {!hasConversation && (
           <div className="no-scrollbar mb-2 flex gap-1.5 overflow-x-auto pb-0.5">
@@ -615,7 +604,7 @@ export function DocumentAiChat({
               }}
               rows={1}
               placeholder="Спросите по отчёту или записи…"
-              className="max-h-28 min-h-[36px] flex-1 resize-none bg-transparent px-1 py-2 text-[12px] leading-relaxed outline-none placeholder:text-on-surface/35"
+              className="max-h-28 min-h-[36px] flex-1 resize-none bg-transparent px-1 py-2 text-base leading-relaxed outline-none placeholder:text-on-surface/35 md:text-[12px]"
             />
             <button
               type="submit"

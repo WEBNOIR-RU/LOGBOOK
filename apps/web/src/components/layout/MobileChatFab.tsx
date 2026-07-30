@@ -8,7 +8,7 @@ interface MobileChatFabProps {
 
 /**
  * Floating chat button above the mobile bottom nav.
- * Visible only on small screens (md:hidden).
+ * Visible only below the desktop right panel breakpoint (`lg:hidden`).
  */
 export function MobileChatFab({
   onClick,
@@ -19,7 +19,7 @@ export function MobileChatFab({
       type="button"
       onClick={onClick}
       aria-label="Открыть ИИ-чат"
-      className="fixed z-[45] flex h-14 w-14 items-center justify-center rounded-full bg-[#2563eb] text-white shadow-[0_8px_24px_rgba(37,99,235,0.35)] transition-[transform,box-shadow] active:scale-95 md:hidden"
+      className="fixed z-[45] flex h-14 w-14 items-center justify-center rounded-full bg-[#2563eb] text-white shadow-[0_8px_24px_rgba(37,99,235,0.35)] transition-[transform,box-shadow] active:scale-95 lg:hidden"
       style={{
         right: "max(1rem, env(safe-area-inset-right))",
         bottom:

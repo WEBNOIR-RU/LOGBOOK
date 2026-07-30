@@ -1881,8 +1881,9 @@ function AppLayout() {
     }
   }, [rightPanelVariant]);
 
-  /** FAB только для ИИ-чата (файл/папка), не для календаря и обзора */
-  const showMobileChatFab = rightPanelVariant === "document";
+  /** FAB для ИИ-чата (файл/папка) и календаря на <lg */
+  const showMobileChatFab =
+    rightPanelVariant === "document" || rightPanelVariant === "calendar";
 
   useEffect(() => {
     setMobilePanelOpen(false);

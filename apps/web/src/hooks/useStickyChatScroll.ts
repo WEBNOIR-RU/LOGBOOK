@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useRef } from "react";
 
-const NEAR_BOTTOM_PX = 48;
+import {
+  isNearBottom,
+  NEAR_BOTTOM_PX,
+  shouldUnstickOnUserIntent,
+} from "../lib/stickyChatScroll";
 
 /**
- * Автоскролл чата: прилипает к низу через ResizeObserver по контенту,
- * а не на каждый символ печати. Wheel/touch сразу отключают прилипание.
+ * Автоскролл чата: прилипает к низу через ResizeObserver по контенту
+ * и по высоте списка (сжатие клавиатуры), а не на каждый символ печати.
  *
- * Хуки стабильны: 4×useRef + 4×useCallback + 1×useEffect.
+ * Touch/wheel отключают прилипание только если пользователь ушёл
+ * дальше NEAR_BOTTOM_PX от низа.
  */
 export function useStickyChatScroll() {
   const listRef = useRef<HTMLDivElement>(null);
@@ -21,28 +26,48 @@ export function useStickyChatScroll() {
     el.scrollTop = el.scrollHeight;
   }, []);
 
+  const scheduleScrollToBottom = useCallback(() => {
+    if (!stickToBottomRef.current) return;
+    if (rafRef.current) return;
+    rafRef.current = window.requestAnimationFrame(() => {
+      rafRef.current = 0;
+      scrollToBottomNow();
+    });
+  }, [scrollToBottomNow]);
+
   const scrollToBottom = useCallback(
     (force = false) => {
       if (force) stickToBottomRef.current = true;
       if (!force && !stickToBottomRef.current) return;
-
-      if (rafRef.current) return;
-      rafRef.current = window.requestAnimationFrame(() => {
-        rafRef.current = 0;
-        scrollToBottomNow();
-      });
+      scheduleScrollToBottom();
     },
-    [scrollToBottomNow],
+    [scheduleScrollToBottom],
   );
 
   const handleScroll = useCallback(() => {
     const el = listRef.current;
     if (!el) return;
-    const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
-    stickToBottomRef.current = distance <= NEAR_BOTTOM_PX;
+    stickToBottomRef.current = isNearBottom(
+      el.scrollHeight,
+      el.scrollTop,
+      el.clientHeight,
+      NEAR_BOTTOM_PX,
+    );
   }, []);
 
   const handleUserScrollIntent = useCallback(() => {
+    const el = listRef.current;
+    if (!el) return;
+    if (
+      !shouldUnstickOnUserIntent(
+        el.scrollHeight,
+        el.scrollTop,
+        el.clientHeight,
+        NEAR_BOTTOM_PX,
+      )
+    ) {
+      return;
+    }
     stickToBottomRef.current = false;
     if (rafRef.current) {
       window.cancelAnimationFrame(rafRef.current);
@@ -55,19 +80,17 @@ export function useStickyChatScroll() {
   }, []);
 
   useEffect(() => {
-    const node = contentRef.current;
-    if (!node) return;
+    const content = contentRef.current;
+    const list = listRef.current;
+    if (!content && !list) return;
 
     const observer = new ResizeObserver(() => {
-      if (!stickToBottomRef.current) return;
-      if (rafRef.current) return;
-      rafRef.current = window.requestAnimationFrame(() => {
-        rafRef.current = 0;
-        scrollToBottomNow();
-      });
+      scheduleScrollToBottom();
     });
 
-    observer.observe(node);
+    if (content) observer.observe(content);
+    if (list) observer.observe(list);
+
     return () => {
       observer.disconnect();
       if (rafRef.current) {
@@ -75,7 +98,7 @@ export function useStickyChatScroll() {
         rafRef.current = 0;
       }
     };
-  }, [scrollToBottomNow]);
+  }, [scheduleScrollToBottom]);
 
   return {
     listRef,

@@ -110,6 +110,7 @@ html.scroll-locked [data-workspace-scroll] {
 :root {
   /* Overridden by useAppViewportHeight when visualViewport differs. */
   --app-height: 100dvh;
+  --app-offset-top: 0px;
   --keyboard-inset: 0px;
   --mobile-dock-clearance: calc(5rem + env(safe-area-inset-bottom, 0px));
 }
@@ -168,6 +169,18 @@ html.scroll-locked [data-workspace-scroll] {
   /* Soft keyboard open: hide fixed mobile dock so inputs sit on the keyboard. */
   html[data-keyboard-open="true"] [data-mobile-bottom-nav] {
     display: none !important;
+  }
+
+  /*
+   * Flush chat composer: keep home-indicator padding when keyboard is closed.
+   * When keyboard is open, drop safe-area so we don't leave a strip above it.
+   */
+  .chat-flush-composer {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
+  }
+
+  html[data-keyboard-open="true"] .chat-flush-composer {
+    padding-bottom: 0.5rem;
   }
 }
 
