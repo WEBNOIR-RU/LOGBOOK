@@ -17,6 +17,7 @@ from logbook_common.logging import configure_logging
 from logbook_common.messaging import BrokerTopology, start_events_consumer
 from sqlalchemy import text
 
+from core_api.api import announcements as announcement_routes
 from core_api.api import auth as auth_routes
 from core_api.api import calendar as calendar_routes
 from core_api.api import chat as chat_routes
@@ -119,6 +120,7 @@ api.include_router(chat_routes.router)
 api.include_router(survey_routes.router)
 api.include_router(notification_routes.router)
 api.include_router(plan_routes.router)
+api.include_router(announcement_routes.router)
 api.include_router(company_routes.router)
 api.include_router(event_routes.router)
 

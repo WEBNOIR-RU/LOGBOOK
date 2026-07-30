@@ -14,10 +14,10 @@ export interface PlanLimits {
 }
 
 const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
-  FREE: { audioHours: 2, documentsPerFolder: 3 },
-  START: { audioHours: 10, documentsPerFolder: 5 },
-  PROFI: { audioHours: 30, documentsPerFolder: 1_000_000 },
-  BUSINESS: { audioHours: 100, documentsPerFolder: 1_000_000 },
+  FREE: { audioHours: 3, documentsPerFolder: 3 },
+  START: { audioHours: 25, documentsPerFolder: 5 },
+  PROFI: { audioHours: 1_000_000, documentsPerFolder: 1_000_000 },
+  BUSINESS: { audioHours: 1_000_000, documentsPerFolder: 1_000_000 },
 };
 
 export function normalizePlanTier(plan: string): PlanTier {

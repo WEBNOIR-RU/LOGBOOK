@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-
 import { AdminLayout } from "./components/AdminLayout";
 import { api, type Me } from "./lib/api";
 import { clearTokens, bootstrapAdminSession, isLoggedIn } from "./lib/auth";
+import { AnnouncementsPage } from "./pages/AnnouncementsPage";
 import { AuditPage } from "./pages/AuditPage";
 import { BackupsPage } from "./pages/BackupsPage";
 import { DashboardPage } from "./pages/DashboardPage";
@@ -89,6 +90,7 @@ export default function App() {
         <Route index element={<DashboardPage />} />
         <Route path="users" element={<UsersPage />} />
         <Route path="plans" element={<PlansPage />} />
+        <Route path="announcements" element={<AnnouncementsPage />} />
         <Route path="feedback" element={<FeedbackPage />} />
         <Route path="database" element={<DatabasePage />} />
         <Route path="sql" element={<SqlPage />} />

@@ -42,6 +42,7 @@ interface RightPanelProps {
   /** inline — desktop sidebar column; sheet — full-width mobile bottom sheet */
   layout?: "inline" | "sheet";
   onCloseSheet?: () => void;
+  usage?: import("../../lib/api").ApiUsage | null;
 }
 
 const panelTransition = {
@@ -76,6 +77,7 @@ export function RightPanel({
   onUpdateDocumentReport,
   layout = "inline",
   onCloseSheet,
+  usage = null,
 }: RightPanelProps) {
   const isCalendar = variant === "calendar";
   const isDocument = variant === "document";
@@ -122,6 +124,7 @@ export function RightPanel({
             onDeleteEvent={onDeleteCalendarEvent ?? (() => undefined)}
             flush={isSheet}
             onClose={isSheet ? onCloseSheet : undefined}
+            usage={usage}
           />
         </div>
       ) : isDocument ? (
@@ -142,6 +145,7 @@ export function RightPanel({
             onUpdateReport={onUpdateDocumentReport}
             flush={isSheet}
             onClose={isSheet ? onCloseSheet : undefined}
+            usage={usage}
           />
         </div>
       ) : (

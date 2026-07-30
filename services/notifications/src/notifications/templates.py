@@ -226,3 +226,60 @@ def render_company_invite_email(
             body_html=body,
         ),
     )
+
+
+def render_quota_limit_email(*, title: str, body: str, app_url: str) -> tuple[str, str, str]:
+    """Email when a Free user hits a monthly quota."""
+    subject = title.strip() or "Лимит тарифа исчерпан"
+    text_body = body.strip() or "Вы достигли лимита бесплатного тарифа."
+    text = f"{subject}\n\n{text_body}\n\nТарифы: {app_url.rstrip('/')}/profile/plans\n"
+    html_body = f"""
+      <div style="font-size:11px;font-weight:700;letter-spacing:0.12em;
+                  text-transform:uppercase;color:#4c4546;margin-bottom:12px;">
+        Лимиты
+      </div>
+      <h1 style="margin:0 0 16px;font-size:24px;font-weight:700;line-height:1.25;
+                 color:#1b1b1b;">
+        {escape(subject)}
+      </h1>
+      <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#4c4546;">
+        {escape(text_body)}
+      </p>
+      {_btn_primary(f"{app_url.rstrip('/')}/profile/plans", "Смотреть тарифы")}
+    """
+    return (
+        subject,
+        text,
+        _shell(title=subject, preheader=text_body[:120], body_html=html_body),
+    )
+
+
+def render_plan_expiring_email(
+    *,
+    title: str,
+    body: str,
+    app_url: str,
+) -> tuple[str, str, str]:
+    """Email before paid plan period ends (not for owner)."""
+    subject = title.strip() or "Подписка скоро закончится"
+    text_body = body.strip() or "Продлите подписку, чтобы сохранить доступ."
+    text = f"{subject}\n\n{text_body}\n\nТарифы: {app_url.rstrip('/')}/profile/plans\n"
+    html_body = f"""
+      <div style="font-size:11px;font-weight:700;letter-spacing:0.12em;
+                  text-transform:uppercase;color:#4c4546;margin-bottom:12px;">
+        Подписка
+      </div>
+      <h1 style="margin:0 0 16px;font-size:24px;font-weight:700;line-height:1.25;
+                 color:#1b1b1b;">
+        {escape(subject)}
+      </h1>
+      <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#4c4546;">
+        {escape(text_body)}
+      </p>
+      {_btn_primary(f"{app_url.rstrip('/')}/profile/plans", "Продлить подписку")}
+    """
+    return (
+        subject,
+        text,
+        _shell(title=subject, preheader=text_body[:120], body_html=html_body),
+    )

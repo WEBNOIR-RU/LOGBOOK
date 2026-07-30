@@ -92,6 +92,25 @@ async def chat_history(
     )
 
 
+@router.delete("/history", status_code=status.HTTP_200_OK)
+async def chat_history_clear(
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    workspace_id: Annotated[int, Query()],
+    scope_type: Annotated[str, Query()],
+    scope_id: Annotated[int, Query()],
+) -> dict[str, int]:
+    """Clear the current user's chat history for a scope."""
+    deleted = await chat_service.clear_scope_history(
+        db,
+        user=user,
+        workspace_id=workspace_id,
+        scope_type=scope_type,
+        scope_id=scope_id,
+    )
+    return {"deleted": deleted}
+
+
 @router.put("/messages/{message_id}/reaction", response_model=ChatReactionResponse)
 async def chat_reaction(
     message_id: int,

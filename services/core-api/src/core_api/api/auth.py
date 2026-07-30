@@ -573,9 +573,11 @@ async def me_usage(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> UsageResponse:
     """Return audio-hour and document usage against the user's plan limits."""
+    from core_api.services.billing_alerts import maybe_notify_plan_expiring
     from core_api.services.plan_limits import get_usage_snapshot, usage_snapshot_dict
 
     snapshot = await get_usage_snapshot(db, user=user)
+    await maybe_notify_plan_expiring(db, user=user, snapshot=snapshot)
     return UsageResponse.model_validate(usage_snapshot_dict(snapshot))
 
 

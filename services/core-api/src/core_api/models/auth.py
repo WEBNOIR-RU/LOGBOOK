@@ -50,6 +50,10 @@ class User(Base):
         nullable=False,
         default=1,
     )
+    plan_period_end_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
     marketing_opt_in: Mapped[bool] = mapped_column(Boolean, nullable=False)
     terms_accepted_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),

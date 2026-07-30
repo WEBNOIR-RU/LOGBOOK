@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -271,6 +271,8 @@ async def complete_scope_chat(
     history: list[dict[str, str]],
 ) -> dict[str, Any]:
     """Persist user+assistant messages and return both rows."""
+    from core_api.services.plan_limits import assert_can_chat
+
     canonical_workspace_id = await _assert_scope_access(
         db,
         user=user,
@@ -278,6 +280,7 @@ async def complete_scope_chat(
         scope_type=scope_type,
         scope_id=scope_id,
     )
+    await assert_can_chat(db, user=user, scope_type=scope_type)
 
     system_prompt = await _build_system_prompt(
         db,
@@ -385,6 +388,43 @@ async def list_scope_history(
         )
         for row in rows
     ]
+
+
+async def clear_scope_history(
+    db: AsyncSession,
+    *,
+    user: User,
+    workspace_id: int,
+    scope_type: str,
+    scope_id: int,
+) -> int:
+    """Delete the current user's chat messages (and reactions) for a scope.
+
+    Returns the number of deleted messages.
+    """
+    canonical_workspace_id = await _assert_scope_access(
+        db,
+        user=user,
+        workspace_id=workspace_id,
+        scope_type=scope_type,
+        scope_id=scope_id,
+    )
+    result = await db.execute(
+        select(ChatMessage.id).where(
+            ChatMessage.workspace_id == canonical_workspace_id,
+            ChatMessage.scope_type == scope_type,
+            ChatMessage.scope_id == scope_id,
+            ChatMessage.user_id == user.id,
+        )
+    )
+    ids = [int(row[0]) for row in result.all()]
+    if not ids:
+        return 0
+
+    await db.execute(delete(ChatReaction).where(ChatReaction.message_id.in_(ids)))
+    await db.execute(delete(ChatMessage).where(ChatMessage.id.in_(ids)))
+    await db.commit()
+    return len(ids)
 
 
 async def set_message_reaction(

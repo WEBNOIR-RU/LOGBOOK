@@ -16,6 +16,7 @@ from logbook_common.logging import configure_logging
 from sqlalchemy import text
 
 from admin_api.api import analytics as analytics_routes
+from admin_api.api import announcements as announcement_routes
 from admin_api.api import audit as audit_routes
 from admin_api.api import auth as auth_routes
 from admin_api.api import backups as backups_routes
@@ -99,6 +100,7 @@ api = APIRouter(prefix="/api/v1/admin")
 api.include_router(auth_routes.router)
 api.include_router(users_routes.router)
 api.include_router(plans_routes.router)
+api.include_router(announcement_routes.router)
 api.include_router(analytics_routes.router)
 api.include_router(feedback_routes.router)
 api.include_router(system_routes.router)

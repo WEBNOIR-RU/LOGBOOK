@@ -25,6 +25,8 @@ from notifications.templates import (
     render_company_invite_email,
     render_folder_invite_email,
     render_otp_email,
+    render_plan_expiring_email,
+    render_quota_limit_email,
 )
 
 logger = logging.getLogger("notifications.handler")
@@ -89,6 +91,18 @@ async def _deliver_invite_email(
             company_name=company_name,
             accept_url=accept_url,
             decline_url=decline_url,
+        )
+    elif kind == "quota_limit_hit":
+        subject, text, html = render_quota_limit_email(
+            title=str(payload.get("title") or "Лимит тарифа исчерпан"),
+            body=str(payload.get("body") or ""),
+            app_url=settings.public_app_url,
+        )
+    elif kind == "plan_expiring":
+        subject, text, html = render_plan_expiring_email(
+            title=str(payload.get("title") or "Подписка скоро закончится"),
+            body=str(payload.get("body") or ""),
+            app_url=settings.public_app_url,
         )
     else:
         logger.info("invite_email_skipped reason=unsupported_kind kind=%s", kind)

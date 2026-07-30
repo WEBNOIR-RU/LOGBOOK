@@ -80,6 +80,12 @@ export interface ApiUsage {
   limit_audio_seconds: number;
   document_count: number;
   limits: Record<string, number>;
+  used_chat_requests?: number;
+  limit_chat_requests?: number;
+  period_start?: string;
+  period_end?: string;
+  plan_period_end_at?: string | null;
+  plan_expiring_soon?: boolean;
 }
 
 export interface ApiWorkspace {
@@ -814,6 +820,21 @@ export function fetchChatHistory(params: {
   return apiFetch<{ messages: ApiChatMessage[] }>(`/api/v1/chat/history?${qs}`);
 }
 
+export function clearChatHistory(params: {
+  workspace_id: number;
+  scope_type: ChatScopeType;
+  scope_id: number;
+}): Promise<{ deleted: number }> {
+  const qs = new URLSearchParams({
+    workspace_id: String(params.workspace_id),
+    scope_type: params.scope_type,
+    scope_id: String(params.scope_id),
+  });
+  return apiFetch<{ deleted: number }>(`/api/v1/chat/history?${qs}`, {
+    method: "DELETE",
+  });
+}
+
 export function setChatReaction(
   messageId: number,
   reaction: "up" | "down" | null,
@@ -831,5 +852,23 @@ export function submitProductSurvey(payload: {
   return apiFetch("/api/v1/surveys/product", {
     method: "POST",
     body: JSON.stringify(payload),
+  });
+}
+
+export interface WorkspaceAnnouncement {
+  id: number;
+  title: string;
+  body: string;
+  severity: string;
+  created_at: string;
+}
+
+export function fetchActiveAnnouncements(): Promise<WorkspaceAnnouncement[]> {
+  return apiFetch<WorkspaceAnnouncement[]>("/api/v1/announcements/active");
+}
+
+export function dismissAnnouncement(announcementId: number): Promise<void> {
+  return apiFetch<void>(`/api/v1/announcements/${announcementId}/dismiss`, {
+    method: "POST",
   });
 }

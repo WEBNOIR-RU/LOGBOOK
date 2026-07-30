@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, EmailStr, Field
 
@@ -477,3 +477,39 @@ class PlanPatchRequest(BaseModel):
     badge: str | None = Field(default=None, max_length=64)
     features: list[str] | None = None
     limits: dict[str, int] | None = None
+
+
+class AnnouncementItem(BaseModel):
+    """Workspace announcement for admin CRUD."""
+
+    id: int
+    title: str
+    body: str
+    severity: Literal["info", "warning", "critical"] = "info"
+    is_active: bool = True
+    created_at: datetime
+    updated_at: datetime
+
+
+class AnnouncementListResponse(BaseModel):
+    """List of workspace announcements."""
+
+    items: list[AnnouncementItem]
+
+
+class AnnouncementUpsertRequest(BaseModel):
+    """Create announcement payload."""
+
+    title: str = Field(min_length=1, max_length=200)
+    body: str = Field(min_length=1, max_length=4000)
+    severity: Literal["info", "warning", "critical"] = "info"
+    is_active: bool = True
+
+
+class AnnouncementPatchRequest(BaseModel):
+    """Partial announcement update."""
+
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    body: str | None = Field(default=None, min_length=1, max_length=4000)
+    severity: Literal["info", "warning", "critical"] | None = None
+    is_active: bool | None = None

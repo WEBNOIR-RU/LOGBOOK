@@ -1,13 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
+  clearChatHistory,
   completeChat,
+  fetchChatHistory,
   setChatReaction,
+  type ApiUsage,
   type ChatScopeType,
 } from "../../lib/api";
 import { usePersistedChatMessages } from "../../hooks/usePersistedChatMessages";
 import { useStickyChatScroll } from "../../hooks/useStickyChatScroll";
-import { loadChatHistory, type ChatMessage } from "../../lib/chatStorage";
+import {
+  formatChatUsageLabel,
+  mapApiChatMessages,
+} from "../../lib/chatHelpers";
+import { saveChatHistory, type ChatMessage } from "../../lib/chatStorage";
 import { processDocumentAiMessage } from "../../lib/documentAi";
 import type { Document } from "../../types";
 import { Icon } from "../ui/Icon";
@@ -27,6 +34,7 @@ interface DocumentAiChatProps {
   /** Без рамки и внешних отступов — на весь экран в mobile sheet */
   flush?: boolean;
   onClose?: () => void;
+  usage?: ApiUsage | null;
 }
 
 const FILE_SUGGESTIONS = [
@@ -101,6 +109,7 @@ export function DocumentAiChat({
   onUpdateReport,
   flush = false,
   onClose,
+  usage = null,
 }: DocumentAiChatProps) {
   const [messages, setMessages] = usePersistedChatMessages(historyKey);
   const [draft, setDraft] = useState("");
@@ -108,6 +117,8 @@ export function DocumentAiChat({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [typedIds, setTypedIds] = useState<Record<string, true>>({});
   const [sendError, setSendError] = useState<string | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [hydrating, setHydrating] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const documentsRef = useRef(documents);
   const {
@@ -138,29 +149,101 @@ export function DocumentAiChat({
       : folderTitle
         ? `Папка · ${folderTitle}`
         : "Папка";
+  const usageLabel = formatChatUsageLabel(usage);
 
   useEffect(() => {
     setDraft("");
     setIsThinking(false);
     setSendError(null);
+    setMenuOpen(false);
     unlockStick();
     if (!historyKey) {
       setTypedIds({});
       return;
     }
-    const loaded = loadChatHistory(historyKey);
-    setTypedIds(
-      Object.fromEntries(
-        loaded
-          .filter((message) => message.role === "assistant")
-          .map((message) => [message.id, true] as const),
-      ),
-    );
-  }, [historyKey, unlockStick]);
+
+    let cancelled = false;
+
+    const markTypedFrom = (loaded: ChatMessage[]) => {
+      setTypedIds(
+        Object.fromEntries(
+          loaded
+            .filter((message) => message.role === "assistant")
+            .map((message) => [message.id, true] as const),
+        ),
+      );
+    };
+
+    if (!llmEnabled || workspaceId == null || !chatScopeType || chatScopeId == null) {
+      markTypedFrom(messages);
+      return;
+    }
+
+    setHydrating(true);
+    void fetchChatHistory({
+      workspace_id: workspaceId,
+      scope_type: chatScopeType,
+      scope_id: chatScopeId,
+    })
+      .then((result) => {
+        if (cancelled) return;
+        const mapped = mapApiChatMessages(result.messages);
+        setMessages(mapped);
+        if (historyKey) saveChatHistory(historyKey, mapped);
+        markTypedFrom(mapped);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        markTypedFrom(messages);
+      })
+      .finally(() => {
+        if (!cancelled) setHydrating(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+    // Intentionally re-hydrate when scope identity changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- messages bootstrap only
+  }, [
+    historyKey,
+    unlockStick,
+    llmEnabled,
+    workspaceId,
+    chatScopeType,
+    chatScopeId,
+    setMessages,
+  ]);
 
   useEffect(() => {
     scrollToBottom();
   }, [messages, isThinking, scrollToBottom]);
+
+  const clearHistory = async () => {
+    setMenuOpen(false);
+    if (
+      !window.confirm(
+        "Очистить историю этого чата? Сообщения удалятся на всех устройствах.",
+      )
+    ) {
+      return;
+    }
+    if (llmEnabled && workspaceId != null && chatScopeType && chatScopeId != null) {
+      try {
+        await clearChatHistory({
+          workspace_id: workspaceId,
+          scope_type: chatScopeType,
+          scope_id: chatScopeId,
+        });
+      } catch {
+        setSendError("Не удалось очистить историю на сервере");
+        return;
+      }
+    }
+    setMessages([]);
+    if (historyKey) saveChatHistory(historyKey, []);
+    setTypedIds({});
+  };
 
   const markTyped = useCallback((id: string) => {
     setTypedIds((current) =>
@@ -352,29 +435,50 @@ export function DocumentAiChat({
             <p className="truncate text-[10px] font-medium text-on-surface-variant opacity-55">
               {subtitle}
               {llmEnabled ? " · LLM" : ""}
+              {hydrating ? " · …" : ""}
             </p>
+            {usageLabel ? (
+              <p className="mt-0.5 truncate text-[9px] font-medium text-on-surface-variant/70">
+                {usageLabel}
+              </p>
+            ) : null}
           </div>
         </div>
-        {onClose ? (
+        <div className="relative flex shrink-0 items-center gap-1">
+          {onClose ? (
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container"
+              aria-label="Закрыть"
+              title="Закрыть"
+            >
+              <Icon name="close" className="text-[16px]" />
+            </button>
+          ) : null}
           <button
             type="button"
-            onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container"
-            aria-label="Закрыть"
-            title="Закрыть"
-          >
-            <Icon name="close" className="text-[16px]" />
-          </button>
-        ) : (
-          <button
-            type="button"
+            onClick={() => setMenuOpen((open) => !open)}
             className="flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container"
             aria-label="Ещё"
             title="Ещё"
+            aria-expanded={menuOpen}
           >
             <Icon name="more_vert" className="text-[16px]" />
           </button>
-        )}
+          {menuOpen ? (
+            <div className="absolute right-0 top-9 z-20 min-w-[180px] rounded-xl border border-border-muted bg-white py-1 shadow-lg">
+              <button
+                type="button"
+                onClick={() => void clearHistory()}
+                className="flex w-full items-center gap-2 px-3 py-2 text-left text-[12px] font-medium text-on-surface transition-colors hover:bg-surface-container"
+              >
+                <Icon name="delete" className="text-[14px]" />
+                Очистить историю
+              </button>
+            </div>
+          ) : null}
+        </div>
       </header>
 
       <div

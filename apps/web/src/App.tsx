@@ -37,6 +37,7 @@ import { MobileChatFab } from "./components/layout/MobileChatFab";
 import { MobilePanelSheet } from "./components/layout/MobilePanelSheet";
 import { RightPanel } from "./components/layout/RightPanel";
 import { Sidebar } from "./components/layout/Sidebar";
+import { WorkspaceAnnouncementBanner } from "./components/widgets/WorkspaceAnnouncementBanner";
 import { EditFolderModal } from "./components/areas/EditFolderModal";
 import { TopRootDropOverlay } from "./components/areas/TopRootDropOverlay";
 import { CompanyView } from "./components/views/CompanyView";
@@ -1823,8 +1824,31 @@ function AppLayout() {
   }, [workspaceId]);
 
   const documentChatApi = useMemo(() => {
-    if (workspaceId == null || activeNav !== "areas") {
-      return { scopeType: null as "document" | "folder" | null, scopeId: null as number | null };
+    if (workspaceId == null && activeNav === "areas") {
+      return {
+        scopeType: null as "document" | "folder" | null,
+        scopeId: null as number | null,
+      };
+    }
+    if (activeNav === "folders") {
+      if (selectedCompanyDocumentId) {
+        const id = Number(selectedCompanyDocumentId);
+        return {
+          scopeType: Number.isFinite(id) ? ("document" as const) : null,
+          scopeId: Number.isFinite(id) ? id : null,
+        };
+      }
+      if (selectedCompanyFolderId) {
+        const id = Number(selectedCompanyFolderId);
+        return {
+          scopeType: Number.isFinite(id) ? ("folder" as const) : null,
+          scopeId: Number.isFinite(id) ? id : null,
+        };
+      }
+      return { scopeType: null, scopeId: null };
+    }
+    if (activeNav !== "areas") {
+      return { scopeType: null, scopeId: null };
     }
     if (selectedDocumentId) {
       const id = Number(selectedDocumentId);
@@ -1841,10 +1865,26 @@ function AppLayout() {
       };
     }
     return { scopeType: null, scopeId: null };
-  }, [workspaceId, activeNav, selectedDocumentId, selectedAreaId]);
+  }, [
+    workspaceId,
+    activeNav,
+    selectedDocumentId,
+    selectedAreaId,
+    selectedCompanyDocumentId,
+    selectedCompanyFolderId,
+  ]);
 
   /** Prefer entity workspace (invited folders live in the owner's workspace). */
   const documentChatWorkspaceId = useMemo(() => {
+    if (activeNav === "folders") {
+      if (selectedCompanyDocumentId) {
+        const doc = companyDocumentsList.find(
+          (item) => item.id === selectedCompanyDocumentId,
+        );
+        if (doc?.workspaceId != null) return doc.workspaceId;
+      }
+      return teamCompany?.workspace_id ?? null;
+    }
     if (activeNav !== "areas") return null;
     if (selectedDocumentId) {
       const doc = documentsList.find((item) => item.id === selectedDocumentId);
@@ -1863,9 +1903,12 @@ function AppLayout() {
     activeNav,
     selectedDocumentId,
     selectedAreaId,
+    selectedCompanyDocumentId,
     documentsList,
+    companyDocumentsList,
     areas,
     workspaceId,
+    teamCompany?.workspace_id,
   ]);
 
   const mobilePanelTitle = useMemo(() => {
@@ -2108,6 +2151,7 @@ function AppLayout() {
               void reloadTeamCompany();
             }}
           />
+          <WorkspaceAnnouncementBanner />
           <div className="flex min-h-0 flex-1 overflow-hidden">
             <div className="relative h-full min-h-0 w-full min-w-0 overflow-hidden lg:w-[72%] lg:shrink-0 min-[1800px]:lg:w-[68%]">
               <TopRootDropOverlay
@@ -2203,6 +2247,7 @@ function AppLayout() {
                     ? handleUpdateCompanyDocumentReport
                     : handleUpdateDocumentReport
                 }
+                usage={usageMeters}
               />
             </div>
           </div>
@@ -2290,6 +2335,7 @@ function AppLayout() {
               ? handleUpdateCompanyDocumentReport
               : handleUpdateDocumentReport
           }
+          usage={usageMeters}
         />
       </MobilePanelSheet>
 

@@ -93,11 +93,12 @@ const PLANS: {
   title: string;
   priceLabel: string;
   priceRubMonth: number;
-  audioHours: number;
+  /** null = без ограничений */
+  audioHours: number | null;
   /** null = без ограничений */
   protocolsPerFolder: number | null;
-  questionsPerMeeting: number;
-  questionsPerFolder: number;
+  questionsPerMeeting: number | null;
+  questionsPerFolder: number | null;
   description: string;
 }[] = [
   {
@@ -105,10 +106,10 @@ const PLANS: {
     title: "Free",
     priceLabel: "0 ₽",
     priceRubMonth: 0,
-    audioHours: 2,
+    audioHours: 3,
     protocolsPerFolder: 3,
-    questionsPerMeeting: 5,
-    questionsPerFolder: 3,
+    questionsPerMeeting: 30,
+    questionsPerFolder: 10,
     description: "Базовый тариф для знакомства с сервисом",
   },
   {
@@ -116,10 +117,10 @@ const PLANS: {
     title: "Старт",
     priceLabel: "990 ₽/мес",
     priceRubMonth: 990,
-    audioHours: 10,
+    audioHours: 25,
     protocolsPerFolder: 5,
-    questionsPerMeeting: 30,
-    questionsPerFolder: 10,
+    questionsPerMeeting: 200,
+    questionsPerFolder: 50,
     description: "Для регулярных встреч и отчётов",
   },
   {
@@ -127,10 +128,10 @@ const PLANS: {
     title: "Профи",
     priceLabel: "2 990 ₽/мес",
     priceRubMonth: 2990,
-    audioHours: 30,
+    audioHours: null,
     protocolsPerFolder: null,
-    questionsPerMeeting: 90,
-    questionsPerFolder: 20,
+    questionsPerMeeting: null,
+    questionsPerFolder: null,
     description: "Оплата только за часы аудио, без лимита файлов в папках",
   },
 ];
@@ -141,7 +142,8 @@ const PLAN_FEATURES: {
 }[] = [
   {
     label: "Часов аудио",
-    format: (plan) => String(plan.audioHours),
+    format: (plan) =>
+      plan.audioHours == null ? "без ограничений" : String(plan.audioHours),
   },
   {
     label: "Файлов в папке (макс.)",
@@ -152,11 +154,17 @@ const PLAN_FEATURES: {
   },
   {
     label: "Вопросов по встрече",
-    format: (plan) => String(plan.questionsPerMeeting),
+    format: (plan) =>
+      plan.questionsPerMeeting == null
+        ? "без ограничений"
+        : String(plan.questionsPerMeeting),
   },
   {
     label: "Вопросов по папке",
-    format: (plan) => String(plan.questionsPerFolder),
+    format: (plan) =>
+      plan.questionsPerFolder == null
+        ? "без ограничений"
+        : String(plan.questionsPerFolder),
   },
 ];
 

@@ -107,6 +107,12 @@ class UsageResponse(BaseModel):
     limit_audio_seconds: int
     document_count: int
     limits: dict[str, int]
+    used_chat_requests: int = 0
+    limit_chat_requests: int = 0
+    period_start: datetime | None = None
+    period_end: datetime | None = None
+    plan_period_end_at: datetime | None = None
+    plan_expiring_soon: bool = False
 
 
 class VkStartRequest(BaseModel):

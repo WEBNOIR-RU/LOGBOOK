@@ -4,17 +4,22 @@ from __future__ import annotations
 
 from datetime import datetime
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from fastapi import HTTPException
 
 from core_api.services.plan_limits import (
     LIMIT_AUDIO_HOURS,
+    LIMIT_CHAT_REQUESTS,
     LIMIT_DOCS_PER_FOLDER,
     LIMIT_MEETING_DURATION_MINUTES,
+    PlanUsageSnapshot,
+    assert_can_chat,
     assert_can_create_document,
+    is_owner_plan,
     month_window_utc,
+    usage_snapshot_dict,
 )
 
 
@@ -28,6 +33,37 @@ def test_month_window_utc_december() -> None:
     start, end = month_window_utc(datetime(2026, 12, 31, 23, 59, 59))
     assert start == datetime(2026, 12, 1, 0, 0, 0)
     assert end == datetime(2027, 1, 1, 0, 0, 0)
+
+
+def test_is_owner_plan() -> None:
+    assert is_owner_plan(plan_id=5) is True
+    assert is_owner_plan(plan_slug="owner") is True
+    assert is_owner_plan(plan_id=1, plan_slug="free") is False
+
+
+def test_usage_snapshot_dict_includes_period_and_chat() -> None:
+    snap = PlanUsageSnapshot(
+        plan_id=1,
+        plan_slug="free",
+        plan_title="Free",
+        used_audio_seconds=10,
+        limit_audio_seconds=10800,
+        document_count=2,
+        limits={},
+        used_chat_requests=3,
+        limit_chat_requests=30,
+        period_start=datetime(2026, 7, 1),
+        period_end=datetime(2026, 8, 1),
+        plan_period_end_at=None,
+        plan_expiring_soon=False,
+    )
+    data = usage_snapshot_dict(snap)
+    assert data["used_chat_requests"] == 3
+    assert data["limit_chat_requests"] == 30
+    assert data["period_start"] == datetime(2026, 7, 1)
+    assert data["period_end"] == datetime(2026, 8, 1)
+    assert data["plan_period_end_at"] is None
+    assert data["plan_expiring_soon"] is False
 
 
 class _FakeResult:
@@ -51,14 +87,12 @@ async def test_assert_can_create_blocks_folder_doc_limit() -> None:
     db = MagicMock()
     db.execute = AsyncMock(
         side_effect=[
-            # load_plan_limits
             _FakeResult(
                 many=[
                     (LIMIT_DOCS_PER_FOLDER, 3),
                     (LIMIT_AUDIO_HOURS, 2),
                 ]
             ),
-            # count_documents_in_folder
             _FakeResult(one=3),
         ]
     )
@@ -77,9 +111,8 @@ async def test_assert_can_create_blocks_folder_doc_limit() -> None:
 
 @pytest.mark.asyncio
 async def test_assert_can_create_blocks_audio_hours() -> None:
-    user = SimpleNamespace(id=1, plan_id=1)
+    user = SimpleNamespace(id=1, plan_id=1, email="u@example.com")
     db = MagicMock()
-    # 2h limit; already used 7000s (~1.94h); new file 600s → over
     db.execute = AsyncMock(
         side_effect=[
             _FakeResult(
@@ -88,12 +121,17 @@ async def test_assert_can_create_blocks_audio_hours() -> None:
                     (LIMIT_AUDIO_HOURS, 2),
                 ]
             ),
-            # used_audio_seconds_this_month rows
             _FakeResult(many=[(7000, None)]),
         ]
     )
 
-    with pytest.raises(HTTPException) as exc:
+    with (
+        patch(
+            "core_api.services.billing_alerts.maybe_notify_quota_limit_hit",
+            new=AsyncMock(),
+        ),
+        pytest.raises(HTTPException) as exc,
+    ):
         await assert_can_create_document(
             db,
             user=user,  # type: ignore[arg-type]
@@ -145,8 +183,8 @@ async def test_assert_can_create_allows_within_limits() -> None:
                     (LIMIT_AUDIO_HOURS, 2),
                 ]
             ),
-            _FakeResult(one=1),  # folder docs
-            _FakeResult(many=[(100, None)]),  # used audio
+            _FakeResult(one=1),
+            _FakeResult(many=[(100, None)]),
         ]
     )
 
@@ -157,3 +195,38 @@ async def test_assert_can_create_allows_within_limits() -> None:
         folder_id=5,
         new_duration_seconds=60,
     )
+
+
+@pytest.mark.asyncio
+async def test_assert_can_chat_blocks_monthly_cap() -> None:
+    user = SimpleNamespace(id=1, plan_id=1, email="u@example.com")
+    db = MagicMock()
+    db.execute = AsyncMock(
+        side_effect=[
+            _FakeResult(many=[(LIMIT_CHAT_REQUESTS, 30)]),
+            _FakeResult(one=30),
+        ]
+    )
+    with (
+        patch(
+            "core_api.services.billing_alerts.maybe_notify_quota_limit_hit",
+            new=AsyncMock(),
+        ),
+        pytest.raises(HTTPException) as exc,
+    ):
+        await assert_can_chat(db, user=user, scope_type="document")  # type: ignore[arg-type]
+    assert exc.value.status_code == 402
+    assert "чат" in str(exc.value.detail).lower()
+
+
+@pytest.mark.asyncio
+async def test_assert_can_chat_allows_under_cap() -> None:
+    user = SimpleNamespace(id=1, plan_id=1, email="u@example.com")
+    db = MagicMock()
+    db.execute = AsyncMock(
+        side_effect=[
+            _FakeResult(many=[(LIMIT_CHAT_REQUESTS, 30)]),
+            _FakeResult(one=5),
+        ]
+    )
+    await assert_can_chat(db, user=user, scope_type="document")  # type: ignore[arg-type]
