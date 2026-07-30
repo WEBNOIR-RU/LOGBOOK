@@ -43,6 +43,7 @@ async def list_active_announcements(
         select(WorkspaceAnnouncement)
         .where(
             WorkspaceAnnouncement.is_active.is_(True),
+            WorkspaceAnnouncement.deliver_banner.is_(True),
             ~dismissed,
         )
         .order_by(WorkspaceAnnouncement.created_at.desc())

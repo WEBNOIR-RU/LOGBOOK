@@ -328,3 +328,60 @@ async def test_move_document_folder_invitee_forbidden(client: AsyncClient) -> No
     )
     assert response.status_code == 404
     db.commit.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_rename_document_title(client: AsyncClient) -> None:
+    owner = _user()
+    document = _document(folder_id=None, title="Старое имя")
+
+    async def _current() -> SimpleNamespace:
+        return owner
+
+    # load doc → ws member → (write) ws member → pins
+    db = _mock_db(
+        execute_results=[
+            _FakeResult(one=document),
+            _FakeResult(one=owner.id),
+            _FakeResult(one=owner.id),
+            _FakeResult(many=[]),
+        ]
+    )
+
+    async def _get_db() -> AsyncIterator[MagicMock]:
+        yield db
+
+    app.dependency_overrides[get_current_user] = _current
+    app.dependency_overrides[get_db] = _get_db
+
+    response = await client.patch(
+        "/api/v1/documents/77",
+        json={"title": "  Новое имя  "},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["title"] == "Новое имя"
+    assert document.title == "Новое имя"
+    assert document.folder_id is None
+    db.commit.assert_awaited()
+
+
+@pytest.mark.asyncio
+async def test_rename_document_empty_body_rejected(client: AsyncClient) -> None:
+    owner = _user()
+    document = _document()
+
+    async def _current() -> SimpleNamespace:
+        return owner
+
+    db = _mock_db(execute_results=[_FakeResult(one=document)])
+
+    async def _get_db() -> AsyncIterator[MagicMock]:
+        yield db
+
+    app.dependency_overrides[get_current_user] = _current
+    app.dependency_overrides[get_db] = _get_db
+
+    response = await client.patch("/api/v1/documents/77", json={})
+    assert response.status_code == 400
+    db.commit.assert_not_awaited()

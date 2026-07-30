@@ -84,6 +84,7 @@ import {
   leaveFolder,
   moveDocumentApi,
   removeFolderMember,
+  renameDocumentApi,
   setDocumentPin,
   setFolderPin,
   updateCalendarEventApi,
@@ -1424,6 +1425,49 @@ function AppLayout() {
     [areasList, documentsList],
   );
 
+  const handleRenameDocumentTitle = useCallback(
+    async (documentId: string, title: string) => {
+      const doc = documentsList.find((item) => item.id === documentId);
+      if (!doc) return;
+      if (doc.areaId) {
+        const area = areasList.find((item) => item.id === doc.areaId);
+        if (area?.origin === "invited") {
+          throw new Error("Нет прав на переименование");
+        }
+      }
+      const numericId = Number(documentId);
+      if (!Number.isFinite(numericId)) {
+        throw new Error("Некорректный файл");
+      }
+      const previousTitle = doc.title;
+      setDocumentsList((current) =>
+        current.map((item) =>
+          item.id === documentId ? { ...item, title } : item,
+        ),
+      );
+      try {
+        const updated = await renameDocumentApi(numericId, title);
+        setDocumentsList((current) =>
+          current.map((item) =>
+            item.id === documentId
+              ? { ...item, title: updated.title || title }
+              : item,
+          ),
+        );
+        setToastMessage("Название обновлено");
+      } catch (error) {
+        setDocumentsList((current) =>
+          current.map((item) =>
+            item.id === documentId ? { ...item, title: previousTitle } : item,
+          ),
+        );
+        setToastMessage("Не удалось переименовать файл");
+        throw error;
+      }
+    },
+    [areasList, documentsList],
+  );
+
   const handleCompanyFolderSelect = useCallback(
     (openFolderId: string) => {
       navigate(`/company/folder/${openFolderId}`);
@@ -1604,6 +1648,43 @@ function AppLayout() {
       setToastMessage("Отчёт обновлён");
     },
     [],
+  );
+
+  const handleRenameCompanyDocumentTitle = useCallback(
+    async (documentId: string, title: string) => {
+      const doc = companyDocumentsList.find((item) => item.id === documentId);
+      if (!doc) return;
+      const numericId = Number(documentId);
+      if (!Number.isFinite(numericId)) {
+        throw new Error("Некорректный файл");
+      }
+      const previousTitle = doc.title;
+      setCompanyDocumentsList((current) =>
+        current.map((item) =>
+          item.id === documentId ? { ...item, title } : item,
+        ),
+      );
+      try {
+        const updated = await renameDocumentApi(numericId, title);
+        setCompanyDocumentsList((current) =>
+          current.map((item) =>
+            item.id === documentId
+              ? { ...item, title: updated.title || title }
+              : item,
+          ),
+        );
+        setToastMessage("Название обновлено");
+      } catch (error) {
+        setCompanyDocumentsList((current) =>
+          current.map((item) =>
+            item.id === documentId ? { ...item, title: previousTitle } : item,
+          ),
+        );
+        setToastMessage("Не удалось переименовать файл");
+        throw error;
+      }
+    },
+    [companyDocumentsList],
   );
 
   const handleMoveFile = useCallback(
@@ -1982,6 +2063,9 @@ function AppLayout() {
               onUpdateReport={(reportMarkdown) =>
                 handleUpdateDocumentReport(selectedDocument.id, reportMarkdown)
               }
+              onRenameTitle={(title) =>
+                handleRenameDocumentTitle(selectedDocument.id, title)
+              }
             />
           );
         }
@@ -2046,6 +2130,12 @@ function AppLayout() {
                 handleUpdateCompanyDocumentReport(
                   selectedCompanyDocument.id,
                   reportMarkdown,
+                )
+              }
+              onRenameTitle={(title) =>
+                handleRenameCompanyDocumentTitle(
+                  selectedCompanyDocument.id,
+                  title,
                 )
               }
             />

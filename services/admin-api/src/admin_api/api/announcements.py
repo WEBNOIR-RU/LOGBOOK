@@ -1,12 +1,13 @@
-"""Workspace announcements CRUD for platform admins."""
+"""Workspace announcements CRUD + broadcast send for platform admins."""
 
 from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from logbook_common.rate_limit import RateLimitExceeded, enforce_rate_limit
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,12 +19,21 @@ from admin_api.schemas import (
     AnnouncementItem,
     AnnouncementListResponse,
     AnnouncementPatchRequest,
+    AnnouncementSendRequest,
     AnnouncementUpsertRequest,
 )
+from admin_api.settings import Settings, get_settings
 
 router = APIRouter(prefix="/announcements", tags=["announcements"])
 
 _SEVERITIES = frozenset({"info", "warning", "critical"})
+_BUSY_STATUSES = frozenset({"queued", "sending", "sent"})
+
+
+def _stats_dict(raw: Any) -> dict[str, Any]:
+    if isinstance(raw, dict):
+        return dict(raw)
+    return {}
 
 
 def _to_item(row: WorkspaceAnnouncement) -> AnnouncementItem:
@@ -33,6 +43,14 @@ def _to_item(row: WorkspaceAnnouncement) -> AnnouncementItem:
         body=row.body,
         severity=row.severity,  # type: ignore[arg-type]
         is_active=row.is_active,
+        deliver_banner=bool(getattr(row, "deliver_banner", True)),
+        deliver_inbox=bool(getattr(row, "deliver_inbox", False)),
+        deliver_email=bool(getattr(row, "deliver_email", False)),
+        deliver_telegram=bool(getattr(row, "deliver_telegram", False)),
+        broadcast_status=str(getattr(row, "broadcast_status", "draft") or "draft"),
+        broadcast_started_at=getattr(row, "broadcast_started_at", None),
+        broadcast_finished_at=getattr(row, "broadcast_finished_at", None),
+        broadcast_stats=_stats_dict(getattr(row, "broadcast_stats", None)),
         created_at=row.created_at,
         updated_at=row.updated_at,
     )
@@ -76,6 +94,12 @@ async def create_announcement(
         body=body.body.strip(),
         severity=_normalize_severity(body.severity),
         is_active=body.is_active,
+        deliver_banner=body.deliver_banner,
+        deliver_inbox=body.deliver_inbox,
+        deliver_email=body.deliver_email,
+        deliver_telegram=body.deliver_telegram,
+        broadcast_status="draft",
+        broadcast_stats={},
         created_by_admin_id=admin.id,
         created_at=now,
         updated_at=now,
@@ -116,6 +140,14 @@ async def patch_announcement(
         row.severity = _normalize_severity(str(data["severity"]))
     if "is_active" in data and data["is_active"] is not None:
         row.is_active = bool(data["is_active"])
+    for flag in (
+        "deliver_banner",
+        "deliver_inbox",
+        "deliver_email",
+        "deliver_telegram",
+    ):
+        if flag in data and data[flag] is not None:
+            setattr(row, flag, bool(data[flag]))
     row.updated_at = datetime.now(UTC)
 
     await write_audit(
@@ -134,6 +166,87 @@ async def patch_announcement(
     return _to_item(row)
 
 
+@router.post("/{announcement_id}/send", response_model=AnnouncementItem)
+async def send_announcement(
+    announcement_id: int,
+    body: AnnouncementSendRequest,
+    request: Request,
+    admin: Annotated[User, Depends(get_current_admin)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> AnnouncementItem:
+    """Queue multi-channel broadcast (processed by core-api worker)."""
+    try:
+        await enforce_rate_limit(
+            key=f"admin-announce-send:{admin.id}",
+            limit=settings.announcement_send_rate_limit,
+            window_seconds=settings.announcement_send_rate_window_seconds,
+            redis=None,
+            detail="Слишком много рассылок. Подождите час.",
+        )
+    except RateLimitExceeded as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=exc.detail,
+        ) from exc
+
+    row = await db.get(WorkspaceAnnouncement, announcement_id)
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+
+    if not (
+        row.deliver_banner
+        or row.deliver_inbox
+        or row.deliver_email
+        or row.deliver_telegram
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Выберите хотя бы один канал доставки",
+        )
+
+    if row.broadcast_status in _BUSY_STATUSES and not body.force:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Рассылка уже в статусе «{row.broadcast_status}». "
+                "Передайте force=true для повторной отправки."
+            ),
+        )
+
+    if body.force:
+        row.broadcast_stats = {}
+        row.broadcast_started_at = None
+        row.broadcast_finished_at = None
+
+    row.broadcast_status = "queued"
+    row.is_active = True
+    row.updated_at = datetime.now(UTC)
+
+    await write_audit(
+        db,
+        user_id=admin.id,
+        action="announcements.send",
+        params=json.dumps(
+            {
+                "id": row.id,
+                "force": body.force,
+                "channels": {
+                    "banner": row.deliver_banner,
+                    "inbox": row.deliver_inbox,
+                    "email": row.deliver_email,
+                    "telegram": row.deliver_telegram,
+                },
+            },
+            ensure_ascii=False,
+        ),
+        ip_address=request.client.host if request.client else None,
+    )
+    await db.commit()
+    await db.refresh(row)
+    return _to_item(row)
+
+
 @router.delete("/{announcement_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_announcement(
     announcement_id: int,
@@ -141,7 +254,7 @@ async def delete_announcement(
     admin: Annotated[User, Depends(get_current_admin)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> None:
-    """Delete an announcement (and cascade dismissals)."""
+    """Delete an announcement (and cascade dismissals/deliveries)."""
     row = await db.get(WorkspaceAnnouncement, announcement_id)
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")

@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from logbook_common.rate_limit import RateLimitExceeded, enforce_rate_limit
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -27,7 +28,7 @@ from core_api.models import (
     WorkspaceMember,
 )
 from core_api.models.user_prefs import PIN_DOCUMENT, PIN_FOLDER
-from core_api.realtime import publish_document_pin_changed
+from core_api.realtime import get_redis_for_rate_limit, publish_document_pin_changed
 from core_api.schemas import (
     DocumentDetail,
     DocumentListItem,
@@ -42,7 +43,7 @@ from core_api.schemas import (
 )
 from core_api.services.documents import create_document_with_audio, reprocess_document
 from core_api.services.pins import load_pinned_ids, set_entity_pinned
-from core_api.settings import get_settings
+from core_api.settings import Settings, get_settings
 
 router = APIRouter(tags=["workspaces"])
 
@@ -435,8 +436,31 @@ async def move_document(
     payload: DocumentMove,
     user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> DocumentDetail:
-    """Move a document to another folder or to workspace root (`folder_id=null`)."""
+    """Move and/or rename a document (workspace members only)."""
+    fields_set = payload.model_fields_set
+    if "folder_id" not in fields_set and "title" not in fields_set:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Укажите title и/или folder_id",
+        )
+
+    redis = await get_redis_for_rate_limit()
+    try:
+        await enforce_rate_limit(
+            key=f"doc:patch:{user.id}",
+            limit=settings.document_patch_rate_limit,
+            window_seconds=settings.document_patch_rate_window_seconds,
+            redis=redis,
+            detail="Слишком много изменений файлов. Подождите минуту.",
+        )
+    except RateLimitExceeded as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=exc.detail,
+        ) from exc
+
     document = await _load_accessible_document(db, user=user, document_id=document_id)
 
     # Folder invitees (non-workspace members) may read shared docs but not rearrange.
@@ -448,23 +472,37 @@ async def move_document(
     if not is_ws_member:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
 
-    target_folder_id = payload.folder_id
-    if target_folder_id is not None:
-        ok = await _is_folder_member(db, user_id=user.id, folder_id=target_folder_id)
-        if not ok:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Folder not found",
-            )
-        folder = await db.get(Folder, target_folder_id)
-        if folder is None or folder.workspace_id != document.workspace_id:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Folder not found",
-            )
+    changed = False
 
-    if document.folder_id != target_folder_id:
-        document.folder_id = target_folder_id
+    if "folder_id" in fields_set:
+        target_folder_id = payload.folder_id
+        if target_folder_id is not None:
+            ok = await _is_folder_member(
+                db, user_id=user.id, folder_id=target_folder_id
+            )
+            if not ok:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Folder not found",
+                )
+            folder = await db.get(Folder, target_folder_id)
+            if folder is None or folder.workspace_id != document.workspace_id:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Folder not found",
+                )
+
+        if document.folder_id != target_folder_id:
+            document.folder_id = target_folder_id
+            changed = True
+
+    if "title" in fields_set and payload.title is not None:
+        next_title = payload.title
+        if document.title != next_title:
+            document.title = next_title
+            changed = True
+
+    if changed:
         document.updated_at = datetime.now(UTC).replace(tzinfo=None)
         await db.commit()
         await db.refresh(document)

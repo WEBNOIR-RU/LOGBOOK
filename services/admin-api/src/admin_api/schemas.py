@@ -487,6 +487,14 @@ class AnnouncementItem(BaseModel):
     body: str
     severity: Literal["info", "warning", "critical"] = "info"
     is_active: bool = True
+    deliver_banner: bool = True
+    deliver_inbox: bool = False
+    deliver_email: bool = False
+    deliver_telegram: bool = False
+    broadcast_status: str = "draft"
+    broadcast_started_at: datetime | None = None
+    broadcast_finished_at: datetime | None = None
+    broadcast_stats: dict[str, Any] = Field(default_factory=dict)
     created_at: datetime
     updated_at: datetime
 
@@ -504,6 +512,10 @@ class AnnouncementUpsertRequest(BaseModel):
     body: str = Field(min_length=1, max_length=4000)
     severity: Literal["info", "warning", "critical"] = "info"
     is_active: bool = True
+    deliver_banner: bool = True
+    deliver_inbox: bool = False
+    deliver_email: bool = False
+    deliver_telegram: bool = False
 
 
 class AnnouncementPatchRequest(BaseModel):
@@ -513,3 +525,13 @@ class AnnouncementPatchRequest(BaseModel):
     body: str | None = Field(default=None, min_length=1, max_length=4000)
     severity: Literal["info", "warning", "critical"] | None = None
     is_active: bool | None = None
+    deliver_banner: bool | None = None
+    deliver_inbox: bool | None = None
+    deliver_email: bool | None = None
+    deliver_telegram: bool | None = None
+
+
+class AnnouncementSendRequest(BaseModel):
+    """Queue broadcast delivery for an announcement."""
+
+    force: bool = False

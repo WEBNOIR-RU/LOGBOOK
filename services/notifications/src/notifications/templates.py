@@ -283,3 +283,44 @@ def render_plan_expiring_email(
         text,
         _shell(title=subject, preheader=text_body[:120], body_html=html_body),
     )
+
+
+def render_announcement_email(
+    *,
+    title: str,
+    body: str,
+    app_url: str,
+) -> tuple[str, str, str]:
+    """Platform announcement / broadcast email."""
+    subject = title.strip() or "Объявление LOGBOOK"
+    text_body = body.strip() or ""
+    paragraphs = [
+        f"<p style=\"margin:0 0 12px;font-size:14px;line-height:1.6;color:#4c4546;\">"
+        f"{escape(part)}</p>"
+        for part in text_body.split("\n")
+        if part.strip()
+    ]
+    body_html_inner = "".join(paragraphs) or (
+        "<p style=\"margin:0 0 12px;font-size:14px;line-height:1.6;color:#4c4546;\">"
+        "Новое объявление в LOGBOOK.</p>"
+    )
+    text = f"{subject}\n\n{text_body}\n\nОткрыть: {app_url.rstrip('/')}/\n"
+    html_body = f"""
+      <div style="font-size:11px;font-weight:700;letter-spacing:0.12em;
+                  text-transform:uppercase;color:#4c4546;margin-bottom:12px;">
+        Объявление
+      </div>
+      <h1 style="margin:0 0 16px;font-size:24px;font-weight:700;line-height:1.25;
+                 color:#1b1b1b;">
+        {escape(subject)}
+      </h1>
+      {body_html_inner}
+      <div style="margin-top:20px;">
+        {_btn_primary(f"{app_url.rstrip('/')}/", "Открыть LOGBOOK")}
+      </div>
+    """
+    return (
+        subject,
+        text,
+        _shell(title=subject, preheader=text_body[:120] or subject, body_html=html_body),
+    )

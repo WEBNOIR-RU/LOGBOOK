@@ -22,6 +22,7 @@ from notifications.links import (
 from notifications.mailer import send_email
 from notifications.settings import Settings
 from notifications.templates import (
+    render_announcement_email,
     render_company_invite_email,
     render_folder_invite_email,
     render_otp_email,
@@ -101,6 +102,12 @@ async def _deliver_invite_email(
     elif kind == "plan_expiring":
         subject, text, html = render_plan_expiring_email(
             title=str(payload.get("title") or "Подписка скоро закончится"),
+            body=str(payload.get("body") or ""),
+            app_url=settings.public_app_url,
+        )
+    elif kind == "announcement_broadcast":
+        subject, text, html = render_announcement_email(
+            title=str(payload.get("title") or "Объявление LOGBOOK"),
             body=str(payload.get("body") or ""),
             app_url=settings.public_app_url,
         )

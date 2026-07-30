@@ -34,9 +34,15 @@ class Settings(BaseServiceSettings):
     chat_rate_limit_per_user: int = 30
     chat_rate_window_seconds: int = 60
     chat_daily_limit_per_user: int = 200
+    # Document rename / move
+    document_patch_rate_limit: int = 20
+    document_patch_rate_window_seconds: int = 60
     # Avatar upload (CPU-heavy Pillow encode)
     avatar_upload_rate_limit: int = 20
     avatar_upload_rate_window_seconds: int = 3600
+    # Announcement broadcast worker
+    broadcast_poll_seconds: float = 2.0
+    broadcast_batch_size: int = 100
 
     # VK ID (OAuth 2.1 + PKCE)
     vk_client_id: str = ""

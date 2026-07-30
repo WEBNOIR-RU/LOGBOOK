@@ -38,8 +38,11 @@ interface DocumentViewProps {
   tone?: "personal" | "company";
   /** Owner-only report editing (default true) */
   canEditReport?: boolean;
+  /** Rename file title (default: same as canEditReport) */
+  canRename?: boolean;
   onBack: () => void;
   onUpdateReport: (reportMarkdown: string) => void;
+  onRenameTitle?: (title: string) => void | Promise<void>;
 }
 
 const SPEAKER_TONES = [
@@ -408,14 +411,22 @@ export function DocumentView({
   folderTitle,
   tone = "personal",
   canEditReport = true,
+  canRename,
   onBack,
   onUpdateReport,
+  onRenameTitle,
 }: DocumentViewProps) {
   const isCompany = tone === "company";
+  const allowRename = (canRename ?? canEditReport) && Boolean(onRenameTitle);
   const [tab, setTab] = useState<DocTab>("report");
   const [isEditing, setIsEditing] = useState(false);
   const [editorHtml, setEditorHtml] = useState("");
   const [backConfirmOpen, setBackConfirmOpen] = useState(false);
+  const [isRenaming, setIsRenaming] = useState(false);
+  const [renameDraft, setRenameDraft] = useState("");
+  const [renameSaving, setRenameSaving] = useState(false);
+  const renameInputRef = useRef<HTMLInputElement>(null);
+  const renameActiveRef = useRef(false);
   const tabsId = useId();
 
   const reportHtml = markdownToReportHtml(document.reportMarkdown ?? "");
@@ -433,8 +444,57 @@ export function DocumentView({
   useEffect(() => {
     setTab("report");
     setIsEditing(false);
+    renameActiveRef.current = false;
+    setIsRenaming(false);
+    setRenameDraft(document.title);
     setEditorHtml(markdownToReportHtml(document.reportMarkdown ?? ""));
-  }, [document.id, document.reportMarkdown]);
+  }, [document.id, document.reportMarkdown, document.title]);
+
+  useEffect(() => {
+    if (!isRenaming) return;
+    const input = renameInputRef.current;
+    if (!input) return;
+    input.focus();
+    input.select();
+  }, [isRenaming]);
+
+  const startRenaming = () => {
+    if (!allowRename || renameSaving) return;
+    renameActiveRef.current = true;
+    setRenameDraft(document.title);
+    setIsRenaming(true);
+  };
+
+  const cancelRenaming = () => {
+    if (renameSaving) return;
+    renameActiveRef.current = false;
+    setIsRenaming(false);
+    setRenameDraft(document.title);
+  };
+
+  const saveRenaming = async () => {
+    if (!renameActiveRef.current || !onRenameTitle || renameSaving) return;
+    const nextTitle = renameDraft.trim();
+    if (!nextTitle) {
+      renameInputRef.current?.focus();
+      return;
+    }
+    if (nextTitle === document.title) {
+      renameActiveRef.current = false;
+      setIsRenaming(false);
+      return;
+    }
+    setRenameSaving(true);
+    try {
+      await onRenameTitle(nextTitle);
+      renameActiveRef.current = false;
+      setIsRenaming(false);
+    } catch {
+      renameInputRef.current?.focus();
+    } finally {
+      setRenameSaving(false);
+    }
+  };
 
   const startEditing = () => {
     if (reportAnalyzing) return;
@@ -559,9 +619,52 @@ export function DocumentView({
           </button>
 
           <div className="mr-auto min-w-0 flex-1 px-1">
-            <h1 className="truncate text-[13px] font-bold leading-tight text-on-surface min-[1920px]:text-[15px]">
-              {document.title}
-            </h1>
+            {isRenaming ? (
+              <form
+                className="flex min-w-0 items-center gap-1"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void saveRenaming();
+                }}
+              >
+                <input
+                  ref={renameInputRef}
+                  type="text"
+                  value={renameDraft}
+                  maxLength={512}
+                  disabled={renameSaving}
+                  onChange={(event) => setRenameDraft(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") {
+                      event.preventDefault();
+                      cancelRenaming();
+                    }
+                  }}
+                  onBlur={() => {
+                    void saveRenaming();
+                  }}
+                  aria-label="Название файла"
+                  className="min-w-0 flex-1 rounded-md border border-border-muted bg-white px-2 py-0.5 text-[13px] font-bold leading-tight text-on-surface outline-none ring-primary/20 focus:ring-2 disabled:opacity-60 min-[1920px]:text-[15px]"
+                />
+              </form>
+            ) : (
+              <div className="flex min-w-0 items-center gap-1">
+                <h1 className="min-w-0 truncate text-[13px] font-bold leading-tight text-on-surface min-[1920px]:text-[15px]">
+                  {document.title}
+                </h1>
+                {allowRename ? (
+                  <button
+                    type="button"
+                    onClick={startRenaming}
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-surface-container hover:text-on-surface"
+                    aria-label="Редактировать название файла"
+                    title="Переименовать"
+                  >
+                    <Icon name="pencil" className="text-[14px]" />
+                  </button>
+                ) : null}
+              </div>
+            )}
             <div className="flex h-3.5 items-center gap-1.5 min-[1920px]:h-4">
               <p className="min-w-0 truncate text-[9px] font-medium uppercase tracking-[0.12em] text-on-surface-variant opacity-50 min-[1920px]:text-[10px]">
                 {statusLabel}

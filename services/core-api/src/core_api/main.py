@@ -37,6 +37,7 @@ from core_api.events import make_platform_events_handler
 from core_api.outbox import start_outbox_publisher
 from core_api.realtime import close_redis
 from core_api.schemas import HealthResponse
+from core_api.services.broadcast import start_broadcast_worker
 from core_api.settings import get_settings
 
 logger = logging.getLogger("core-api")
@@ -76,6 +77,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.outbox_stop = outbox_stop
     app.state.outbox_task = outbox_task
 
+    broadcast_stop, broadcast_task = await start_broadcast_worker(
+        SessionLocal,
+        poll_seconds=settings.broadcast_poll_seconds,
+        batch_size=settings.broadcast_batch_size,
+    )
+    app.state.broadcast_stop = broadcast_stop
+    app.state.broadcast_task = broadcast_task
+
     logger.info("core_api_ready")
     yield
 
@@ -83,6 +92,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     outbox_task.cancel()
     with contextlib.suppress(asyncio.CancelledError):
         await outbox_task
+
+    broadcast_stop.set()
+    broadcast_task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await broadcast_task
 
     await supervisor.stop()
     await close_redis()

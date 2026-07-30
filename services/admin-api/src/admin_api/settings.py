@@ -49,6 +49,8 @@ class Settings(BaseServiceSettings):
     )
     auth_login_rate_limit: int = 10
     auth_login_rate_window_seconds: int = 300
+    announcement_send_rate_limit: int = 5
+    announcement_send_rate_window_seconds: int = 3600
 
     @property
     def admin_email_list(self) -> list[str]:

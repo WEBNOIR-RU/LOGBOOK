@@ -707,6 +707,16 @@ export function moveDocumentApi(
   });
 }
 
+export function renameDocumentApi(
+  documentId: number,
+  title: string,
+): Promise<ApiDocumentDetail> {
+  return apiFetch<ApiDocumentDetail>(`/api/v1/documents/${documentId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ title }),
+  });
+}
+
 export function fetchCalendarEvents(
   workspaceId: number,
   params?: {

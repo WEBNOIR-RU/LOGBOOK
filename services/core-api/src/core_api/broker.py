@@ -104,3 +104,18 @@ async def enqueue_generate_report(
             "template_options": template_options or {},
         },
     )
+
+
+async def enqueue_telegram_send_message(
+    db: AsyncSession,
+    *,
+    chat_id: int,
+    text: str,
+) -> None:
+    """Queue ``telegram-bot.send_message`` for a linked Telegram user."""
+    await queue_command(
+        db,
+        routing_key="telegram-bot.send_message",
+        action="send_message",
+        payload={"chat_id": chat_id, "text": text},
+    )

@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class LoginRequest(BaseModel):
@@ -251,9 +251,27 @@ class PinUpdate(BaseModel):
 
 
 class DocumentMove(BaseModel):
-    """Move a document to a folder or workspace root."""
+    """Move and/or rename a document.
 
-    folder_id: int | None
+    Omit ``folder_id`` to leave the folder unchanged. Send ``folder_id: null``
+    to move the document to workspace root. Omit ``title`` to leave it as-is.
+    """
+
+    folder_id: int | None = None
+    title: str | None = Field(default=None, min_length=1, max_length=512)
+
+    @field_validator("title")
+    @classmethod
+    def title_no_control_chars(cls, value: str | None) -> str | None:
+        """Reject empty titles and ASCII control characters (except space)."""
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("title: пустое название")
+        if any(ord(ch) < 32 for ch in cleaned):
+            raise ValueError("title: недопустимые управляющие символы")
+        return cleaned
 
 
 class FolderCreate(BaseModel):

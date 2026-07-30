@@ -153,6 +153,24 @@ class WorkspaceAnnouncement(Base):
     body: Mapped[str] = mapped_column(Text, nullable=False)
     severity: Mapped[str] = mapped_column(String(16), nullable=False, default="info")
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    deliver_banner: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    deliver_inbox: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    deliver_email: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    deliver_telegram: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False
+    )
+    broadcast_status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="draft"
+    )
+    broadcast_started_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    broadcast_finished_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    broadcast_stats: Mapped[dict[str, Any]] = mapped_column(
+        JSON, nullable=False, default=dict
+    )
     created_by_admin_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"),
         nullable=True,
