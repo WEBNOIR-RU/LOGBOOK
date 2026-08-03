@@ -65,6 +65,11 @@ const LIMIT_FIELDS: {
     allowUnlimited: true,
   },
   {
+    key: "max_upload_mb",
+    label: "Макс. размер файла, МБ",
+    allowUnlimited: false,
+  },
+  {
     key: "retention_days",
     label: "Хранение, дней (0 = бессрочно)",
     allowUnlimited: false,
@@ -83,6 +88,7 @@ const DEFAULT_LIMITS: Record<string, number> = {
   max_chat_requests_month: 30,
   max_folder_chat_requests_month: 10,
   max_meeting_duration_minutes: 45,
+  max_upload_mb: 50,
   retention_days: 14,
   allow_team_company: 0,
 };

@@ -54,6 +54,8 @@ interface CompanyViewProps {
   ) => void | Promise<void>;
   onDeleteFile: (documentId: string) => void | Promise<void>;
   onTogglePinDocument: (documentId: string) => void;
+  /** Plan upload cap in MB (`max_upload_mb`). */
+  maxUploadMb?: number;
 }
 
 function CompanyFolderCard({
@@ -132,6 +134,7 @@ export function CompanyView({
   onAddFile,
   onDeleteFile,
   onTogglePinDocument,
+  maxUploadMb,
 }: CompanyViewProps) {
   const [formMode, setFormMode] = useState<FormMode>(null);
   const [lastFormMode, setLastFormMode] =
@@ -425,6 +428,7 @@ export function CompanyView({
         }
         selectedFolderId={fileTargetFolderId}
         onFolderChange={setFileTargetFolderId}
+        maxUploadMb={maxUploadMb}
         onClose={closeCreateModal}
         onSubmit={({ title, subtitle, tag, coverUrl, file }, options) => {
           if (formMode === "folder") {

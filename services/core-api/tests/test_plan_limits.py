@@ -230,3 +230,14 @@ async def test_assert_can_chat_allows_under_cap() -> None:
         ]
     )
     await assert_can_chat(db, user=user, scope_type="document")  # type: ignore[arg-type]
+
+
+def test_upload_mb_to_bytes_scales_and_caps() -> None:
+    from core_api.services.plan_limits import (
+        ABSOLUTE_MAX_UPLOAD_BYTES,
+        upload_mb_to_bytes,
+    )
+
+    assert upload_mb_to_bytes(50) == 50 * 1024 * 1024
+    assert upload_mb_to_bytes(1024) == ABSOLUTE_MAX_UPLOAD_BYTES
+    assert upload_mb_to_bytes(10_000) == ABSOLUTE_MAX_UPLOAD_BYTES

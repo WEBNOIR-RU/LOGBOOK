@@ -12,7 +12,7 @@ logger = logging.getLogger("transcription.audio")
 
 MAX_CHUNK_BYTES = 16 * 1024 * 1024  # 16 MB raw → ~21 MB base64
 # Whole-file cap before chunking (aligned with core-api / nginx).
-MAX_AUDIO_BYTES = 100 * 1024 * 1024
+MAX_AUDIO_BYTES = 1024 * 1024 * 1024  # 1 GiB — matches Owner plan upload cap
 
 
 def _load_audio_segment(data: bytes, ext: str) -> Any | None:

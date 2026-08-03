@@ -96,6 +96,8 @@ interface AreasViewProps {
   onFolderDrop: (event: DragEvent, areaId: string) => void;
   createActionRequest?: "folder" | "file" | null;
   onCreateActionHandled?: () => void;
+  /** Plan upload cap in MB (`max_upload_mb`). */
+  maxUploadMb?: number;
 }
 
 export function AreasView({
@@ -126,6 +128,7 @@ export function AreasView({
   onFolderDrop,
   createActionRequest = null,
   onCreateActionHandled,
+  maxUploadMb,
 }: AreasViewProps) {
   const [formMode, setFormMode] = useState<FormMode>(null);
   const [lastFormMode, setLastFormMode] = useState<Exclude<FormMode, null>>("folder");
@@ -695,6 +698,7 @@ export function AreasView({
         open={formMode !== null}
         mode={formMode ?? lastFormMode}
         folderTitle={selectedArea?.title}
+        maxUploadMb={maxUploadMb}
         onClose={closeCreateModal}
         onSubmit={handleCreateSubmit}
       />

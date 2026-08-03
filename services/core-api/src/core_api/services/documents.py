@@ -24,17 +24,24 @@ from core_api.models import (
     Transcription,
     User,
 )
-from core_api.services.plan_limits import assert_can_create_document
+from core_api.services.plan_limits import (
+    assert_can_create_document,
+    max_upload_bytes_for_user,
+)
 from core_api.settings import Settings
 
 logger = logging.getLogger("core-api.documents")
 
-# Matches transcription worker limit (chunked ASR for large files).
-MAX_UPLOAD_BYTES = 100 * 1024 * 1024
-
 
 def _utcnow() -> datetime:
     return datetime.now(UTC).replace(tzinfo=None)
+
+
+def _format_upload_limit(max_bytes: int) -> str:
+    mb = max_bytes / (1024 * 1024)
+    if abs(mb - round(mb)) < 1e-9:
+        return f"{int(round(mb))} МБ"
+    return f"{mb:.1f} МБ"
 
 
 async def create_document_with_audio(
@@ -58,10 +65,14 @@ async def create_document_with_audio(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Empty audio file",
         )
-    if len(data) > MAX_UPLOAD_BYTES:
+    max_upload_bytes = await max_upload_bytes_for_user(db, user=user)
+    if len(data) > max_upload_bytes:
         raise HTTPException(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail=f"Audio exceeds {MAX_UPLOAD_BYTES} bytes",
+            detail=(
+                f"Файл слишком большой для вашего тарифа "
+                f"(макс. {_format_upload_limit(max_upload_bytes)})."
+            ),
         )
 
     if report_type_id is not None:

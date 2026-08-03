@@ -28,10 +28,15 @@ LIMIT_FOLDER_CHAT = "max_folder_chat_requests_month"
 LIMIT_MEETING_DURATION_MINUTES = "max_meeting_duration_minutes"
 LIMIT_RETENTION_DAYS = "retention_days"
 LIMIT_ALLOW_TEAM_COMPANY = "allow_team_company"
+LIMIT_UPLOAD_MB = "max_upload_mb"
 
 OWNER_PLAN_ID = 5
 OWNER_PLAN_SLUG = "owner"
 PLAN_EXPIRING_SOON_DAYS = 7
+
+# Absolute ceiling (Owner plan); never accept larger payloads.
+ABSOLUTE_MAX_UPLOAD_BYTES = 1024 * 1024 * 1024
+DEFAULT_UPLOAD_MB = 50
 
 KNOWN_PLAN_LIMIT_KEYS: frozenset[str] = frozenset(
     {
@@ -42,6 +47,7 @@ KNOWN_PLAN_LIMIT_KEYS: frozenset[str] = frozenset(
         LIMIT_MEETING_DURATION_MINUTES,
         LIMIT_RETENTION_DAYS,
         LIMIT_ALLOW_TEAM_COMPANY,
+        LIMIT_UPLOAD_MB,
     }
 )
 
@@ -52,6 +58,19 @@ _EFFECTIVELY_UNLIMITED = 100_000
 def is_effectively_unlimited(value: int) -> bool:
     """Return True when a numeric cap should be treated as unlimited."""
     return value <= 0 or value >= _EFFECTIVELY_UNLIMITED
+
+
+def upload_mb_to_bytes(upload_mb: int) -> int:
+    """Convert plan upload MB to bytes, capped at the absolute ceiling."""
+    mb = max(1, int(upload_mb))
+    return min(mb * 1024 * 1024, ABSOLUTE_MAX_UPLOAD_BYTES)
+
+
+async def max_upload_bytes_for_user(db: AsyncSession, *, user: User) -> int:
+    """Return max single-file upload size in bytes for the user's plan."""
+    limits = await load_plan_limits(db, plan_id=user.plan_id)
+    upload_mb = int(limits.get(LIMIT_UPLOAD_MB, DEFAULT_UPLOAD_MB))
+    return upload_mb_to_bytes(upload_mb)
 
 
 def is_owner_plan(*, plan_id: int | None = None, plan_slug: str | None = None) -> bool:

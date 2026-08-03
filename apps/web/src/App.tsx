@@ -2098,6 +2098,7 @@ function AppLayout() {
             onFolderDrop={handleFolderDrop}
             createActionRequest={areasCreateAction}
             onCreateActionHandled={handleAreasCreateActionHandled}
+            maxUploadMb={usageMeters?.limits?.max_upload_mb}
           />
         );
       case "folders":
@@ -2156,6 +2157,7 @@ function AppLayout() {
             onAddFile={handleAddCompanyFile}
             onDeleteFile={handleDeleteCompanyFile}
             onTogglePinDocument={handleTogglePinCompanyDocument}
+            maxUploadMb={usageMeters?.limits?.max_upload_mb}
           />
         );
       case "calendar":

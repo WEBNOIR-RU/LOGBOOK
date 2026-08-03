@@ -31,6 +31,7 @@ KNOWN_LIMIT_KEYS: frozenset[str] = frozenset(
         "max_chat_requests_month",
         "max_folder_chat_requests_month",
         "max_meeting_duration_minutes",
+        "max_upload_mb",
         "retention_days",
         "allow_team_company",
     }
