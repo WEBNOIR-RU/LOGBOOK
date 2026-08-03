@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from logbook_common.rate_limit import RateLimitExceeded, enforce_rate_limit
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -20,19 +21,27 @@ from core_api.folder_access import (
     member_role_slug,
     user_display_name,
 )
+from core_api.folder_serialize import serialize_folder
 from core_api.models import Document, Folder, FolderMember, User
 from core_api.models.user_prefs import PIN_DOCUMENT, PIN_FOLDER
-from core_api.realtime import publish_folder_members_changed, publish_folder_pin_changed
+from core_api.realtime import (
+    get_redis_for_rate_limit,
+    publish_folder_members_changed,
+    publish_folder_pin_changed,
+)
 from core_api.schemas import (
     DocumentListItem,
     FolderMemberAdd,
     FolderMemberOut,
+    FolderOut,
+    FolderUpdate,
     InviteCreate,
     InviteOut,
     PinUpdate,
     UserSearchHit,
 )
 from core_api.services.pins import load_pinned_ids, set_entity_pinned
+from core_api.settings import Settings, get_settings
 
 router = APIRouter(tags=["folders"])
 
@@ -310,6 +319,80 @@ async def delete_folder(
     await publish_folder_members_changed(db, folder_id)
     await db.delete(folder)
     await db.commit()
+
+
+@router.patch("/folders/{folder_id}", response_model=FolderOut)
+async def update_folder(
+    folder_id: int,
+    payload: FolderUpdate,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> FolderOut:
+    """Update folder title, subtitle, and/or cover (owner only)."""
+    fields_set = payload.model_fields_set
+    if not fields_set.intersection({"title", "subtitle", "color_key"}):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Укажите title, subtitle и/или color_key",
+        )
+
+    redis = await get_redis_for_rate_limit()
+    try:
+        await enforce_rate_limit(
+            key=f"folder:patch:{user.id}",
+            limit=settings.document_patch_rate_limit,
+            window_seconds=settings.document_patch_rate_window_seconds,
+            redis=redis,
+            detail="Слишком много изменений папок. Подождите минуту.",
+        )
+    except RateLimitExceeded as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=exc.detail,
+        ) from exc
+
+    folder = await _load_folder_with_members(db, folder_id)
+    if folder is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+    _require_folder_owner(folder, user.id)
+
+    changed = False
+    if (
+        "title" in fields_set
+        and payload.title is not None
+        and folder.title != payload.title
+    ):
+        folder.title = payload.title
+        changed = True
+    if (
+        "subtitle" in fields_set
+        and payload.subtitle is not None
+        and folder.subtitle != payload.subtitle
+    ):
+        folder.subtitle = payload.subtitle
+        changed = True
+    if (
+        "color_key" in fields_set
+        and payload.color_key is not None
+        and folder.color_key != payload.color_key
+    ):
+        folder.color_key = payload.color_key
+        changed = True
+
+    if changed:
+        await db.commit()
+
+    pinned_folder_ids = await load_pinned_ids(
+        db,
+        user_id=user.id,
+        entity_type=PIN_FOLDER,
+    )
+    return serialize_folder(
+        folder,
+        user.id,
+        pinned=folder.id in pinned_folder_ids,
+    )
 
 
 @router.post(

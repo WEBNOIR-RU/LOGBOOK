@@ -89,6 +89,7 @@ class Folder(Base):
         index=True,
     )
     title: Mapped[str] = mapped_column(String(255), nullable=False)
+    subtitle: Mapped[str] = mapped_column(String(255), nullable=False, default="")
     color_key: Mapped[str] = mapped_column(String(32), nullable=False, default="blue")
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)

@@ -66,10 +66,12 @@ export function createEmptyArea(
   subtitle: string,
   coverUrl?: string,
 ): Area {
+  const customSubtitle = subtitle.trim();
   return {
     id: generateId("area"),
     title: title.trim(),
-    subtitle: subtitle.trim() || "Личная",
+    customSubtitle,
+    subtitle: customSubtitle || "Пустая папка",
     fileCount: 0,
     previewDocs: [],
     coverUrl: coverUrl ?? pickRandomFolderCover(),
@@ -77,6 +79,22 @@ export function createEmptyArea(
     origin: "owned",
     pinned: false,
   };
+}
+
+/** Resolve card caption from custom text or folder stats. */
+export function resolveAreaSubtitle(area: {
+  customSubtitle?: string;
+  fileCount: number;
+  visibility: Area["visibility"];
+  memberCount?: number;
+}): string {
+  const custom = (area.customSubtitle ?? "").trim();
+  if (custom) return custom;
+  if (area.fileCount > 0) return `${area.fileCount} файлов`;
+  if (area.visibility === "shared") {
+    return formatMemberSubtitle(area.memberCount ?? 1);
+  }
+  return "Пустая папка";
 }
 
 /** Закреплённые элементы выше остальных, порядок внутри групп сохраняется. */

@@ -30,7 +30,7 @@ export function EditFolderModal({
   useEffect(() => {
     if (!open || !area) return;
     setTitle(area.title);
-    setSubtitle(area.subtitle);
+    setSubtitle(area.customSubtitle ?? "");
     setCoverUrl(area.coverUrl);
     setHasError(false);
   }, [open, area]);
@@ -47,7 +47,7 @@ export function EditFolderModal({
 
     onSave({
       title: nextTitle,
-      subtitle: subtitle.trim() || "Личная",
+      subtitle: subtitle.trim(),
       coverUrl,
     });
   };

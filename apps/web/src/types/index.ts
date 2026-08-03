@@ -62,7 +62,10 @@ export interface FolderMember {
 export interface Area {
   id: string;
   title: string;
+  /** Display caption (custom or derived: file count / shared / empty). */
   subtitle: string;
+  /** Persisted custom caption from API; empty means use derived subtitle. */
+  customSubtitle?: string;
   fileCount: number;
   previewDocs: AreaPreviewDoc[];
   /** URL обложки папки (public/folder-covers/…) */

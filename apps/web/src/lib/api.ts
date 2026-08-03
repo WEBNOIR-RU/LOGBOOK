@@ -111,6 +111,7 @@ export interface ApiFolder {
   id: number;
   workspace_id: number;
   title: string;
+  subtitle?: string;
   color_key: string;
   sort_order: number;
   created_at: string;
@@ -302,10 +303,29 @@ export function fetchFolders(workspaceId: number): Promise<ApiFolder[]> {
 
 export function createFolderApi(
   workspaceId: number,
-  payload: { title: string; color_key?: string; sort_order?: number },
+  payload: {
+    title: string;
+    subtitle?: string;
+    color_key?: string;
+    sort_order?: number;
+  },
 ): Promise<ApiFolder> {
   return apiFetch<ApiFolder>(`/api/v1/workspaces/${workspaceId}/folders`, {
     method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateFolderApi(
+  folderId: number,
+  payload: {
+    title?: string;
+    subtitle?: string;
+    color_key?: string;
+  },
+): Promise<ApiFolder> {
+  return apiFetch<ApiFolder>(`/api/v1/folders/${folderId}`, {
+    method: "PATCH",
     body: JSON.stringify(payload),
   });
 }

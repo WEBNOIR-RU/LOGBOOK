@@ -13,12 +13,8 @@ from sqlalchemy.orm import selectinload
 
 from core_api.auth.deps import get_current_user
 from core_api.db import get_db
-from core_api.folder_access import (
-    ROLE_OWNER,
-    folder_visibility,
-    member_role_slug,
-    user_display_name,
-)
+from core_api.folder_access import ROLE_OWNER
+from core_api.folder_serialize import serialize_folder
 from core_api.models import (
     Document,
     Folder,
@@ -34,7 +30,6 @@ from core_api.schemas import (
     DocumentListItem,
     DocumentMove,
     FolderCreate,
-    FolderMemberOut,
     FolderOut,
     PinUpdate,
     ReportStatus,
@@ -111,40 +106,7 @@ def _serialize_folder(
     pinned: bool = False,
 ) -> FolderOut:
     """Build FolderOut with derived visibility/origin for the viewer."""
-    members_out: list[FolderMemberOut] = []
-    for membership in folder.members:
-        member_user = membership.user
-        members_out.append(
-            FolderMemberOut(
-                id=member_user.id,
-                login=member_user.login,
-                email=member_user.email,
-                name=user_display_name(member_user),
-                role=member_role_slug(membership.role_id),
-                avatar_url=member_user.avatar_url,
-            )
-        )
-
-    owner = folder.owner
-    owner_name = user_display_name(owner) if owner is not None else ""
-    is_owner = folder.owner_id == viewer_id
-    visibility = folder_visibility(folder.members)
-
-    return FolderOut(
-        id=folder.id,
-        workspace_id=folder.workspace_id,
-        title=folder.title,
-        color_key=folder.color_key,
-        sort_order=folder.sort_order,
-        created_at=folder.created_at,
-        owner_id=folder.owner_id,
-        owner_name=owner_name,
-        visibility=visibility,
-        origin="owned" if is_owner else "invited",
-        member_count=max(len(folder.members), 1),
-        members=members_out,
-        pinned=pinned,
-    )
+    return serialize_folder(folder, viewer_id, pinned=pinned)
 
 
 def _document_list_item(doc: Document, *, pinned: bool = False) -> DocumentListItem:
@@ -240,8 +202,9 @@ async def create_folder(
     folder = Folder(
         workspace_id=workspace_id,
         owner_id=user.id,
-        title=payload.title.strip(),
-        color_key=payload.color_key.strip() or "blue",
+        title=payload.title,
+        subtitle=payload.subtitle,
+        color_key=payload.color_key or "blue",
         sort_order=payload.sort_order,
         created_at=now,
     )

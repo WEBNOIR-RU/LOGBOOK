@@ -232,6 +232,7 @@ class FolderOut(BaseModel):
     id: int
     workspace_id: int
     title: str
+    subtitle: str = ""
     color_key: str
     sort_order: int
     created_at: datetime
@@ -278,8 +279,78 @@ class FolderCreate(BaseModel):
     """Create a folder in a workspace."""
 
     title: str = Field(min_length=1, max_length=255)
+    subtitle: str = Field(default="", max_length=255)
     color_key: str = Field(default="blue", min_length=1, max_length=32)
     sort_order: int = 0
+
+    @field_validator("title")
+    @classmethod
+    def title_strip(cls, value: str) -> str:
+        """Strip and reject empty titles."""
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("title: пустое название")
+        if any(ord(ch) < 32 for ch in cleaned):
+            raise ValueError("title: недопустимые управляющие символы")
+        return cleaned
+
+    @field_validator("subtitle")
+    @classmethod
+    def subtitle_strip(cls, value: str) -> str:
+        """Normalize optional subtitle."""
+        return value.strip()
+
+    @field_validator("color_key")
+    @classmethod
+    def color_key_strip(cls, value: str) -> str:
+        """Normalize cover/color key."""
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("color_key: пустое значение")
+        return cleaned
+
+
+class FolderUpdate(BaseModel):
+    """Partial update for folder title, subtitle, and cover key.
+
+    Omit a field to leave it unchanged. At least one field is required.
+    """
+
+    title: str | None = Field(default=None, min_length=1, max_length=255)
+    subtitle: str | None = Field(default=None, max_length=255)
+    color_key: str | None = Field(default=None, min_length=1, max_length=32)
+
+    @field_validator("title")
+    @classmethod
+    def title_no_control_chars(cls, value: str | None) -> str | None:
+        """Reject empty titles and ASCII control characters."""
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("title: пустое название")
+        if any(ord(ch) < 32 for ch in cleaned):
+            raise ValueError("title: недопустимые управляющие символы")
+        return cleaned
+
+    @field_validator("subtitle")
+    @classmethod
+    def subtitle_strip(cls, value: str | None) -> str | None:
+        """Normalize optional subtitle (empty clears custom caption)."""
+        if value is None:
+            return None
+        return value.strip()
+
+    @field_validator("color_key")
+    @classmethod
+    def color_key_strip(cls, value: str | None) -> str | None:
+        """Normalize cover/color key."""
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("color_key: пустое значение")
+        return cleaned
 
 
 class FolderMemberAdd(BaseModel):

@@ -10,6 +10,8 @@ import type {
 } from "../types";
 import { pickFolderCover } from "../data/folderCovers";
 import { formatMemberSubtitle } from "./archive";
+
+export { colorKeyFromCoverUrl } from "../data/folderCovers";
 import type {
   ApiCompanyMember,
   ApiDocumentDetail,
@@ -120,8 +122,11 @@ export function mapFolderToArea(
   const visibility = folder.visibility ?? "private";
   const origin = folder.origin ?? "owned";
 
+  const customSubtitle = (folder.subtitle ?? "").trim();
   let subtitle: string;
-  if (docs.length > 0) {
+  if (customSubtitle) {
+    subtitle = customSubtitle;
+  } else if (docs.length > 0) {
     subtitle = `${docs.length} файлов`;
   } else if (visibility === "shared") {
     subtitle = formatMemberSubtitle(memberCount);
@@ -133,6 +138,7 @@ export function mapFolderToArea(
     id: String(folder.id),
     title: folder.title,
     subtitle,
+    customSubtitle,
     fileCount: docs.length,
     previewDocs:
       previewDocs.length > 0

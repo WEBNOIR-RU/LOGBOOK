@@ -24,3 +24,10 @@ export function pickRandomFolderCover(): string {
   const index = Math.floor(Math.random() * FOLDER_COVERS.length);
   return FOLDER_COVERS[index];
 }
+
+/** Map a cover URL to the API `color_key` (e.g. `/folder-covers/03.png` → `"3"`). */
+export function colorKeyFromCoverUrl(coverUrl: string): string {
+  const match = /\/folder-covers\/0*(\d+)\.png/i.exec(coverUrl);
+  if (match) return match[1];
+  return "blue";
+}

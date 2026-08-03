@@ -88,11 +88,13 @@ import {
   setDocumentPin,
   setFolderPin,
   updateCalendarEventApi,
+  updateFolderApi,
   type ApiNotification,
   type ApiTeamCompany,
   type ApiUsage,
 } from "./lib/api";
 import {
+  colorKeyFromCoverUrl,
   mapDocumentDetail,
   mapDocumentListItem,
   mergeDocumentsPreservingDetail,
@@ -114,6 +116,7 @@ import {
   createCompanyFolder,
   createEmptyArea,
   moveDocument,
+  resolveAreaSubtitle,
   shareArea,
   removeAreaMember,
   suggestMergedFolderTitle,
@@ -702,11 +705,10 @@ function AppLayout() {
         try {
           const created = await createFolderApi(workspaceId, {
             title: title.trim() || "Новая папка",
-            color_key: "blue",
+            subtitle: subtitle.trim(),
+            color_key: coverUrl ? colorKeyFromCoverUrl(coverUrl) : "blue",
           });
           const area = mapFolderToArea(created, []);
-          if (coverUrl) area.coverUrl = coverUrl;
-          if (subtitle) area.subtitle = subtitle;
           setAreasList((current) => [...current, area]);
           navigate(`/folder/${area.id}`);
           setToastMessage("Папка создана");
@@ -857,13 +859,6 @@ function AppLayout() {
               ...mapped,
               fileCount: existing.fileCount,
               previewDocs: existing.previewDocs,
-              subtitle:
-                mapped.visibility === "shared"
-                  ? mapped.subtitle
-                  : existing.fileCount > 0
-                    ? existing.subtitle
-                    : mapped.subtitle,
-              coverUrl: existing.coverUrl,
               pinned: mapped.pinned,
             }
           : mapped;
@@ -1238,23 +1233,75 @@ function AppLayout() {
     (payload: { title: string; subtitle: string; coverUrl: string }) => {
       const targetId = editingAreaId ?? selectedAreaId;
       if (!targetId) return;
+
+      const previous = areasList.find((area) => area.id === targetId);
+      if (!previous) return;
+      if (previous.origin === "invited") {
+        setToastMessage("Нет прав на редактирование папки");
+        return;
+      }
+
+      const customSubtitle = payload.subtitle.trim();
+      const optimistic: typeof previous = {
+        ...previous,
+        title: payload.title,
+        customSubtitle,
+        subtitle: resolveAreaSubtitle({
+          ...previous,
+          customSubtitle,
+        }),
+        coverUrl: payload.coverUrl,
+      };
       setAreasList((current) =>
-        current.map((area) =>
-          area.id === targetId
-            ? {
-                ...area,
-                title: payload.title,
-                subtitle: payload.subtitle,
-                coverUrl: payload.coverUrl,
-              }
-            : area,
-        ),
+        current.map((area) => (area.id === targetId ? optimistic : area)),
       );
       setIsEditFolderOpen(false);
       setEditingAreaId(null);
-      setToastMessage("Папка обновлена");
+
+      const numericId = Number(targetId);
+      if (!Number.isFinite(numericId) || workspaceId == null) {
+        setToastMessage("Папка обновлена");
+        return;
+      }
+
+      void (async () => {
+        try {
+          const updated = await updateFolderApi(numericId, {
+            title: payload.title,
+            subtitle: customSubtitle,
+            color_key: colorKeyFromCoverUrl(payload.coverUrl),
+          });
+          setAreasList((current) => {
+            const index = current.findIndex((area) => area.id === targetId);
+            const mapped = mapFolderToArea(
+              updated,
+              [],
+              index >= 0 ? index : 0,
+            );
+            return current.map((area) =>
+              area.id === targetId
+                ? {
+                    ...mapped,
+                    fileCount: area.fileCount,
+                    previewDocs: area.previewDocs,
+                    subtitle: resolveAreaSubtitle({
+                      ...mapped,
+                      fileCount: area.fileCount,
+                    }),
+                  }
+                : area,
+            );
+          });
+          setToastMessage("Папка обновлена");
+        } catch {
+          setAreasList((current) =>
+            current.map((area) => (area.id === targetId ? previous : area)),
+          );
+          setToastMessage("Не удалось обновить папку");
+        }
+      })();
     },
-    [editingAreaId, selectedAreaId],
+    [areasList, editingAreaId, selectedAreaId, workspaceId],
   );
 
   const openEditFolder = useCallback((areaId: string) => {
